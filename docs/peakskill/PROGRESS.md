@@ -13,10 +13,10 @@ Last updated: 2026-11-01.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. Suchit: review and merge PR #1 (M0.4).
-2. M0.3 register YAML (needs the workbook export re-attached).
-3. M0.5 course permission (Suchit).
-4. M1 core engine (can start on a stub register).
+1. **M1 core engine** on a stub register: goal `goals/M1-core-engine.md`, handed over via `HANDOVER.md` (branch `peakskill/m1-core-engine`).
+2. Suchit: confirm or override the two status placements assumed in the M1 goal (STALE rank; FEATURE_NOT_DETECTED only without other evidence).
+3. M0.3 register YAML (needs the workbook export re-attached).
+4. M0.5 course permission (Suchit).
 
 ## Plan changes from M0.4 (DECISIONS 2026-11-01, "M0.4 tool facts")
 1. Semgrep gets an explicit, pre-filtered, size-checked file list, never a directory; any JSON `errors` entry → INCOMPLETE (M3.1, M3.5).

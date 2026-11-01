@@ -4,7 +4,7 @@
 - Phase: 5 (implementation). Checkpoint A passed (Suchit, 2026-10-31).
 - Current milestone: **M0** · Pass: 1 · Attempts: none failing · Last verified commit: see Gate table
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1, 2026-11-01; 1 pass, no failing check left open) · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5; F8 licence table ready for it) · M0.6 done (planning) · M0.3, M0.5 not started
-- Next task: merge PR #1 (Suchit). Then M0.3 (blocked on the workbook export) and M0.5 (blocked on the course's answer); M1 can start on a stub register. M0.4 plan changes are already in the M1.4, M2.3, M2.10, M3.1, M3.4, M3.5 and M3.7 rows.
+- Next task: **M1 core engine** on a stub register, handed to an autonomous builder via `HANDOVER.md` → `goals/M1-core-engine.md` (branch `peakskill/m1-core-engine`). M0.3 (workbook export) and M0.5 (course answer) stay open and can land any time; M1.8 workbook mode waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -25,7 +25,7 @@ Gate: own review (mechanical, disclosed as not independent).
 ## M1 — Core engine (≈2.5 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M1.1 | Evidence schema + canonical hashing | Round-trip + hash-stability property tests | `pytest tests/core/test_evidence.py` |
+| M1.1 | Evidence schema + canonical hashing (full goal: `goals/M1-core-engine.md`) | Round-trip + hash-stability property tests | `pytest tests/core/test_evidence.py` |
 | M1.2 | Resolver with evidence-semantic statuses, sub-controls, maturity cap | Exhaustive test over every kind × polarity × maturity; no status named PASS exists; experimental/Bandit never yields FAILURE_OBSERVED; worst-wins order as specified | `pytest tests/core/test_resolver.py` |
 | M1.3 | Applicability: FEATURE_NOT_DETECTED rules (withheld on dynamic loaders/unparsed paths), claimed, contradicted | N/A claim can't yield FEATURE_NOT_DETECTED (typed); `importlib` fixture withholds it; contradiction fails gate | `pytest tests/core/test_applicability.py` |
 | M1.4 | Outputs: JSON, SARIF (escaped, capped), terminal table, job summary; channels_observed in rows | SARIF validates against 2.1.0; T13/T14 tests pass, incl. `[x](1)` link syntax in untrusted text escaped (M0.4 F7.2) | `pytest tests/core/test_outputs.py tests/security/test_sarif.py` |
