@@ -4,7 +4,7 @@
 - Phase: 5 (implementation). Checkpoint A passed (Suchit, 2026-10-31).
 - Current milestone: **M0** · Pass: 1 · Attempts: none failing · Last verified commit: see Gate table
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3–M0.5 not started
-- Next task: M0.4 (tool-fact checks; not blocked). M0.3 blocked on the workbook export, M0.5 on the course's answer.
+- Next task: M0.4 (tool-fact checks; not blocked). Handed to an autonomous builder via `HANDOVER.md` on branch `peakskill/m0.4-tool-facts`. M0.3 blocked on the workbook export, M0.5 on the course's answer.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
