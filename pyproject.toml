@@ -96,6 +96,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests", "probe/tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+pythonpath = ["tests"]
 markers = [
     "control(target, disabled=None): security test guarding the named control; run with --meta to disable it and expect a failure",
 ]
