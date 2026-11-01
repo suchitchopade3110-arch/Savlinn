@@ -51,7 +51,7 @@ class Fact:
         for real, label in self._masks:
             text = text.replace(real, label)
         text = text.replace(str(REPO), "<repo>")
-        # Drop terminal colour codes and the proxy port, which differ between machines.
+        # Drop terminal colour codes, which differ between terminals.
         text = re.sub(r"\x1b\[[0-9;]*m", "", text)
         return text
 
