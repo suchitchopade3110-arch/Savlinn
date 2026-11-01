@@ -22,6 +22,25 @@ Plan paths map to the `src/` layout (DECISIONS 2026-11-01).
 
 Added later when their milestone starts (not created empty): `docker/` (M3.7), `action.yml` (M5.2), `examples/` and `scripts/` (M2.10).
 
+### 0.1 Core engine modules (M1, `goals/M1-core-engine.md`)
+
+| Module | Owns |
+|---|---|
+| `core/evidence.py` | Evidence record (`svalinn.evidence/v1`), enums (kind, polarity, maturity, severity, status, channel), evidence-file loader with size/count caps and duplicate-key rejection |
+| `core/canonical.py` | RFC 8785 JCS bytes + SHA-256 hex; strict JSON parsing |
+| `core/register.py` | Register schema (`svalinn.register/v1`) and alias-free, size-capped YAML loader |
+| `core/resolver.py` | Frozen kind × polarity × maturity → status table, its hash, worst-wins order, evidence → sub-control → risk resolution |
+| `core/applicability.py` | Capability evidence and N/A claims as separate types; FEATURE_NOT_DETECTED withholding; contradictions; `svalinn.yaml` loader |
+| `core/report.py` | Report assembly (`svalinn.report/v1`): rows, summary, findings, gate section |
+| `core/escape.py` | Escaping of untrusted text for terminal, SARIF `message.text` and Markdown |
+| `core/outputs/json_out.py`, `sarif.py`, `terminal.py`, `summary.py` | The four renderers |
+| `core/stamp.py` | Stamp computation and `verify` |
+| `core/redact.py` | Secret redaction at capture and the sink-side `assert_redacted` check |
+| `core/baseline.py` | Finding fingerprints, `svalinn.baseline/v1`, diff |
+| `core/gate.py` | Gate decision and exit-code mapping |
+| `core/errors.py`, `core/failclosed.py` | Error classes and the single exception → exit-code function |
+| `canary/format.py` | Canary shape regex (check-character algorithm is M2.1) |
+
 ## 1. Components and data flow
 
 ```
