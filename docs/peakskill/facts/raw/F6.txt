@@ -1,0 +1,13 @@
+# F6: Docker --network none, --read-only, tmpfs size, --memory
+
+>>> F6.1 [Could not check] `--network none`: only loopback; no outbound TCP or DNS: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)
+
+>>> F6.2 [Could not check] `--read-only`: the root filesystem rejects writes: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)
+
+>>> F6.3 [Could not check] `--tmpfs ...,size=N`: writes beyond N fail with ENOSPC: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)
+
+>>> F6.4 [Could not check] `--memory` (swap off): exceeding it gets the container OOM-killed, exit 137: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)
+
+>>> F6.5 [Could not check] tmpfs pages count against `--memory`: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)
+
+>>> F6.6 [Could not check] with tmpfs size < memory cap, the tmpfs limit triggers first on a disk fill: no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)

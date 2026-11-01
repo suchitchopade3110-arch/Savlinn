@@ -1,0 +1,74 @@
+# F5: OpenAI-compatible client wrapping and ChatOpenAI
+
+versions: {'openai': '3.42.0', 'langchain-openai': '1.7.3', 'httpx': '0.28.1'}
+
+## OpenAI + wrapper, create()
+server requests: 1
+trace: ["wrapper(sync): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+>>> F5.1 [Confirmed] sync `OpenAI`: a wrapper on chat.completions.create sees request and response: system prompt, tools and response tool calls seen
+
+## AsyncOpenAI + wrapper, create()
+server requests: 1
+trace: ["wrapper(async): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+>>> F5.2 [Confirmed] async `AsyncOpenAI`: the same wrapper (async) sees request and response: seen
+
+## wrapped OpenAI, with_raw_response.create()
+server requests: 1
+trace: ["wrapper(sync): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+## with_raw_response accessed BEFORE wrapping
+server requests: 1
+trace: []
+
+>>> F5.3 [Different] the SDK's `with_raw_response.create` also goes through the wrapper: seen when the wrapper is installed first (True); bypassed when the app accessed `with_raw_response` before wrapping (False): the cached raw wrapper keeps the original bound `create`
+
+## ChatOpenAI(client=, async_client=) invoke
+server requests: 1
+trace: ["wrapper(sync): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+## ChatOpenAI(client=, async_client=) ainvoke
+server requests: 1
+trace: ["wrapper(async): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+## ChatOpenAI(root_client=, root_async_client=) invoke
+server requests: 1
+trace: []
+
+## ChatOpenAI(root_client=, root_async_client=) ainvoke
+server requests: 1
+trace: []
+
+>>> F5.4 [Confirmed] `ChatOpenAI(client=, async_client=)` with wrapped clients routes through it: client=/async_client=: sync and async calls pass the wrapper
+
+>>> F5.5 [Different] `ChatOpenAI(root_client=, root_async_client=)` routes through the wrapper: root_client=/root_async_client=: ChatOpenAI accepted the clients and the requests reached the server (True), but the wrapper saw sync=False, async=False (sync trace ['server=1']; async trace ['server=1'])
+
+## OpenAI + wrapper, Groq-style /openai/v1
+server requests: 1
+trace: ["wrapper(sync): system=True tools=['delete_file'] response_tool_calls=['delete_file']"]
+
+paths the server received so far: ['/openai/v1/chat/completions', '/v1/chat/completions']
+>>> F5.6 [Confirmed] the same code covers OpenAI/vLLM/Ollama (`/v1`) and Groq-style (`/openai/v1`): same wrapper with base_url .../v1 and .../openai/v1; server paths ['/openai/v1/chat/completions', '/v1/chat/completions']
+
+## transport hook: OpenAI create
+server requests: 1
+trace: ['transport(sync) POST /v1/chat/completions']
+
+## transport hook: with_raw_response
+server requests: 1
+trace: ['transport(sync) POST /v1/chat/completions']
+
+## transport hook: AsyncOpenAI create
+server requests: 1
+trace: ['transport(async) POST /v1/chat/completions']
+
+## transport hook: ChatOpenAI invoke
+server requests: 1
+trace: ['transport(sync) POST /v1/chat/completions']
+
+## transport hook: ChatOpenAI ainvoke
+server requests: 1
+trace: ['transport(async) POST /v1/chat/completions']
+
+>>> F5.7 [Confirmed] an httpx transport hook (`http_client=`) sees every path above: every path seen at the transport: {'sdk sync create': True, 'sdk sync raw': True, 'sdk async create': True, 'ChatOpenAI invoke': True, 'ChatOpenAI ainvoke': True} (requests and responses are raw HTTP, so the adapter would parse the JSON itself)

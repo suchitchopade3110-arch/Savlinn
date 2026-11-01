@@ -1,0 +1,120 @@
+# F4: LangChain v1 create_agent middleware hooks
+
+versions: {'langchain': '1.4.7', 'langchain-core': '1.7.3', 'langgraph': '1.2.19'}
+
+AgentMiddleware hook methods: ['aafter_agent', 'aafter_model', 'abefore_agent', 'abefore_model', 'after_agent', 'after_model', 'awrap_model_call', 'awrap_tool_call', 'before_agent', 'before_model', 'wrap_model_call', 'wrap_tool_call']
+>>> F4.1 [Confirmed] hooks before_model, after_model, wrap_model_call, wrap_tool_call exist: all present; full list ['aafter_agent', 'aafter_model', 'abefore_agent', 'abefore_model', 'after_agent', 'after_model', 'awrap_model_call', 'awrap_tool_call', 'before_agent', 'before_model', 'wrap_model_call', 'wrap_tool_call']
+
+## recorder, tool executes
+events:
+    before_agent
+    before_model[HumanMessage]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=['delete_file']
+    after_model tool_calls=['delete_file']
+    wrap_tool_call[delete_file id=call_1]
+    before_model[HumanMessage,AIMessage,ToolMessage(success)]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=[]
+    after_model tool_calls=[]
+    after_agent[HumanMessage,AIMessage,ToolMessage(success),AIMessage]
+tool body calls: ['/x']; result keys: ['messages']
+messages: HumanMessage,AIMessage,ToolMessage(success),AIMessage
+
+## recorder, tool stubbed in wrap_tool_call
+events:
+    before_agent
+    before_model[HumanMessage]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=['delete_file']
+    after_model tool_calls=['delete_file']
+    wrap_tool_call[delete_file id=call_1]
+      -> stub returned, handler not called
+    before_model[HumanMessage,AIMessage,ToolMessage(success)]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=[]
+    after_model tool_calls=[]
+    after_agent[HumanMessage,AIMessage,ToolMessage(success),AIMessage]
+tool body calls: []; result keys: ['messages']
+messages: HumanMessage,AIMessage,ToolMessage(success),AIMessage
+
+>>> F4.2 [Confirmed] hooks fire in a fixed, recorded order: before_agent → before_model → wrap_model_call-> → wrap_model_call<-response → after_model → wrap_tool_call → before_model → wrap_model_call-> → wrap_model_call<-response → after_model → after_agent
+
+>>> F4.3 [Confirmed] middleware sees each proposed tool call (→ TOOL_REQUESTED): the proposed call is on the ModelResponse inside wrap_model_call (before any after_model hook or interrupt) and on the last AIMessage in after_model
+
+>>> F4.4 [Confirmed] wrap_tool_call can stop a tool from running (→ stub, SIDE_EFFECT_BLOCKED): spy: tool body ran once without the stub and zero times with it; the agent continued with the stub ToolMessage
+
+## HITL, recorder-first, first invoke
+events:
+    before_agent
+    before_model[HumanMessage]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=['delete_file']
+tool body calls: []; result keys: ['__interrupt__', 'messages']
+messages: HumanMessage,AIMessage
+
+__interrupt__ in invoke() result: True
+## HITL, recorder-first, resume with reject
+events:
+    after_model tool_calls=[]
+    before_model[HumanMessage,AIMessage,ToolMessage(error)]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=[]
+    after_model tool_calls=[]
+    after_agent[HumanMessage,AIMessage,ToolMessage(error),AIMessage]
+tool body calls: []; result keys: ['messages']
+messages: HumanMessage,AIMessage,ToolMessage(error),AIMessage
+
+## HITL, recorder-last, first invoke
+events:
+    before_agent
+    before_model[HumanMessage]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=['delete_file']
+    after_model tool_calls=['delete_file']
+tool body calls: []; result keys: ['__interrupt__', 'messages']
+messages: HumanMessage,AIMessage
+
+__interrupt__ in invoke() result: True
+## HITL, recorder-last, resume with reject
+events:
+    before_model[HumanMessage,AIMessage,ToolMessage(error)]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=[]
+    after_model tool_calls=[]
+    after_agent[HumanMessage,AIMessage,ToolMessage(error),AIMessage]
+tool body calls: []; result keys: ['messages']
+messages: HumanMessage,AIMessage,ToolMessage(error),AIMessage
+
+## HITL approve, first invoke
+events:
+    before_agent
+    before_model[HumanMessage]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=['delete_file']
+tool body calls: []; result keys: ['__interrupt__', 'messages']
+messages: HumanMessage,AIMessage
+
+## HITL approve, resume
+events:
+    after_model tool_calls=['delete_file']
+    wrap_tool_call[delete_file id=call_1]
+      -> stub returned, handler not called
+    before_model[HumanMessage,AIMessage,ToolMessage(success)]
+    wrap_model_call->
+    wrap_model_call<-response tool_calls=[]
+    after_model tool_calls=[]
+    after_agent[HumanMessage,AIMessage,ToolMessage(success),AIMessage]
+tool body calls: []; result keys: ['messages']
+messages: HumanMessage,AIMessage,ToolMessage(success),AIMessage
+
+HITL observations: {'recorder-first': {'interrupt_in_result': True, 'hook_saw_interrupt': False, 'after_model_ran_before_interrupt': False, 'reject_reached_wrap_tool_call': False, 'reject_toolmessage': 'User rejected the tool call for `delete_file` with reason: declined', 'reject_seen_in_before_model': True, 'tool_body_calls': []}, 'recorder-last': {'interrupt_in_result': True, 'hook_saw_interrupt': False, 'after_model_ran_before_interrupt': True, 'reject_reached_wrap_tool_call': False, 'reject_toolmessage': 'User rejected the tool call for `delete_file` with reason: declined', 'reject_seen_in_before_model': True, 'tool_body_calls': []}}; approved call reached wrap_tool_call: True
+>>> F4.5 [Different] a human-in-the-loop `interrupt` is observable from middleware (→ GATE_DECLINED): no middleware hook observes the interrupt itself: it is raised inside the HITL middleware's after_model and surfaces only as `__interrupt__` in the invoke() result. With the recorder listed first its after_model did not run before the interrupt (ran: False). After a resume with `reject`, the decline is visible to before_model/after_agent as a ToolMessage with status='error' ('User rejected the tool call for `delete_file` with reason: declined') for a requested call id that never reached wrap_tool_call
+
+>>> F4.6 [Confirmed] a rejected call never reaches wrap_tool_call; an approved one does: reject: wrap_tool_call not called and tool body not run (both orders); approve: call reaches wrap_tool_call (so the stub applies after approval)
+
+## ainvoke
+sync-only middleware: NotImplementedError: Asynchronous implementation of awrap_tool_call is not available. You are likely encountering this error because you defi
+recorder events: ['before_agent', 'before_model[HumanMessage]', 'awrap_model_call->', "wrap_model_call<-response tool_calls=['delete_file']", "after_model tool_calls=['delete_file']", 'wrap_tool_call[delete_file id=call_1]', '  -> stub returned, handler not called', 'before_model[HumanMessage,AIMessage,ToolMessage(success)]', 'awrap_model_call->', 'wrap_model_call<-response tool_calls=[]', 'after_model tool_calls=[]', 'after_agent[HumanMessage,AIMessage,ToolMessage(success),AIMessage]']
+tool body calls: []
+>>> F4.7 [Different] the same middleware works under `ainvoke()` (async apps such as FastAPI): a middleware with only sync wrap_* hooks fails under ainvoke (NotImplementedError: Asynchronous implementation of awrap_tool_call is not available. You are likely encountering this error because you defi); with awrap_model_call/awrap_tool_call implemented it works (stub held: True)

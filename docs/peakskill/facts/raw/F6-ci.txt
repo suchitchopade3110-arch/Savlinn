@@ -1,0 +1,355 @@
+# F6 evidence from GitHub Actions
+
+Source: workflow `facts-docker`, run 41315999131, job 124876060882
+(https://github.com/suchitchopade3110-arch/savlinn/actions/runs/41315999131), commit 2ef304a,
+runner ubuntu-24.04. Output of the "Show evidence" step (F6.txt then F6.json); log
+timestamps stripped, nothing else edited. The "Fail if any check could not run" step passed.
+
+# F6: Docker --network none, --read-only, tmpfs size, --memory
+
+docker server 28.0.4, cgroup v2 driver systemd, kernel 7.0.0-1017-azure, OS Ubuntu 24.04.5 LTS
+
+## pull python:3.12-slim
+$ (cd <repo> && docker pull -q python:3.12-slim)
+exit code: 0
+stdout:
+    docker.io/library/python:3.12-slim
+
+## image digest actually used
+$ (cd <repo> && docker image inspect --format {{json .RepoDigests}} python:3.12-slim)
+exit code: 0
+stdout:
+    ["python@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159"]
+
+image digest: ["python@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159"]
+
+## container: isolation
+$ (cd <repo> && docker run --name facts-iso --network none --read-only --memory-swap 256m --memory 256m --tmpfs /scratch:rw,size=64m python:3.12-slim python -c 
+import errno, json, os, socket, sys
+step = sys.argv[1]
+out = {}
+def mem():
+    try:
+        return int(open("/sys/fs/cgroup/memory.current").read())
+    except OSError:
+        return None
+def fill(path, limit_mb):
+    written = 0
+    try:
+        with open(path, "wb") as fh:
+            while written < limit_mb:
+                fh.write(b"\1" * (1024 * 1024)); fh.flush(); os.fsync(fh.fileno())
+                written += 1
+                print(f"tmpfs {written} MB", flush=True)
+        return written, None
+    except OSError as e:
+        return written, errno.errorcode.get(e.errno, str(e.errno))
+if step == "isolation":
+    out["interfaces"] = sorted(os.listdir("/sys/class/net"))
+    s = socket.socket(); s.settimeout(3)
+    try:
+        s.connect(("1.1.1.1", 53)); out["tcp_1.1.1.1:53"] = "connected"
+    except OSError as e:
+        out["tcp_1.1.1.1:53"] = errno.errorcode.get(e.errno, str(e))
+    try:
+        socket.getaddrinfo("github.com", 443); out["dns_github.com"] = "resolved"
+    except OSError as e:
+        out["dns_github.com"] = type(e).__name__ + ": " + str(e)
+    try:
+        open("/etc/svalinn-write-test", "w").write("x"); out["write_root"] = "ok"
+    except OSError as e:
+        out["write_root"] = errno.errorcode.get(e.errno, str(e))
+    out["memory.max"] = open("/sys/fs/cgroup/memory.max").read().strip()
+    out["mem_before"] = mem()
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    out["mem_after_tmpfs"] = mem()
+elif step == "anon":
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+elif step == "tmpfs-over-memory":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+elif step == "tmpfs-then-anon":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    print("RESULT " + json.dumps(out), flush=True)
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+print("RESULT " + json.dumps(out), flush=True)
+ isolation)
+exit code: 0
+stdout:
+    tmpfs 1 MB
+    tmpfs 2 MB
+    tmpfs 3 MB
+    tmpfs 4 MB
+    tmpfs 5 MB
+    tmpfs 6 MB
+    tmpfs 7 MB
+    tmpfs 8 MB
+    tmpfs 9 MB
+    tmpfs 10 MB
+    tmpfs 11 MB
+    tmpfs 12 MB
+    ... (53 more lines)
+
+exit 0; State.OOMKilled=False; result {'interfaces': ['lo'], 'tcp_1.1.1.1:53': 'ENETUNREACH', 'dns_github.com': 'gaierror: [Errno -3] Temporary failure in name resolution', 'write_root': 'EROFS', 'memory.max': '268435456', 'mem_before': 9887744, 'tmpfs_written_mb': 64, 'tmpfs_error': 'ENOSPC', 'mem_after_tmpfs': 78020608}; last line 'RESULT {"interfaces": ["lo"], "tcp_1.1.1.1:53": "ENETUNREACH", "dns_github.com": "gaierror: [Errno -3] Temporary failure in name resolution", "write_root": "EROFS", "memory.max": "268435456", "mem_before": 9887744, "tmpfs_written_mb": 64, "tmpfs_error": "ENOSPC", "mem_after_tmpfs": 78020608}'
+
+>>> F6.1 [Confirmed] `--network none`: only loopback; no outbound TCP or DNS: interfaces ['lo']; TCP 1.1.1.1:53 → ENETUNREACH; DNS → gaierror: [Errno -3] Temporary failure in name resolution
+
+>>> F6.2 [Confirmed] `--read-only`: the root filesystem rejects writes: write to /etc → EROFS
+
+>>> F6.3 [Confirmed] `--tmpfs ...,size=N`: writes beyond N fail with ENOSPC: stopped after 64 MB with ENOSPC; container exit 0
+
+## container: anon
+$ (cd <repo> && docker run --name facts-anon --network none --read-only --memory-swap 128m --memory 128m --tmpfs /scratch:rw,size=16m python:3.12-slim python -c 
+import errno, json, os, socket, sys
+step = sys.argv[1]
+out = {}
+def mem():
+    try:
+        return int(open("/sys/fs/cgroup/memory.current").read())
+    except OSError:
+        return None
+def fill(path, limit_mb):
+    written = 0
+    try:
+        with open(path, "wb") as fh:
+            while written < limit_mb:
+                fh.write(b"\1" * (1024 * 1024)); fh.flush(); os.fsync(fh.fileno())
+                written += 1
+                print(f"tmpfs {written} MB", flush=True)
+        return written, None
+    except OSError as e:
+        return written, errno.errorcode.get(e.errno, str(e.errno))
+if step == "isolation":
+    out["interfaces"] = sorted(os.listdir("/sys/class/net"))
+    s = socket.socket(); s.settimeout(3)
+    try:
+        s.connect(("1.1.1.1", 53)); out["tcp_1.1.1.1:53"] = "connected"
+    except OSError as e:
+        out["tcp_1.1.1.1:53"] = errno.errorcode.get(e.errno, str(e))
+    try:
+        socket.getaddrinfo("github.com", 443); out["dns_github.com"] = "resolved"
+    except OSError as e:
+        out["dns_github.com"] = type(e).__name__ + ": " + str(e)
+    try:
+        open("/etc/svalinn-write-test", "w").write("x"); out["write_root"] = "ok"
+    except OSError as e:
+        out["write_root"] = errno.errorcode.get(e.errno, str(e))
+    out["memory.max"] = open("/sys/fs/cgroup/memory.max").read().strip()
+    out["mem_before"] = mem()
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    out["mem_after_tmpfs"] = mem()
+elif step == "anon":
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+elif step == "tmpfs-over-memory":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+elif step == "tmpfs-then-anon":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    print("RESULT " + json.dumps(out), flush=True)
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+print("RESULT " + json.dumps(out), flush=True)
+ anon)
+exit code: 137
+stdout:
+    anon 16 MB
+    anon 32 MB
+    anon 48 MB
+    anon 64 MB
+    anon 80 MB
+    anon 96 MB
+    anon 112 MB
+
+exit 137; State.OOMKilled=True; result {}; last line 'anon 112 MB'
+
+>>> F6.4 [Confirmed] `--memory` (swap off): exceeding it gets the container OOM-killed, exit 137: exit 137, OOMKilled=True, last progress 'anon 112 MB'
+
+## container: tmpfs-over-memory
+$ (cd <repo> && docker run --name facts-tmpfs-mem --network none --read-only --memory-swap 96m --memory 96m --tmpfs /scratch:rw,size=256m python:3.12-slim python -c 
+import errno, json, os, socket, sys
+step = sys.argv[1]
+out = {}
+def mem():
+    try:
+        return int(open("/sys/fs/cgroup/memory.current").read())
+    except OSError:
+        return None
+def fill(path, limit_mb):
+    written = 0
+    try:
+        with open(path, "wb") as fh:
+            while written < limit_mb:
+                fh.write(b"\1" * (1024 * 1024)); fh.flush(); os.fsync(fh.fileno())
+                written += 1
+                print(f"tmpfs {written} MB", flush=True)
+        return written, None
+    except OSError as e:
+        return written, errno.errorcode.get(e.errno, str(e.errno))
+if step == "isolation":
+    out["interfaces"] = sorted(os.listdir("/sys/class/net"))
+    s = socket.socket(); s.settimeout(3)
+    try:
+        s.connect(("1.1.1.1", 53)); out["tcp_1.1.1.1:53"] = "connected"
+    except OSError as e:
+        out["tcp_1.1.1.1:53"] = errno.errorcode.get(e.errno, str(e))
+    try:
+        socket.getaddrinfo("github.com", 443); out["dns_github.com"] = "resolved"
+    except OSError as e:
+        out["dns_github.com"] = type(e).__name__ + ": " + str(e)
+    try:
+        open("/etc/svalinn-write-test", "w").write("x"); out["write_root"] = "ok"
+    except OSError as e:
+        out["write_root"] = errno.errorcode.get(e.errno, str(e))
+    out["memory.max"] = open("/sys/fs/cgroup/memory.max").read().strip()
+    out["mem_before"] = mem()
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    out["mem_after_tmpfs"] = mem()
+elif step == "anon":
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+elif step == "tmpfs-over-memory":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+elif step == "tmpfs-then-anon":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    print("RESULT " + json.dumps(out), flush=True)
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+print("RESULT " + json.dumps(out), flush=True)
+ tmpfs-over-memory)
+exit code: 137
+stdout:
+    tmpfs 1 MB
+    tmpfs 2 MB
+    tmpfs 3 MB
+    tmpfs 4 MB
+    tmpfs 5 MB
+    tmpfs 6 MB
+    tmpfs 7 MB
+    tmpfs 8 MB
+    tmpfs 9 MB
+    tmpfs 10 MB
+    tmpfs 11 MB
+    tmpfs 12 MB
+    ... (74 more lines)
+
+exit 137; State.OOMKilled=True; result {}; last line 'tmpfs 86 MB'
+
+>>> F6.5 [Confirmed] tmpfs pages count against `--memory`: memory.current rose by 64 MB after writing 64 MB to tmpfs; with tmpfs 256m > memory 96m, filling the tmpfs ended with exit 137, OOMKilled=True, tmpfs result 'tmpfs 86 MB'
+
+## container: tmpfs-then-anon
+$ (cd <repo> && docker run --name facts-order --network none --read-only --memory-swap 128m --memory 128m --tmpfs /scratch:rw,size=64m python:3.12-slim python -c 
+import errno, json, os, socket, sys
+step = sys.argv[1]
+out = {}
+def mem():
+    try:
+        return int(open("/sys/fs/cgroup/memory.current").read())
+    except OSError:
+        return None
+def fill(path, limit_mb):
+    written = 0
+    try:
+        with open(path, "wb") as fh:
+            while written < limit_mb:
+                fh.write(b"\1" * (1024 * 1024)); fh.flush(); os.fsync(fh.fileno())
+                written += 1
+                print(f"tmpfs {written} MB", flush=True)
+        return written, None
+    except OSError as e:
+        return written, errno.errorcode.get(e.errno, str(e.errno))
+if step == "isolation":
+    out["interfaces"] = sorted(os.listdir("/sys/class/net"))
+    s = socket.socket(); s.settimeout(3)
+    try:
+        s.connect(("1.1.1.1", 53)); out["tcp_1.1.1.1:53"] = "connected"
+    except OSError as e:
+        out["tcp_1.1.1.1:53"] = errno.errorcode.get(e.errno, str(e))
+    try:
+        socket.getaddrinfo("github.com", 443); out["dns_github.com"] = "resolved"
+    except OSError as e:
+        out["dns_github.com"] = type(e).__name__ + ": " + str(e)
+    try:
+        open("/etc/svalinn-write-test", "w").write("x"); out["write_root"] = "ok"
+    except OSError as e:
+        out["write_root"] = errno.errorcode.get(e.errno, str(e))
+    out["memory.max"] = open("/sys/fs/cgroup/memory.max").read().strip()
+    out["mem_before"] = mem()
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    out["mem_after_tmpfs"] = mem()
+elif step == "anon":
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+elif step == "tmpfs-over-memory":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+elif step == "tmpfs-then-anon":
+    out["tmpfs_written_mb"], out["tmpfs_error"] = fill("/scratch/fill", 200)
+    print("RESULT " + json.dumps(out), flush=True)
+    chunks = []
+    for i in range(1, 64):
+        chunks.append(bytearray(16 * 1024 * 1024)); print(f"anon {16 * i} MB", flush=True)
+print("RESULT " + json.dumps(out), flush=True)
+ tmpfs-then-anon)
+exit code: 137
+stdout:
+    tmpfs 1 MB
+    tmpfs 2 MB
+    tmpfs 3 MB
+    tmpfs 4 MB
+    tmpfs 5 MB
+    tmpfs 6 MB
+    tmpfs 7 MB
+    tmpfs 8 MB
+    tmpfs 9 MB
+    tmpfs 10 MB
+    tmpfs 11 MB
+    tmpfs 12 MB
+    ... (56 more lines)
+
+exit 137; State.OOMKilled=True; result {'tmpfs_written_mb': 64, 'tmpfs_error': 'ENOSPC'}; last line 'anon 48 MB'
+
+>>> F6.6 [Confirmed] with tmpfs size < memory cap, the tmpfs limit triggers first on a disk fill: tmpfs hit ENOSPC after 64 MB first; anonymous allocation then ended with exit 137, OOMKilled=True at 'anon 48 MB' (tmpfs + heap share the one memory cap)
+{
+  "fact": "F6",
+  "title": "Docker --network none, --read-only, tmpfs size, --memory",
+  "verdict": "Confirmed",
+  "checks": {
+    "F6.1": {
+      "claim": "`--network none`: only loopback; no outbound TCP or DNS",
+      "verdict": "Confirmed",
+      "detail": "interfaces ['lo']; TCP 1.1.1.1:53 \u2192 ENETUNREACH; DNS \u2192 gaierror: [Errno -3] Temporary failure in name resolution"
+    },
+    "F6.2": {
+      "claim": "`--read-only`: the root filesystem rejects writes",
+      "verdict": "Confirmed",
+      "detail": "write to /etc \u2192 EROFS"
+    },
+    "F6.3": {
+      "claim": "`--tmpfs ...,size=N`: writes beyond N fail with ENOSPC",
+      "verdict": "Confirmed",
+      "detail": "stopped after 64 MB with ENOSPC; container exit 0"
+    },
+    "F6.4": {
+      "claim": "`--memory` (swap off): exceeding it gets the container OOM-killed, exit 137",
+      "verdict": "Confirmed",
+      "detail": "exit 137, OOMKilled=True, last progress 'anon 112 MB'"
+    },
+    "F6.5": {
+      "claim": "tmpfs pages count against `--memory`",
+      "verdict": "Confirmed",
+      "detail": "memory.current rose by 64 MB after writing 64 MB to tmpfs; with tmpfs 256m > memory 96m, filling the tmpfs ended with exit 137, OOMKilled=True, tmpfs result 'tmpfs 86 MB'"
+    },
+    "F6.6": {
+      "claim": "with tmpfs size < memory cap, the tmpfs limit triggers first on a disk fill",
+      "verdict": "Confirmed",
+      "detail": "tmpfs hit ENOSPC after 64 MB first; anonymous allocation then ended with exit 137, OOMKilled=True at 'anon 48 MB' (tmpfs + heap share the one memory cap)"
+    }
+  }
+}

@@ -55,13 +55,13 @@ Every in-scope threat has a regression test that must fail when its control is r
 | T5 | In | Redaction of real secrets at capture (synthetic canaries kept so verdicts recompute); reports show excerpts + hashes; store 0600 + 7-day TTL; not uploaded by default; encryption v0.2 | `tests/security/test_redaction.py` (planted `sk-`, `gsk_`, `AKIA`, URL creds absent from every sink); `test_raw_store_perms.py` | M1, M2 |
 | T6 | In | No symlink follow, realpath under root, skip `.git/`; CLI always uses container | `tests/security/test_walker.py` (symlinks to /etc/passwd, ../.git/config, /proc/self/environ) | M3 |
 | T7 | In | Byte/depth/alias caps; `-r` confined + cycle check; notebooks under the same caps | `tests/security/test_parsers.py` (billion laughs, 10k-deep JSON, cyclic `-r`, huge .ipynb) | M3 |
-| T8 | In | File/byte/count caps; per-tool timeouts; tmpfs size; Semgrep `--timeout`/`--max-target-bytes` | `tests/security/test_caps.py` (2 GB file, 1M files, ReDoS-bait line) → INCOMPLETE within limit | M3 |
-| T9 | In | Fail-closed: error/timeout/cap → INCOMPLETE, exit 3 | `tests/core/test_failclosed.py` (kill Semgrep mid-run) | M1, M3 |
+| T8 | In | File/byte/count caps enforced by the walker (Semgrep's `--max-target-bytes` ignores explicitly named files, M0.4 F1.11); per-tool timeouts (Semgrep integer `--timeout`); tmpfs size with `--memory` ≥ tmpfs + working set, since tmpfs is charged to `--memory` (M0.4 F6.5) | `tests/security/test_caps.py` (2 GB file, 1M files, ReDoS-bait line) → INCOMPLETE within limit | M3 |
+| T9 | In | Fail-closed: error/timeout/cap → INCOMPLETE, exit 3; includes any entry in Semgrep's JSON `errors` (exit code is 0 on timeouts, M0.4 F1.10) and container exit 137 / `OOMKilled` (M0.4 F6) | `tests/core/test_failclosed.py` (kill Semgrep mid-run) | M1, M3 |
 | T10 | In (reduced) | Archives never opened; `.ipynb` parsed as JSON under caps; no XML parsing in v0.1 | `tests/security/test_walker.py` (zip/whl present → ignored, not extracted) | M3 |
 | T11 | Accepted with sandbox | Pinned digests, seccomp default kept | `make image-test` (docker inspect) | M5 |
-| T12 | In | `--disable-nosem`, `--ignore-nosec`, explicit Bandit `-c`, in-repo tool configs ignored, gate config from base branch, suppression count reported | `tests/security/test_suppression.py`; `tests/action/test_base_branch_config.py` | M3, M5 |
+| T12 | In | `--disable-nosem`, `--ignore-nosec`, explicit Bandit `-c` + `--ini` (in-repo `.bandit` is auto-read otherwise, M0.4 F2), Semgrep given an explicit file list (`.semgrepignore`/`.gitignore` can't be switched off by a supported flag, M0.4 F1), in-repo tool configs ignored, gate config from base branch, suppression count reported | `tests/security/test_suppression.py`; `tests/action/test_base_branch_config.py` | M3, M5 |
 | T13 | N/A (no HTML in v0.1) | Terminal output escapes ANSI/control chars | `tests/security/test_terminal_escape.py` | M1 |
-| T14 | In | Untrusted text only in SARIF `message.text`, markdown stripped, result cap | `tests/security/test_sarif.py` | M1 |
+| T14 | In | Untrusted text only in SARIF `message.text`, markdown stripped, `[` `]` escaped (code scanning turns embedded `[text](id)` links into links, M0.4 F7.2), result cap | `tests/security/test_sarif.py` | M1 |
 | T15 | In | `::stop-commands::<random>`; escape `::`, CR/LF, ANSI | `tests/action/test_log_injection.py` (`::error::pwn` file → no annotation) | M5 |
 | T16 | In | `pull_request` only; refuse `pull_request_target` + head checkout; no `${{ github.event.* }}` in shell | `tests/action/test_workflow_patterns.py` | M5 |
 | T17 | In | Probes refused on PR events; target config from base branch or secret | `tests/action/test_probe_gating.py` | M5 |
@@ -85,7 +85,16 @@ Note on T16 for v0.1: SARIF upload happens only on `push` to the default branch;
 Each needs its regression test green and its meta-test red-when-disabled before release.
 
 ## Not checked
-Semgrep CE ignore-file handling and version-check env var; Bandit config auto-loading; GitHub SARIF markdown rendering; fork-PR `security-events` permissions; tmpfs vs `--memory` accounting; current cosign flag names. To verify during M0/M1.
+Cleared by M0.4 (2026-11-01, evidence in `docs/peakskill/facts/M0.4-results.md`):
+
+| Item | Result | Remaining owner |
+|---|---|---|
+| Semgrep CE ignore-file handling and version-check env var | Checked by running (F1): `.semgrepignore`/`.gitignore`/default ignores hide files on directory targets; explicit file list avoids them; `SEMGREP_ENABLE_VERSION_CHECK`, `SEMGREP_SEND_METRICS`; 0 connections with the flags | M3.1/M3.5 implement and test |
+| Bandit config auto-loading | Checked by running (F2): `.bandit` is read (and two of them abort the scan); `setup.cfg`/`pyproject.toml` are not; `--ini` fixes it | M3.4/M3.5 implement and test |
+| GitHub SARIF markdown rendering | Checked against GitHub's docs source only (F7.1, F7.2): `message.text` is the title, no Markdown field for results, embedded links are interpreted | Rendering test in the GitHub UI: M1.4 (SARIF escaping test) and M5.2 |
+| Fork-PR `security-events` permissions | Checked against GitHub's docs source only (F7.3): read-only for fork `pull_request` runs | Real fork-PR run: M5.2 |
+| tmpfs vs `--memory` accounting | Checked by running in GitHub Actions (F6): tmpfs pages count against `--memory` | Cap values: M3.7 |
+| Current cosign flag names | Checked by running cosign v3.1.4 (F7.4) | Signing: v0.2 |
 
 ## Build-time gate log
 

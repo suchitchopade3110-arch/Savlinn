@@ -20,9 +20,9 @@ PLANNED = [
     ("F6.5", "tmpfs pages count against `--memory`"),
     ("F6.6", "with tmpfs size < memory cap, the tmpfs limit triggers first on a disk fill"),
 ]
-# Pinned by tag; the digest actually pulled is printed in the log. Pin it by digest once a
-# CI run has recorded it (Docker Hub is not reachable from the builder's sandbox).
-IMAGE = "python:3.12-slim"
+# Pinned by the digest the first CI run pulled for the 3.12-slim tag (run 41315999131).
+# Docker Hub is not reachable from the builder sandbox, so the digest came from that log.
+IMAGE = "python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159"
 MB = 1024 * 1024
 
 PROBE = r"""

@@ -1,0 +1,212 @@
+# F1: Semgrep CE: offline, suppressions, caps, licence
+
+## semgrep scan --help
+$ (cd <repo> && <venv>/bin/semgrep scan --help)
+exit code: 0
+stderr:
+    cmdliner error: Illegal escape char '\n' in "[INTERNAL] Dump symbol analysis results in JSON format, \\\n          ATD type 'symbol_analysis'.\n"
+
+help excerpts:
+       --baseline-commit=VAL (absent SEMGREP_BASELINE_COMMIT env)
+       --disable-version-check
+       --enable-version-check (absent SEMGREP_ENABLE_VERSION_CHECK env)
+       -f VAL, -c VAL, --config=VAL (absent SEMGREP_RULES env)
+       --force-color (absent SEMGREP_FORCE_COLOR env)
+       --metrics=ENUM (absent=auto or SEMGREP_SEND_METRICS env)
+           sent. If absent, the SEMGREP_SEND_METRICS environment variable
+       SEMGREP_BASELINE_COMMIT
+       SEMGREP_ENABLE_VERSION_CHECK
+       SEMGREP_FORCE_COLOR
+       SEMGREP_RULES
+       SEMGREP_SEND_METRICS
+>>> F1.1 [Confirmed] `--metrics=off` exists (env: SEMGREP_SEND_METRICS): documented in `semgrep scan --help`; values auto|on|off; env SEMGREP_SEND_METRICS
+
+>>> F1.2 [Confirmed] `--disable-version-check` exists (env: SEMGREP_ENABLE_VERSION_CHECK): documented; env SEMGREP_ENABLE_VERSION_CHECK
+
+## nosem honoured (default)
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check main.py)
+exit code: 0
+
+findings: ['main.py:3']
+errors: []
+paths.skipped: []
+
+## --disable-nosem
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem main.py)
+exit code: 0
+
+findings: ['main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+>>> F1.5 [Confirmed] `--disable-nosem` makes `# nosemgrep` / `# nosem` ineffective: default reports ['main.py:3'] (comment honoured); with --disable-nosem ['main.py:2', 'main.py:3']
+
+## planned flags, cwd = repo
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 .)
+exit code: 0
+
+findings: ['gi_tracked.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+## planned flags, cwd = /, absolute target
+$ (cd / && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 <tmp>/repo)
+exit code: 0
+
+findings: ['gi_tracked.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+>>> F1.7 [Different] the planned flag set (ARCHITECTURE §4) scans every file of a hostile repo: found 3/8; hidden by .semgrepignore or .gitignore: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_untracked.py:1', 'hidden/h.py:1']; same from cwd=/ with an absolute target (3/8)
+
+## --x-ignore-semgrepignore-files (INTERNAL)
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 --x-ignore-semgrepignore-files --no-git-ignore .)
+exit code: 0
+stderr:
+    [00.07][WARNING]: !!! You're using one or more options starting with '--x-'. These options are not part of the semgrep API. They will change or will be removed without notice !!!
+
+findings: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_tracked.py:1', 'gi_untracked.py:1', 'hidden/h.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+flags mentioning semgrepignore: ['--experimental or --semgrepignore-v2.', '--semgrepignore-v2', '--x-ignore-semgrepignore-files', '--x-semgrepignore-filename=FILENAME']
+>>> F1.6 [Different] an in-repo `.semgrepignore` can be switched off with a supported flag: only `--x-ignore-semgrepignore-files` (help marks it [INTERNAL], 'NOT PART OF THE SEMGREP API AND MAY CHANGE OR DISAPPEAR'; it prints a warning) and `--x-semgrepignore-filename` switch it off. With --x-ignore-semgrepignore-files --no-git-ignore: 8/8 found. `--no-git-ignore` (supported) handles .gitignore only.
+
+## explicit file list
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 app.py gi_tracked.py gi_untracked.py hidden/h.py main.py)
+exit code: 0
+
+findings: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_tracked.py:1', 'gi_untracked.py:1', 'hidden/h.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+## explicit absolute file list, cwd = /
+$ (cd / && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 <tmp>/repo/app.py <tmp>/repo/gi_tracked.py <tmp>/repo/gi_untracked.py <tmp>/repo/hidden/h.py <tmp>/repo/main.py)
+exit code: 0
+
+findings: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_tracked.py:1', 'gi_untracked.py:1', 'hidden/h.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+>>> F1.8 [Confirmed] passing an explicit file list scans every file despite ignore files: all 8 found with relative and absolute explicit paths; .semgrepignore, .gitignore and default ignores do not apply to explicitly named files
+
+## no .semgrepignore: default discovery
+$ (cd <tmp>/plain && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 --verbose .)
+exit code: 0
+stderr:
+    running 1 rules from 1 config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml_0
+    Rules:
+    - home.claude.savlinn.scripts.facts.fixtures.semgrep_rules.svalinn-facts-eval
+                   
+                   
+    ┌─────────────┐
+    │ Scan Status │
+    └─────────────┘
+      Scanning 1 file tracked by git with 1 Code rule:
+      Scanning 1 file.
+    SCA findings adjustment: No SCA rules to adjust
+    
+    ... (54 more lines)
+
+findings: ['ok.py:1']
+errors: []
+paths.skipped: [('node_modules/pkg', 'semgrepignore_patterns_match'), ('tests/test_a.py', 'semgrepignore_patterns_match')]
+
+>>> F1.9 [Different] with no `.semgrepignore`, default discovery scans test and vendor dirs: only ['ok.py:1'] scanned; skipped [('node_modules/pkg', 'semgrepignore_patterns_match'), ('tests/test_a.py', 'semgrepignore_patterns_match')] (built-in default ignore patterns apply when the repo has no .semgrepignore)
+
+## size cap, directory target
+$ (cd <tmp>/plain && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 --verbose .)
+exit code: 0
+stderr:
+    running 1 rules from 1 config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml_0
+    Rules:
+    - home.claude.savlinn.scripts.facts.fixtures.semgrep_rules.svalinn-facts-eval
+                   
+                   
+    ┌─────────────┐
+    │ Scan Status │
+    └─────────────┘
+      Scanning 1 file tracked by git with 1 Code rule:
+      Scanning 1 file.
+    SCA findings adjustment: No SCA rules to adjust
+    
+    ... (55 more lines)
+
+findings: ['ok.py:1']
+errors: []
+paths.skipped: [('big.py', 'exceeded_size_limit'), ('node_modules/pkg', 'semgrepignore_patterns_match'), ('tests/test_a.py', 'semgrepignore_patterns_match')]
+
+## size cap 1 kB, explicit target, no timeout
+$ (cd <tmp>/plain && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --metrics=off --disable-version-check --disable-nosem --timeout 0 --max-target-bytes 1000 --verbose big.py ok.py)
+exit code: 0
+stderr:
+    running 1 rules from 1 config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml_0
+    Rules:
+    - home.claude.savlinn.scripts.facts.fixtures.semgrep_rules.svalinn-facts-eval
+                   
+                   
+    ┌─────────────┐
+    │ Scan Status │
+    └─────────────┘
+      Scanning 2 files tracked by git with 1 Code rule:
+      Scanning 2 files.
+    SCA findings adjustment: No SCA rules to adjust
+    
+    ... (52 more lines)
+
+findings: ['big.py:200001', 'ok.py:1']
+errors: []
+paths.skipped: []
+
+## fractional --timeout
+$ (cd <tmp>/plain && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --timeout 0.5 ok.py)
+exit code: 2
+stderr:
+    Usage: semgrep scan [OPTIONS] [SCANNING_ROOTS]...
+    
+    Error: Invalid value for '--timeout': '0.5' is not a valid integer.
+
+## timeout 1 s, explicit 3.6 MB target
+$ (cd <tmp>/plain && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 1 huge.py)
+exit code: 0
+
+findings: []
+errors: [{'type': 'Timeout', 'path': 'huge.py'}]
+paths.skipped: []
+
+>>> F1.10 [Confirmed] `--timeout` exists and a timeout is reported in the JSON `errors`: default 5 s per rule per file; `--timeout 1` on a 3.6 MB file gave [{'type': 'Timeout', 'path': 'huge.py'}] in `errors` with exit code 0, so callers must read `errors`, not the exit code. Integers only: `--timeout 0.5` exits 2 ('not a valid integer') although the help says DOUBLE
+
+>>> F1.11 [Different] `--max-target-bytes` caps every target, including explicit file paths: directory discovery skips big.py (exceeded_size_limit), but with `--max-target-bytes 1000` an explicitly named 1.2 MB big.py was still scanned: findings ['big.py:200001', 'ok.py:1'] (errors [])
+
+## networked reference
+$ (cd <tmp>/repo && <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 <tmp>/repo/app.py <tmp>/repo/gi_tracked.py <tmp>/repo/gi_untracked.py <tmp>/repo/hidden/h.py <tmp>/repo/main.py)
+exit code: 0
+
+findings: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_tracked.py:1', 'gi_untracked.py:1', 'hidden/h.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+## offline (unshare -n)
+$ (cd <tmp>/repo && unshare -n <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem --timeout 5 --max-target-bytes 1000000 <tmp>/repo/app.py <tmp>/repo/gi_tracked.py <tmp>/repo/gi_untracked.py <tmp>/repo/hidden/h.py <tmp>/repo/main.py)
+exit code: 0
+
+findings: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_tracked.py:1', 'gi_untracked.py:1', 'hidden/h.py:1', 'main.py:2', 'main.py:3']
+errors: []
+paths.skipped: []
+
+>>> F1.3 [Confirmed] a local-rules scan completes with no network (unshare -n) and finds the same: completed inside an empty network namespace, exit 0, same 8 findings
+
+## strace connect() calls, hardened flags
+$ (cd <repo> && strace -f -qq -e trace=connect -o <tmp>/strace-hardened.txt <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --metrics=off --disable-version-check --disable-nosem <tmp>/repo/app.py <tmp>/repo/gi_tracked.py <tmp>/repo/gi_untracked.py <tmp>/repo/hidden/h.py <tmp>/repo/main.py)
+exit code: 0
+
+hardened: 11 connect() calls, 0 AF_INET/6, destinations []
+## strace connect() calls, default flags
+$ (cd <repo> && strace -f -qq -e trace=connect -o <tmp>/strace-default.txt <venv>/bin/semgrep scan --config <repo>/scripts/facts/fixtures/semgrep_rules/eval.yml --json --quiet --disable-nosem <tmp>/repo/app.py <tmp>/repo/gi_tracked.py <tmp>/repo/gi_untracked.py <tmp>/repo/hidden/h.py <tmp>/repo/main.py)
+exit code: 0
+
+default: 15 connect() calls, 4 AF_INET/6, destinations ['127.0.0.1']
+>>> F1.4 [Confirmed] with those flags Semgrep makes no outbound connection attempt (strace): 0 AF_INET/AF_INET6 connect() calls with --metrics=off --disable-version-check; for contrast, 4 with default flags (the version check)
+
+semgrep 1.183.0 License: 'LGPL-2.1-or-later' classifiers: []
+>>> F1.12 [Confirmed] Semgrep CE licence allows shipping it unmodified in the scanner image: package metadata: LGPL-2.1-or-later. LGPL-2.1 permits redistributing the unmodified engine in the image with its licence text and a source offer (NOTICE, M0.2). Registry rules are a separate licence and are not shipped (DECISIONS).
