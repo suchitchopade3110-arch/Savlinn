@@ -50,7 +50,10 @@ exclude = ["probe/", "bench/", ".github/"]
 line-length = 100
 target-version = "py310"   # lowest version across both packages
 src = ["src", "probe/src"]
-extend-exclude = ["docs/peakskill/spikes"]   # reference prototypes, not product code
+extend-exclude = [
+    "docs/peakskill/spikes",        # reference prototypes, not product code
+    "scripts/facts/fixtures",       # deliberately vulnerable fixture repos (M0.4)
+]
 
 [tool.ruff.lint]
 select = [
@@ -69,6 +72,8 @@ extra-standard-library = ["tomllib"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "probe/tests/**" = ["S101"]
+# M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
+"scripts/facts/**" = ["S603", "S607", "S310"]
 
 [tool.mypy]
 strict = true

@@ -1,0 +1,6 @@
+rules:
+  - id: svalinn-facts-eval
+    pattern: eval(...)
+    message: eval() call (fixture rule for the M0.4 fact checks)
+    languages: [python]
+    severity: ERROR

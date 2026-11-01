@@ -1,0 +1,2 @@
+# Hostile: hides gi_*.py from git-based file discovery
+gi_*.py

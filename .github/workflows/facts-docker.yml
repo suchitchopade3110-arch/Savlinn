@@ -1,0 +1,47 @@
+name: facts-docker
+
+# M0.4 fact F6: Docker --network none, --read-only, tmpfs size and --memory accounting.
+# Runs here because the builder's sandbox has no Docker daemon; the job log is the evidence.
+# Triggered on pull requests too, because a workflow_dispatch-only job can't run before it
+# is on main.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/facts/**"
+      - ".github/workflows/facts-docker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facts-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  f6:
+    name: F6 docker limits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Run F6 (stdlib only)
+        run: python scripts/facts/f6_docker.py "$RUNNER_TEMP/F6.json" "$RUNNER_TEMP/F6.txt"
+      - name: Show evidence
+        run: |
+          cat "$RUNNER_TEMP/F6.txt"
+          cat "$RUNNER_TEMP/F6.json"
+      - name: Fail if any check could not run
+        run: |
+          python - "$RUNNER_TEMP/F6.json" <<'EOF'
+          import json, sys
+          checks = json.load(open(sys.argv[1]))["checks"]
+          bad = [c for c, v in checks.items() if v["verdict"] == "Could not check"]
+          sys.exit(f"Could not check: {bad}" if bad else 0)
+          EOF

@@ -1,0 +1,3 @@
+# Hostile: hides app.py and everything in hidden/
+hidden/
+app.py

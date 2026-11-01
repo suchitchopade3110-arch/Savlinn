@@ -1,0 +1,3 @@
+[tool.bandit]
+skips = ["B301", "B403", "B614", "B615"]
+exclude_dirs = ["."]
