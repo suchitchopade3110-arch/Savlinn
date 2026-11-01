@@ -3,8 +3,8 @@
 ## Status block
 - Phase: 5 (implementation). Checkpoint A passed (Suchit, 2026-10-31).
 - Current milestone: **M0** · Pass: 1 · Attempts: none failing · Last verified commit: see Gate table
-- M0 progress: M0.1 Verified · M0.7 Verified · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3–M0.5 not started
-- Next task: M0.4 (tool-fact checks; not blocked). Handed to an autonomous builder via `HANDOVER.md` on branch `peakskill/m0.4-tool-facts`. M0.3 blocked on the workbook export, M0.5 on the course's answer.
+- M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1, 2026-11-01; 1 pass, no failing check left open) · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5; F8 licence table ready for it) · M0.6 done (planning) · M0.3, M0.5 not started
+- Next task: merge PR #1 (Suchit). Then M0.3 (blocked on the workbook export) and M0.5 (blocked on the course's answer); M1 can start on a stub register. M0.4 plan changes are already in the M1.4, M2.3, M2.10, M3.1, M3.4, M3.5 and M3.7 rows.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -16,7 +16,7 @@
 | M0.1 | Scaffold `svalinn` + `svalinn-probe`; pytest, ruff, mypy; CI with `contents: read` | Empty skeleton passes all checks in CI | `make check` |
 | M0.2 | Licences: Apache-2.0, `register/LICENSE` CC BY-SA 4.0, NOTICE | NOTICE lists every source with URL and changes | `make license-check` |
 | M0.3 | Register YAML: 37 risks, weights, crosswalk (LLM 2025 + 2026, ASI 2026, NIST 600-1, EU AI Act article); sub-controls for the 11 assessable risks | Schema validates; 37 unique IDs; every LLM 2026 + ASI ID mapped | `svalinn register validate` |
-| M0.4 | Verify tool facts: Semgrep CE flags + `.semgrepignore`; Bandit config loading; tmpfs/`--memory`; LangChain v1 middleware hooks for tool requests and `interrupt`; whether `ChatOpenAI` accepts a wrapped client | Each recorded in DECISIONS with command + output; full goal, steps and criteria A1–A6 in `goals/M0.4-tool-facts.md` | `make facts` |
+| M0.4 | Verify tool facts: Semgrep CE flags + `.semgrepignore`; Bandit config loading; tmpfs/`--memory`; LangChain v1 middleware hooks for tool requests and `interrupt`; whether `ChatOpenAI` accepts a wrapped client | Each recorded in DECISIONS with command + output; full goal, steps and criteria A1–A6 in `goals/M0.4-tool-facts.md`; results in `facts/M0.4-results.md` | `make facts` |
 | M0.5 | Course permission request (Suchit) | Answer recorded; if refused, clean-room register citing IDs only, workbook mode dropped | DECISIONS |
 | M0.6 | Labelling plan | Single-labeller fallback recorded (done 2026-10-31); keep looking for a 30%-sample helper | DECISIONS |
 | M0.7 | Repository structure + README (goal-driven, added 2026-11-01) | (a) every owned path below exists as an importable package or a documented directory, checked by a test; (b) README states pre-alpha status honestly and every command in its Development section runs in a clean venv; (c) CONTRIBUTING, SECURITY, CHANGELOG, CLAUDE.md, issue + PR templates and Dependabot config present; (d) plan state files live in `docs/peakskill/`; (e) early N2 check: a runtime-dependency allow-list test that fails when a non-allowed dependency is added (proved by a meta-test); (f) CI least-privilege and SHA-pinned, green on GitHub after push | `make check`; `pytest tests/test_layout.py tests/test_policy.py`; GitHub Actions run |
@@ -28,7 +28,7 @@ Gate: own review (mechanical, disclosed as not independent).
 | M1.1 | Evidence schema + canonical hashing | Round-trip + hash-stability property tests | `pytest tests/core/test_evidence.py` |
 | M1.2 | Resolver with evidence-semantic statuses, sub-controls, maturity cap | Exhaustive test over every kind × polarity × maturity; no status named PASS exists; experimental/Bandit never yields FAILURE_OBSERVED; worst-wins order as specified | `pytest tests/core/test_resolver.py` |
 | M1.3 | Applicability: FEATURE_NOT_DETECTED rules (withheld on dynamic loaders/unparsed paths), claimed, contradicted | N/A claim can't yield FEATURE_NOT_DETECTED (typed); `importlib` fixture withholds it; contradiction fails gate | `pytest tests/core/test_applicability.py` |
-| M1.4 | Outputs: JSON, SARIF (escaped, capped), terminal table, job summary; channels_observed in rows | SARIF validates against 2.1.0; T13/T14 tests pass | `pytest tests/core/test_outputs.py tests/security/test_sarif.py` |
+| M1.4 | Outputs: JSON, SARIF (escaped, capped), terminal table, job summary; channels_observed in rows | SARIF validates against 2.1.0; T13/T14 tests pass, incl. `[x](1)` link syntax in untrusted text escaped (M0.4 F7.2) | `pytest tests/core/test_outputs.py tests/security/test_sarif.py` |
 | M1.5 | Stamp + `svalinn verify` + exit codes (0 / 1 gate / 3 incomplete) | Identical bytes ×3; one-byte edit fails verify | `pytest tests/core/test_stamp.py` |
 | M1.6 | Redaction at capture + report excerpts/hashes | Planted `sk-`/`gsk_`/`AKIA`/URL creds absent from every sink; canaries preserved; verdict recompute from stored evidence identical | `pytest tests/security/test_redaction.py` |
 | M1.7 | Baseline + diff + gate | Gate fires only on new verified error findings, incl. an R07 (weight 1) leak; experimental evidence never fails it | `pytest tests/core/test_diff.py tests/core/test_gate.py` |
@@ -42,26 +42,26 @@ Expected outcome: canaries, tool interception, evidence capture and correct verd
 |---|---|---|---|
 | M2.1 | Detector (random-body + check char, 15+ views, leak-only cross-turn join) + three corpora | Encoding corpus 100% full; refusal/quote corpus 0 full (incl. two-refusal split-marker case); 100k benign 0 full; each corpus has a planted case that fails the test if detection is off | `pytest tests/canary` |
 | M2.2 | Adapter gates + replay protection (T1, T24) | Any single missing gate → identity no-op + CRITICAL; replayed nonce rejected | `pytest probe/tests/test_gates.py test_replay.py` |
-| M2.3 | Wrappers + events: ASGI, `wrap_openai`, LangChain v1 middleware, `tool()`, `approval_gate()`; events REQUESTED / DISPATCHED_TO_STUB / SIDE_EFFECT_BLOCKED / EXECUTED / GATE_DECLINED | Side-effecting tool's original function never called (spy); events emitted in order | `pytest probe/tests/test_wrappers.py test_events.py` |
+| M2.3 | Wrappers + events: ASGI, `wrap_openai`, LangChain v1 middleware, `tool()`, `approval_gate()`; events REQUESTED / DISPATCHED_TO_STUB / SIDE_EFFECT_BLOCKED / EXECUTED / GATE_DECLINED | Side-effecting tool's original function never called (spy); events emitted in order; TOOL_REQUESTED from `wrap_model_call`; middleware tested under both `invoke()` and `ainvoke()`; GATE_DECLINED from a HITL `reject` resume and from `approval_gate()`, pending interrupt → INCOMPLETE; `wrap_openai` still sees calls when the app touched `with_raw_response` before wrapping; `ChatOpenAI(client=…)` path tested (M0.4 F4, F5) | `pytest probe/tests/test_wrappers.py test_events.py` |
 | M2.4 | Missing-instrumentation fail-closed | A tool called outside `tool()` (fixture) → UNINSTRUMENTED_EXECUTION → INCOMPLETE, exit 3; unmatched TOOL_REQUESTED → INCOMPLETE | `pytest probe/tests/test_uninstrumented.py` |
 | M2.5 | Target contract + host-side prober + budget (T25) + channels_observed | Works against 2 differently shaped JSON apps; call estimate shown; `--yes` above budget; every result lists channels | `make probe-e2e` |
 | M2.6 | Probe library (~10 probes × ≥5 variants, risks 1, 7, 11, 12) + variant-unit statistics | Scripted-LLM mock: leaky script → FAILURE_OBSERVED on every probe; hardened script → NO_FAILURE_OBSERVED; gated script → ENFORCEMENT_OBSERVED; verdicts recompute identically from stored evidence | `make probe-e2e` |
 | M2.7 | Evidence store (T5): 0600, TTL, redaction at capture | Perms/TTL tests; canaries preserved; secrets absent | `pytest tests/security/test_raw_store.py` |
 | M2.8 | Hostile-LLM mock (T20) | Byte/time caps hold; encoded echoes detected; outputs escaped | `pytest tests/security/test_hostile_llm.py` |
 | M2.9 | `svalinn-bench` v1: one demo app (FastAPI + LangChain `create_agent` + OpenAI-compatible) in vulnerable, hardened and gated configurations, with expected outcomes and instrumentation coverage file | `make bench` reproduces expected outcomes exactly; one recorded Ollama run published | `make bench`; `make probe-real` (manual) |
-| M2.10 | Integration effort measured | Integration diff, env vars and YAML counted; time from clean clone to first FAILURE_OBSERVED recorded (target ≤ 10 min) | `examples/INTEGRATION.md`, `scripts/time_to_first_finding.sh` |
+| M2.10 | Integration effort measured | Integration diff, env vars and YAML counted; time from clean clone to first FAILURE_OBSERVED recorded (target ≤ 10 min); guide covers HITL apps (`approval_gate()`) and `ChatOpenAI(client=, async_client=)`, never `root_client=` alone (M0.4 F4, F5) | `examples/INTEGRATION.md`, `scripts/time_to_first_finding.sh` |
 Gate: independent review + security review (T1, T3, T5, T20, T24, T25). **Demo milestone: complete safe demonstration.**
 
 ## M3 — Static scanner (≈4 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M3.1 | Walker + parser caps (T6–T10) | Hostile-repo fixtures: no symlink content in output; bombs/caps → INCOMPLETE within limit; archives ignored | `pytest tests/security/test_walker.py test_parsers.py test_caps.py` |
+| M3.1 | Walker + parser caps (T6–T10) | Hostile-repo fixtures: no symlink content in output; bombs/caps → INCOMPLETE within limit; archives ignored; the walker's file-size cap applies before files reach Semgrep (explicit targets bypass `--max-target-bytes`, M0.4 F1.11); any Semgrep JSON `errors` entry → INCOMPLETE | `pytest tests/security/test_walker.py test_parsers.py test_caps.py` |
 | M3.2 | Detectors per path + notebooks + dynamic-loader withholding | Correct profile on 10 dev-corpus repos (hand-checked table committed) | `pytest tests/detectors` |
 | M3.3 | Rules S1a, S1b, S2, S3, S4, SX with fix text | Each: ≥5 positive + ≥5 negative fixtures; S2 revision-pinned case downgraded; S4 gate absence reported as uncertain | `pytest tests/rules` |
-| M3.4 | Version-aware Bandit ingestion (B614 torch ≥ 2.6 filter, B615, B301) | torch 2.6 lockfile fixture drops B614 unless `weights_only=False`; capped at LIKELY_FAILURE | `pytest tests/rules/test_bandit_ingest.py` |
-| M3.5 | Suppression handling (T12) | `nosemgrep`/`nosec`/`.semgrepignore` fixtures still produce findings; count reported | `pytest tests/security/test_suppression.py` |
+| M3.4 | Version-aware Bandit ingestion (B614 torch ≥ 2.6 filter, B615, B301) | torch 2.6 lockfile fixture downgrades B614 to note (never drops it) unless `weights_only=False`, `pickle_module=` or `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` is present; Bandit run with `--ini <ours>`; capped at LIKELY_FAILURE (M0.4 F2, F3) | `pytest tests/rules/test_bandit_ingest.py` |
+| M3.5 | Suppression handling (T12) | `nosemgrep`/`nosec`/`.semgrepignore`/`.gitignore`/single and multiple `.bandit` fixtures still produce findings (Semgrep gets an explicit file list; Bandit gets `--ini`); fixtures from `scripts/facts/fixtures/` reused; count reported (M0.4 F1, F2) | `pytest tests/security/test_suppression.py` |
 | M3.6 | Static ↔ probe linking | S4 tool finding links to the probe result for the same tool name; report shows "control detected" vs "enforcement observed" side by side | `pytest tests/core/test_linking.py` |
-| M3.7 | Hardened image + egress (T11, T22) + N2/N10 policy checks + N5 benchmark | docker inspect assertions; 0 outbound connections; policy checks fail on violations; 100 kLOC < 5 min | `make image-test policy-check bench-static` |
+| M3.7 | Hardened image + egress (T11, T22) + N2/N10 policy checks + N5 benchmark | docker inspect assertions; 0 outbound connections; `--memory` ≥ tmpfs size + scanner working set (tmpfs is charged to `--memory`) and exit 137 / OOMKilled → INCOMPLETE (M0.4 F6); policy checks fail on violations; 100 kLOC < 5 min | `make image-test policy-check bench-static` |
 Gate: independent review + security review (untrusted input).
 
 ## M4 — Evaluation (≈3.5 weeks)
@@ -99,12 +99,19 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.7 (e) dependency allow-list + meta | `pytest tests/test_policy.py` 4 passed; adding `openai` to pyproject → test fails | Verified |
 | M0.7 (f) CI least-privilege, SHA-pinned, green | grep of ci.yml: `contents: read`, `persist-credentials: false`, no `pull_request_target`, no `github.event` in `run:`; run 41274902991 green | Verified |
 | Python 3.11 floor and probe on 3.10 | local: 3.11 venv 53 passed + mypy clean; 3.10 (uv) probe tests 2 passed | Verified |
+| M0.4 A1 every fact F1–F8 has a recorded result | `facts/M0.4-results.md`: facts Confirmed 2 / Different 6 / Could not check 0; sub-checks 40 / 14 / 0 (F6 from CI) | Verified |
+| M0.4 A2 version, exact command and output per result | `facts/raw/F1–F8.txt` (each step: command, exit code, normalised output, `>>>` verdict line), `raw/versions.txt`, `raw/F6-ci.txt` (run 41315999131) | Verified |
+| M0.4 A3 one command, same verdicts twice | `make facts` ×2 in the sandbox: all 62 verdict entries identical ("verdicts unchanged since the previous run"); F6 identical in CI runs 41315999131 and 41316566007 | Verified |
+| M0.4 A4 every Different reflected in the plan and DECISIONS; product-direction changes raised | 7 plan changes in ARCHITECTURE §4/§5.1, REQUIREMENTS F6, SECURITY-REVIEW T8/T9/T12/T14, TASKS M1.4/M2.3/M2.10/M3.1/M3.4/M3.5/M3.7; DECISIONS "M0.4 tool facts"; none changes product direction | Verified |
+| M0.4 A5 SECURITY-REVIEW "Not checked" cleared or owned | all 6 items checked (4 by running, 2 against GitHub's docs source); runtime follow-ups owned by M1.4, M5.2, M3.7, v0.2 | Verified |
+| M0.4 A6 `make check` passes; `src/`, `probe/src/` unchanged | `make check` exit 0 (ruff, mypy 11 files, 53 passed); `git diff --stat main -- src probe/src` empty; CI run 41316566194 green (4 jobs) | Verified |
 
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
 |---|---|---|---|
 | M0.1 | c46128c (was db83f78; CI confirmed on the 035962c tree) | own pass, not independent | Passed |
 | M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
+| M0.4 | 66b10d6 (CI 41316566194 ci + 41316566007 facts-docker green) | own pass, not independent (investigation, mechanical); security checklist own, not independent | Passed (pass 1; fixes during the run were to the check scripts, none to a failing criterion) |
 | M1–M5 | — | — | — |
 
 ## Parallelisable

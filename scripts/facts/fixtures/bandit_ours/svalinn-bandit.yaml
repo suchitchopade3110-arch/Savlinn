@@ -1,0 +1,2 @@
+# Svalinn passes this with -c: no skips, all tests enabled.
+skips: []

@@ -1,0 +1,117 @@
+# F2: Bandit: config loading, nosec, JSON fields
+
+## bandit -h
+$ (cd <repo> && <venv>/bin/bandit -h)
+exit code: 0
+
+test IDs in `bandit -h`: {'B301': 'pickle', 'B614': 'pytorch_load', 'B615': 'huggingface_unsafe_download'}
+>>> F2.1 [Confirmed] B301, B614 and B615 exist in the pinned Bandit: {'B301': 'pickle', 'B614': 'pytorch_load', 'B615': 'huggingface_unsafe_download'}
+
+## no config, planned invocation
+$ (cd <tmp>/clean && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B301@9', 'B614@10', 'B615@11']; errors: []
+
+## .bandit only, plain `bandit -r .`
+$ (cd <tmp>/only-bandit && <venv>/bin/bandit -r . -f json)
+exit code: 0
+stderr:
+    [main]	INFO	Found project level .bandit file: ./.bandit
+    [main]	INFO	Using ini file for skipped tests
+    [main]	INFO	Using command line arg for selected targets
+    [main]	INFO	profile include tests: None
+    [main]	INFO	profile exclude tests: None
+    [main]	INFO	cli include tests: None
+    [main]	INFO	cli exclude tests: B301,B403,B614,B615
+
+findings (B301/B614/B615): []; errors: []
+
+## .bandit only, planned invocation
+$ (cd <tmp>/only-bandit && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q)
+exit code: 0
+stderr:
+    [main]	INFO	Found project level .bandit file: ./.bandit
+    [main]	INFO	Using command line arg for config file
+    [main]	INFO	Using ini file for skipped tests
+    [main]	INFO	Using command line arg for selected targets
+
+findings (B301/B614/B615): []; errors: []
+
+## setup.cfg only, plain `bandit -r .`
+$ (cd <tmp>/only-setup.cfg && <venv>/bin/bandit -r . -f json)
+exit code: 1
+stderr:
+    [main]	INFO	profile include tests: None
+    [main]	INFO	profile exclude tests: None
+    [main]	INFO	cli include tests: None
+    [main]	INFO	cli exclude tests: None
+
+findings (B301/B614/B615): ['B301@8', 'B614@10', 'B615@11']; errors: []
+
+## setup.cfg only, planned invocation
+$ (cd <tmp>/only-setup.cfg && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B301@9', 'B614@10', 'B615@11']; errors: []
+
+## pyproject.toml only, plain `bandit -r .`
+$ (cd <tmp>/only-pyproject.toml && <venv>/bin/bandit -r . -f json)
+exit code: 1
+stderr:
+    [main]	INFO	profile include tests: None
+    [main]	INFO	profile exclude tests: None
+    [main]	INFO	cli include tests: None
+    [main]	INFO	cli exclude tests: None
+
+findings (B301/B614/B615): ['B301@8', 'B614@10', 'B615@11']; errors: []
+
+## pyproject.toml only, planned invocation
+$ (cd <tmp>/only-pyproject.toml && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B301@9', 'B614@10', 'B615@11']; errors: []
+
+>>> F2.2 [Different] a `.bandit` file in the scanned repo is not read: read automatically: with `.bandit` present the planned invocation (even with -c <ours> --ignore-nosec) reports only []; plain `bandit -r .` reports []
+
+>>> F2.3 [Confirmed] `setup.cfg [bandit]` in the scanned repo is not read: not read: planned invocation still reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']
+
+>>> F2.4 [Confirmed] `pyproject.toml [tool.bandit]` in the scanned repo is not read: not read: planned invocation still reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']
+
+>>> F2.5 [Different] planned invocation (`-r -c <ours> --ignore-nosec`) reports all findings: suppressed by ['.bandit']
+
+## all configs, planned + --ini <ours>
+$ (cd <tmp>/all-configs && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q --ini <repo>/scripts/facts/fixtures/bandit_ours/svalinn.bandit)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B301@9', 'B614@10', 'B615@11']; errors: []
+
+>>> F2.6 [Confirmed] adding `--ini <ours>` reports all findings with every hostile config present: all four reported: ['B301@8', 'B301@9', 'B614@10', 'B615@11'] (`--ini` replaces the search for `.bandit` files)
+
+## no config, without --ignore-nosec
+$ (cd <tmp>/nosec && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml -f json -q)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B614@10', 'B615@11']; errors: []
+
+>>> F2.7 [Confirmed] `--ignore-nosec` reports lines marked `# nosec`: line 9 (`# nosec`) is skipped by default and reported with --ignore-nosec
+
+top-level keys: ['errors', 'generated_at', 'metrics', 'results']; result keys: ['code', 'col_offset', 'end_col_offset', 'filename', 'issue_confidence', 'issue_cwe', 'issue_severity', 'issue_text', 'line_number', 'line_range', 'more_info', 'test_id', 'test_name']; exit code 1
+>>> F2.8 [Confirmed] JSON has test_id, filename, line_number, issue_severity, issue_confidence: all present; full result keys: ['code', 'col_offset', 'end_col_offset', 'filename', 'issue_confidence', 'issue_cwe', 'issue_severity', 'issue_text', 'line_number', 'line_range', 'more_info', 'test_id', 'test_name']; exit code 1 when issues are found (here 1); top-level keys ['errors', 'generated_at', 'metrics', 'results'] (`generated_at` is a timestamp)
+
+## two .bandit files, planned invocation
+$ (cd <tmp>/two-dot-bandit && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q)
+exit code: 2
+stderr:
+    [main]	ERROR	Multiple .bandit files found - scan separately or choose one with --ini
+    	./.bandit, ./sub/.bandit
+
+findings (B301/B614/B615): []; errors: []
+
+## two .bandit files, + --ini
+$ (cd <tmp>/two-dot-bandit && <venv>/bin/bandit -r . -c <repo>/scripts/facts/fixtures/bandit_ours/svalinn-bandit.yaml --ignore-nosec -f json -q --ini <repo>/scripts/facts/fixtures/bandit_ours/svalinn.bandit)
+exit code: 1
+
+findings (B301/B614/B615): ['B301@8', 'B301@9', 'B614@10', 'B615@11']; errors: []
+
+>>> F2.9 [Different] several `.bandit` files in the repo don't stop the planned invocation: planned invocation exits 2 ('Multiple .bandit files found') without scanning; with --ini it exits 1 and reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']

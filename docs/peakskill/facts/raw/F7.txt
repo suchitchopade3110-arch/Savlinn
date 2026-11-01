@@ -1,0 +1,30 @@
+# F7: CI-side facts: SARIF rendering, fork PR permissions, cosign
+
+## github/docs@33b1f4a6fec2 content/code-security/reference/code-scanning/sarif-files/sarif-support.md (624 lines)
+    L176: | `message.text`|  | A message that describes the result.  displays the message text as the title of the result. Only the first sentence of the message will be displayed when visible space is limited.
+    L160: | `help.markdown` | | (Recommended) Documentation for the rule using Markdown format.  displays this help documentation next to the associated results. When `help.markdown` is available, it is displayed instead of `help.text`.
+    L180: | `relatedLocations[]`|  | A set of locations relevant to this result.  will link to related locations when they are embedded in the result message. For more information, see the [`location` object](#location-object).
+`message.markdown` documented: False
+
+>>> F7.1 [Confirmed] GitHub shows SARIF `result.message.text` as plain text (no Markdown field): github/docs@33b1f4a6fec2 content/code-security/reference/code-scanning/sarif-files/sarif-support.md L176: message.text is displayed as the result title; the only Markdown field documented is the rule's `help.markdown` (L160); `message.markdown` is not documented. Docs, not a rendering test: runtime check owned by M1.4/M5.2
+
+>>> F7.2 [Different] link syntax inside `message.text` is not interpreted by code scanning: github/docs@33b1f4a6fec2 content/code-security/reference/code-scanning/sarif-files/sarif-support.md L180: code scanning 'will link to related locations when they are embedded in the result message' (SARIF `[text](id)` syntax), so untrusted text with `[..](..)` can create links: escape `[` and `]` in message.text (T14, M1.4)
+
+## github/docs@33b1f4a6fec2 content/actions/reference/workflows-and-actions/workflow-syntax.md (1709 lines)
+    L354: The permissions for the `GITHUB_TOKEN` are initially set to the default setting for the enterprise, organization, or repository. If the default is set to the restricted permissions at any of these levels then this will apply to the relevant repositories. For example, if you choose the restricted default at the organization level then all repositories in that organization will use the restricted permissions as the default. The permissions are then adjusted based on any configuration within the workflow file, first at the workflow level and then at the job level. Finally, if the workflow was tri
+    L366: You can use the `permissions` key to add and remove `read` permissions for forked repositories, but typically you can't grant `write` access. The exception to this behavior is where an admin user has selected the **Send write tokens to workflows from pull requests** option in the  settings. For more information, see [AUTOTITLE](/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#enabling-workflows-for-forks-of-private-repositories).
+## github/docs@33b1f4a6fec2 data/reusables/developer-site/pull_request_forked_repos_link.md (18 lines)
+    L5: The `GITHUB_TOKEN` has read-only permissions in pull requests from forked repositories. For more information, see [AUTOTITLE](/actions/tutorials/authenticate-with-github_token).
+
+>>> F7.3 [Confirmed] a `pull_request` run from a fork can't get `security-events: write`: content/actions/reference/workflows-and-actions/workflow-syntax.md L354: for pull_request events from a fork, all write permissions (so `security-events: write` too) become read-only unless an admin enables 'Send write tokens to workflows from pull requests' (private repos); L366; data/reusables/developer-site/pull_request_forked_repos_link.md L5. Matches the plan: SARIF upload only on push to the default branch (M5.2)
+
+## https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64
+sha256 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa (expected 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa)
+## cosign verify --help
+$ (cd <repo> && <tmp>/cosign verify --help)
+exit code: 0
+stdout:
+    ... (152 more lines)
+
+flags in `cosign verify --help`: {'--certificate-identity': True, '--certificate-identity-regexp': True, '--certificate-oidc-issuer': True, '--certificate-oidc-issuer-regexp': True, '--trusted-root': True, '--bundle': False}
+>>> F7.4 [Confirmed] cosign keyless verify flags are --certificate-identity / --certificate-oidc-issuer: cosign v3.1.4 (sha256 checked): {'--certificate-identity': True, '--certificate-identity-regexp': True, '--certificate-oidc-issuer': True, '--certificate-oidc-issuer-regexp': True, '--trusted-root': True, '--bundle': False}. Note only; signing is v0.2

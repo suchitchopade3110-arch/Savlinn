@@ -1,0 +1,15 @@
+# M0.4 tool-fact checks. Installed by `make facts` into a throwaway virtualenv,
+# never into the dev venv. These are NOT runtime dependencies of svalinn or
+# svalinn-probe (see tests/test_policy.py). Versions checked on 2026-11-01.
+
+# Static tools Svalinn runs inside its scanner image (F1, F2, F8)
+semgrep==1.183.0
+bandit==1.9.4
+
+# Agent stack for the harness checks; test-time only, for svalinn-bench (F4, F5, F8)
+langchain==1.4.7
+langchain-core==1.7.3
+langgraph==1.2.19
+langchain-openai==1.7.3
+openai==3.42.0
+httpx==0.28.1

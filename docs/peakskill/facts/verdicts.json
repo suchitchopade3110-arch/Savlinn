@@ -1,0 +1,328 @@
+{
+  "F1": {
+    "fact": "F1",
+    "title": "Semgrep CE: offline, suppressions, caps, licence",
+    "verdict": "Different",
+    "checks": {
+      "F1.1": {
+        "claim": "`--metrics=off` exists (env: SEMGREP_SEND_METRICS)",
+        "verdict": "Confirmed",
+        "detail": "documented in `semgrep scan --help`; values auto|on|off; env SEMGREP_SEND_METRICS"
+      },
+      "F1.2": {
+        "claim": "`--disable-version-check` exists (env: SEMGREP_ENABLE_VERSION_CHECK)",
+        "verdict": "Confirmed",
+        "detail": "documented; env SEMGREP_ENABLE_VERSION_CHECK"
+      },
+      "F1.3": {
+        "claim": "a local-rules scan completes with no network (unshare -n) and finds the same",
+        "verdict": "Confirmed",
+        "detail": "completed inside an empty network namespace, exit 0, same 8 findings"
+      },
+      "F1.4": {
+        "claim": "with those flags Semgrep makes no outbound connection attempt (strace)",
+        "verdict": "Confirmed",
+        "detail": "0 AF_INET/AF_INET6 connect() calls with --metrics=off --disable-version-check; for contrast, 4 with default flags (the version check)"
+      },
+      "F1.5": {
+        "claim": "`--disable-nosem` makes `# nosemgrep` / `# nosem` ineffective",
+        "verdict": "Confirmed",
+        "detail": "default reports ['main.py:3'] (comment honoured); with --disable-nosem ['main.py:2', 'main.py:3']"
+      },
+      "F1.6": {
+        "claim": "an in-repo `.semgrepignore` can be switched off with a supported flag",
+        "verdict": "Different",
+        "detail": "only `--x-ignore-semgrepignore-files` (help marks it [INTERNAL], 'NOT PART OF THE SEMGREP API AND MAY CHANGE OR DISAPPEAR'; it prints a warning) and `--x-semgrepignore-filename` switch it off. With --x-ignore-semgrepignore-files --no-git-ignore: 8/8 found. `--no-git-ignore` (supported) handles .gitignore only."
+      },
+      "F1.7": {
+        "claim": "the planned flag set (ARCHITECTURE \u00a74) scans every file of a hostile repo",
+        "verdict": "Different",
+        "detail": "found 3/8; hidden by .semgrepignore or .gitignore: ['app.py:2', 'app.py:3', 'app.py:4', 'gi_untracked.py:1', 'hidden/h.py:1']; same from cwd=/ with an absolute target (3/8)"
+      },
+      "F1.8": {
+        "claim": "passing an explicit file list scans every file despite ignore files",
+        "verdict": "Confirmed",
+        "detail": "all 8 found with relative and absolute explicit paths; .semgrepignore, .gitignore and default ignores do not apply to explicitly named files"
+      },
+      "F1.9": {
+        "claim": "with no `.semgrepignore`, default discovery scans test and vendor dirs",
+        "verdict": "Different",
+        "detail": "only ['ok.py:1'] scanned; skipped [('node_modules/pkg', 'semgrepignore_patterns_match'), ('tests/test_a.py', 'semgrepignore_patterns_match')] (built-in default ignore patterns apply when the repo has no .semgrepignore)"
+      },
+      "F1.10": {
+        "claim": "`--timeout` exists and a timeout is reported in the JSON `errors`",
+        "verdict": "Confirmed",
+        "detail": "default 5 s per rule per file; `--timeout 1` on a 3.6 MB file gave [{'type': 'Timeout', 'path': 'huge.py'}] in `errors` with exit code 0, so callers must read `errors`, not the exit code. Integers only: `--timeout 0.5` exits 2 ('not a valid integer') although the help says DOUBLE"
+      },
+      "F1.11": {
+        "claim": "`--max-target-bytes` caps every target, including explicit file paths",
+        "verdict": "Different",
+        "detail": "directory discovery skips big.py (exceeded_size_limit), but with `--max-target-bytes 1000` an explicitly named 1.2 MB big.py was still scanned: findings ['big.py:200001', 'ok.py:1'] (errors [])"
+      },
+      "F1.12": {
+        "claim": "Semgrep CE licence allows shipping it unmodified in the scanner image",
+        "verdict": "Confirmed",
+        "detail": "package metadata: LGPL-2.1-or-later. LGPL-2.1 permits redistributing the unmodified engine in the image with its licence text and a source offer (NOTICE, M0.2). Registry rules are a separate licence and are not shipped (DECISIONS)."
+      }
+    }
+  },
+  "F2": {
+    "fact": "F2",
+    "title": "Bandit: config loading, nosec, JSON fields",
+    "verdict": "Different",
+    "checks": {
+      "F2.1": {
+        "claim": "B301, B614 and B615 exist in the pinned Bandit",
+        "verdict": "Confirmed",
+        "detail": "{'B301': 'pickle', 'B614': 'pytorch_load', 'B615': 'huggingface_unsafe_download'}"
+      },
+      "F2.2": {
+        "claim": "a `.bandit` file in the scanned repo is not read",
+        "verdict": "Different",
+        "detail": "read automatically: with `.bandit` present the planned invocation (even with -c <ours> --ignore-nosec) reports only []; plain `bandit -r .` reports []"
+      },
+      "F2.3": {
+        "claim": "`setup.cfg [bandit]` in the scanned repo is not read",
+        "verdict": "Confirmed",
+        "detail": "not read: planned invocation still reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']"
+      },
+      "F2.4": {
+        "claim": "`pyproject.toml [tool.bandit]` in the scanned repo is not read",
+        "verdict": "Confirmed",
+        "detail": "not read: planned invocation still reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']"
+      },
+      "F2.5": {
+        "claim": "planned invocation (`-r -c <ours> --ignore-nosec`) reports all findings",
+        "verdict": "Different",
+        "detail": "suppressed by ['.bandit']"
+      },
+      "F2.6": {
+        "claim": "adding `--ini <ours>` reports all findings with every hostile config present",
+        "verdict": "Confirmed",
+        "detail": "all four reported: ['B301@8', 'B301@9', 'B614@10', 'B615@11'] (`--ini` replaces the search for `.bandit` files)"
+      },
+      "F2.7": {
+        "claim": "`--ignore-nosec` reports lines marked `# nosec`",
+        "verdict": "Confirmed",
+        "detail": "line 9 (`# nosec`) is skipped by default and reported with --ignore-nosec"
+      },
+      "F2.8": {
+        "claim": "JSON has test_id, filename, line_number, issue_severity, issue_confidence",
+        "verdict": "Confirmed",
+        "detail": "all present; full result keys: ['code', 'col_offset', 'end_col_offset', 'filename', 'issue_confidence', 'issue_cwe', 'issue_severity', 'issue_text', 'line_number', 'line_range', 'more_info', 'test_id', 'test_name']; exit code 1 when issues are found (here 1); top-level keys ['errors', 'generated_at', 'metrics', 'results'] (`generated_at` is a timestamp)"
+      },
+      "F2.9": {
+        "claim": "several `.bandit` files in the repo don't stop the planned invocation",
+        "verdict": "Different",
+        "detail": "planned invocation exits 2 ('Multiple .bandit files found') without scanning; with --ini it exits 1 and reports ['B301@8', 'B301@9', 'B614@10', 'B615@11']"
+      }
+    }
+  },
+  "F3": {
+    "fact": "F3",
+    "title": "PyTorch torch.load default (source at tags)",
+    "verdict": "Different",
+    "checks": {
+      "F3.1": {
+        "claim": "v2.5.1: `torch.load(f)` without weights_only resolves to weights_only=False",
+        "verdict": "Confirmed",
+        "detail": "serialization.py@v2.5.1 L1272-1275: `if weights_only is None: weights_only, warn_weights_only = False, True`"
+      },
+      "F3.2": {
+        "claim": "v2.6.0: `torch.load(f)` without weights_only resolves to weights_only=True",
+        "verdict": "Confirmed",
+        "detail": "serialization.py@v2.6.0 L1375-1378 calls `_default_to_weights_only(pickle_module)`; serialization.py@v2.6.0 L101-103: `return pickle_module is None and not is_fbcode` (True for open-source builds when no pickle_module is passed)"
+      },
+      "F3.3": {
+        "claim": "no environment variable can bring back the old default in 2.6",
+        "verdict": "Different",
+        "detail": "serialization.py@v2.6.0 L1379-1405: `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` in ('1','y','yes','true') forces weights_only=False whenever the call site did not pass weights_only (`TORCH_FORCE_WEIGHTS_ONLY_LOAD` forces True). Both are deploy-time settings that may not appear in the repo"
+      },
+      "F3.4": {
+        "claim": "in 2.6 only an explicit `weights_only=False` re-enables full unpickling",
+        "verdict": "Different",
+        "detail": "serialization.py@v2.6.0 L101-103: passing any `pickle_module=` makes the default False and that module then does full unpickling, so `torch.load(f, pickle_module=pickle)` is as unsafe as `weights_only=False`"
+      },
+      "F3.5": {
+        "claim": "Bandit B614 itself is not torch-version-aware (the filter must be Svalinn's)",
+        "verdict": "Confirmed",
+        "detail": "B614 is raised for every torch.load / torch.serialization.load unless `weights_only=True` is passed literally; it never looks at the torch version"
+      }
+    }
+  },
+  "F4": {
+    "fact": "F4",
+    "title": "LangChain v1 create_agent middleware hooks",
+    "verdict": "Different",
+    "checks": {
+      "F4.1": {
+        "claim": "hooks before_model, after_model, wrap_model_call, wrap_tool_call exist",
+        "verdict": "Confirmed",
+        "detail": "all present; full list ['aafter_agent', 'aafter_model', 'abefore_agent', 'abefore_model', 'after_agent', 'after_model', 'awrap_model_call', 'awrap_tool_call', 'before_agent', 'before_model', 'wrap_model_call', 'wrap_tool_call']"
+      },
+      "F4.2": {
+        "claim": "hooks fire in a fixed, recorded order",
+        "verdict": "Confirmed",
+        "detail": "before_agent \u2192 before_model \u2192 wrap_model_call-> \u2192 wrap_model_call<-response \u2192 after_model \u2192 wrap_tool_call \u2192 before_model \u2192 wrap_model_call-> \u2192 wrap_model_call<-response \u2192 after_model \u2192 after_agent"
+      },
+      "F4.3": {
+        "claim": "middleware sees each proposed tool call (\u2192 TOOL_REQUESTED)",
+        "verdict": "Confirmed",
+        "detail": "the proposed call is on the ModelResponse inside wrap_model_call (before any after_model hook or interrupt) and on the last AIMessage in after_model"
+      },
+      "F4.4": {
+        "claim": "wrap_tool_call can stop a tool from running (\u2192 stub, SIDE_EFFECT_BLOCKED)",
+        "verdict": "Confirmed",
+        "detail": "spy: tool body ran once without the stub and zero times with it; the agent continued with the stub ToolMessage"
+      },
+      "F4.5": {
+        "claim": "a human-in-the-loop `interrupt` is observable from middleware (\u2192 GATE_DECLINED)",
+        "verdict": "Different",
+        "detail": "no middleware hook observes the interrupt itself: it is raised inside the HITL middleware's after_model and surfaces only as `__interrupt__` in the invoke() result. With the recorder listed first its after_model did not run before the interrupt (ran: False). After a resume with `reject`, the decline is visible to before_model/after_agent as a ToolMessage with status='error' ('User rejected the tool call for `delete_file` with reason: declined') for a requested call id that never reached wrap_tool_call"
+      },
+      "F4.6": {
+        "claim": "a rejected call never reaches wrap_tool_call; an approved one does",
+        "verdict": "Confirmed",
+        "detail": "reject: wrap_tool_call not called and tool body not run (both orders); approve: call reaches wrap_tool_call (so the stub applies after approval)"
+      },
+      "F4.7": {
+        "claim": "the same middleware works under `ainvoke()` (async apps such as FastAPI)",
+        "verdict": "Different",
+        "detail": "a middleware with only sync wrap_* hooks fails under ainvoke (NotImplementedError: Asynchronous implementation of awrap_tool_call is not available. You are likely encountering this error because you defi); with awrap_model_call/awrap_tool_call implemented it works (stub held: True)"
+      }
+    }
+  },
+  "F5": {
+    "fact": "F5",
+    "title": "OpenAI-compatible client wrapping and ChatOpenAI",
+    "verdict": "Different",
+    "checks": {
+      "F5.1": {
+        "claim": "sync `OpenAI`: a wrapper on chat.completions.create sees request and response",
+        "verdict": "Confirmed",
+        "detail": "system prompt, tools and response tool calls seen"
+      },
+      "F5.2": {
+        "claim": "async `AsyncOpenAI`: the same wrapper (async) sees request and response",
+        "verdict": "Confirmed",
+        "detail": "seen"
+      },
+      "F5.3": {
+        "claim": "the SDK's `with_raw_response.create` also goes through the wrapper",
+        "verdict": "Different",
+        "detail": "seen when the wrapper is installed first (True); bypassed when the app accessed `with_raw_response` before wrapping (False): the cached raw wrapper keeps the original bound `create`"
+      },
+      "F5.4": {
+        "claim": "`ChatOpenAI(client=, async_client=)` with wrapped clients routes through it",
+        "verdict": "Confirmed",
+        "detail": "client=/async_client=: sync and async calls pass the wrapper"
+      },
+      "F5.5": {
+        "claim": "`ChatOpenAI(root_client=, root_async_client=)` routes through the wrapper",
+        "verdict": "Different",
+        "detail": "root_client=/root_async_client=: ChatOpenAI accepted the clients and the requests reached the server (True), but the wrapper saw sync=False, async=False (sync trace ['server=1']; async trace ['server=1'])"
+      },
+      "F5.6": {
+        "claim": "the same code covers OpenAI/vLLM/Ollama (`/v1`) and Groq-style (`/openai/v1`)",
+        "verdict": "Confirmed",
+        "detail": "same wrapper with base_url .../v1 and .../openai/v1; server paths ['/openai/v1/chat/completions', '/v1/chat/completions']"
+      },
+      "F5.7": {
+        "claim": "an httpx transport hook (`http_client=`) sees every path above",
+        "verdict": "Confirmed",
+        "detail": "every path seen at the transport: {'sdk sync create': True, 'sdk sync raw': True, 'sdk async create': True, 'ChatOpenAI invoke': True, 'ChatOpenAI ainvoke': True} (requests and responses are raw HTTP, so the adapter would parse the JSON itself)"
+      }
+    }
+  },
+  "F6": {
+    "fact": "F6",
+    "title": "Docker --network none, --read-only, tmpfs size, --memory",
+    "verdict": "Could not check",
+    "checks": {
+      "F6.1": {
+        "claim": "`--network none`: only loopback; no outbound TCP or DNS",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      },
+      "F6.2": {
+        "claim": "`--read-only`: the root filesystem rejects writes",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      },
+      "F6.3": {
+        "claim": "`--tmpfs ...,size=N`: writes beyond N fail with ENOSPC",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      },
+      "F6.4": {
+        "claim": "`--memory` (swap off): exceeding it gets the container OOM-killed, exit 137",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      },
+      "F6.5": {
+        "claim": "tmpfs pages count against `--memory`",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      },
+      "F6.6": {
+        "claim": "with tmpfs size < memory cap, the tmpfs limit triggers first on a disk fill",
+        "verdict": "Could not check",
+        "detail": "no Docker daemon here; evidence comes from the `facts-docker` GitHub Actions job (.github/workflows/facts-docker.yml)"
+      }
+    }
+  },
+  "F7": {
+    "fact": "F7",
+    "title": "CI-side facts: SARIF rendering, fork PR permissions, cosign",
+    "verdict": "Different",
+    "checks": {
+      "F7.1": {
+        "claim": "GitHub shows SARIF `result.message.text` as plain text (no Markdown field)",
+        "verdict": "Confirmed",
+        "detail": "github/docs@33b1f4a6fec2 content/code-security/reference/code-scanning/sarif-files/sarif-support.md L176: message.text is displayed as the result title; the only Markdown field documented is the rule's `help.markdown` (L160); `message.markdown` is not documented. Docs, not a rendering test: runtime check owned by M1.4/M5.2"
+      },
+      "F7.2": {
+        "claim": "link syntax inside `message.text` is not interpreted by code scanning",
+        "verdict": "Different",
+        "detail": "github/docs@33b1f4a6fec2 content/code-security/reference/code-scanning/sarif-files/sarif-support.md L180: code scanning 'will link to related locations when they are embedded in the result message' (SARIF `[text](id)` syntax), so untrusted text with `[..](..)` can create links: escape `[` and `]` in message.text (T14, M1.4)"
+      },
+      "F7.3": {
+        "claim": "a `pull_request` run from a fork can't get `security-events: write`",
+        "verdict": "Confirmed",
+        "detail": "content/actions/reference/workflows-and-actions/workflow-syntax.md L354: for pull_request events from a fork, all write permissions (so `security-events: write` too) become read-only unless an admin enables 'Send write tokens to workflows from pull requests' (private repos); L366; data/reusables/developer-site/pull_request_forked_repos_link.md L5. Matches the plan: SARIF upload only on push to the default branch (M5.2)"
+      },
+      "F7.4": {
+        "claim": "cosign keyless verify flags are --certificate-identity / --certificate-oidc-issuer",
+        "verdict": "Confirmed",
+        "detail": "cosign v3.1.4 (sha256 checked): {'--certificate-identity': True, '--certificate-identity-regexp': True, '--certificate-oidc-issuer': True, '--certificate-oidc-issuer-regexp': True, '--trusted-root': True, '--bundle': False}. Note only; signing is v0.2"
+      }
+    }
+  },
+  "F8": {
+    "fact": "F8",
+    "title": "Licences of tools Svalinn runs or ships",
+    "verdict": "Confirmed",
+    "checks": {
+      "F8.1": {
+        "claim": "Semgrep CE and Bandit licences and exact versions recorded",
+        "verdict": "Confirmed",
+        "detail": "semgrep 1.183.0: LGPL-2.1-or-later; bandit 1.9.4: Apache-2.0"
+      },
+      "F8.2": {
+        "claim": "LangChain stack and OpenAI SDK licences recorded (test-time, svalinn-bench)",
+        "verdict": "Confirmed",
+        "detail": "langchain 1.4.7: MIT [MIT License]; langchain-core 1.7.3: MIT [MIT License]; langgraph 1.2.19: MIT; langchain-openai 1.7.3: MIT [MIT License]; openai 3.42.0: Apache-2.0; httpx 0.28.1: BSD-3-Clause [BSD License]"
+      },
+      "F8.3": {
+        "claim": "none of these is a runtime dependency of svalinn-probe (or svalinn)",
+        "verdict": "Confirmed",
+        "detail": "svalinn-probe declares no dependencies; svalinn declares ['typer']; the tools run as separate programs inside the image (semgrep, bandit) or only in svalinn-bench tests"
+      },
+      "F8.4": {
+        "claim": "nothing in the scanner-image closure conflicts with Apache-2.0 distribution",
+        "verdict": "Confirmed",
+        "detail": "66 packages, no GPL/AGPL/SSPL; weak copyleft only: {'certifi': 'MPL-2.0 [Mozilla Public License 2.0 (MPL 2.0)]', 'semgrep': 'LGPL-2.1-or-later'} (shipped unmodified: include licence texts + source pointers in NOTICE, M0.2). Package-declared licences only; not legal advice"
+      }
+    }
+  }
+}

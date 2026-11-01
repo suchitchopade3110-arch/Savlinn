@@ -1,0 +1,2 @@
+# Svalinn passes this with --ini so no .bandit file from the scanned repo is read.
+[bandit]

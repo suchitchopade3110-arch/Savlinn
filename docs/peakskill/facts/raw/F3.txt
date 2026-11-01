@@ -1,0 +1,110 @@
+# F3: PyTorch torch.load default (source at tags)
+
+## fetched https://raw.githubusercontent.com/pytorch/pytorch/v2.5.1/torch/serialization.py
+sha256 7a5d6b3762a2e4657f049cf5363f416de4e7efaa1173a4019315f22f2090a0f5, 73332 bytes
+
+torch/serialization.py@v2.5.1 lines 1117-1122:
+     1117  def load(
+     1118      f: FILE_LIKE,
+     1119      map_location: MAP_LOCATION = None,
+     1120      pickle_module: Any = None,
+     1121      *,
+     1122      weights_only: Optional[bool] = None,
+
+torch/serialization.py@v2.5.1 lines 1272-1275:
+     1272      if weights_only is None:
+     1273          weights_only, warn_weights_only = False, True
+     1274      else:
+     1275          warn_weights_only = False
+
+>>> F3.1 [Confirmed] v2.5.1: `torch.load(f)` without weights_only resolves to weights_only=False: serialization.py@v2.5.1 L1272-1275: `if weights_only is None: weights_only, warn_weights_only = False, True`
+
+## fetched https://raw.githubusercontent.com/pytorch/pytorch/v2.6.0/torch/serialization.py
+sha256 db42dbd71fcd9ca4fb83283350bacde067659b5a53dd647588236a0693bb0d38, 77733 bytes
+
+torch/serialization.py@v2.6.0 lines 101-103:
+      101  def _default_to_weights_only(pickle_module):
+      102      is_fbcode = not hasattr(torch.version, "git_version")
+      103      return pickle_module is None and not is_fbcode
+
+torch/serialization.py@v2.6.0 lines 1219-1224:
+     1219  def load(
+     1220      f: FILE_LIKE,
+     1221      map_location: MAP_LOCATION = None,
+     1222      pickle_module: Any = None,
+     1223      *,
+     1224      weights_only: Optional[bool] = None,
+
+torch/serialization.py@v2.6.0 lines 1375-1378:
+     1375      weights_only_not_set = weights_only is None
+     1376  
+     1377      if weights_only_not_set:
+     1378          weights_only = _default_to_weights_only(pickle_module)
+
+>>> F3.2 [Confirmed] v2.6.0: `torch.load(f)` without weights_only resolves to weights_only=True: serialization.py@v2.6.0 L1375-1378 calls `_default_to_weights_only(pickle_module)`; serialization.py@v2.6.0 L101-103: `return pickle_module is None and not is_fbcode` (True for open-source builds when no pickle_module is passed)
+
+environment variables read by load() in v2.6.0: ['TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD', 'TORCH_FORCE_WEIGHTS_ONLY_LOAD']
+torch/serialization.py@v2.6.0 lines 1379-1405:
+     1379  
+     1380      true_values = ["1", "y", "yes", "true"]
+     1381      # Add ability to force safe only or non-safe weight loads via environment variables
+     1382      force_weights_only_load = (
+     1383          os.getenv("TORCH_FORCE_WEIGHTS_ONLY_LOAD", "0") in true_values
+     1384      )
+     1385      force_no_weights_only_load = (
+     1386          os.getenv("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "0") in true_values
+     1387      )
+     1388  
+     1389      if force_weights_only_load and force_no_weights_only_load:
+     1390          raise RuntimeError(
+     1391              "Only one of `TORCH_FORCE_WEIGHTS_ONLY_LOAD` or `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` "
+     1392              "should be set, but both were set."
+     1393          )
+     1394      elif force_weights_only_load:
+     1395          weights_only = True
+     1396      elif force_no_weights_only_load:
+     1397          # TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD can only override if callsite did not explicitly set weights_only
+     1398          if weights_only_not_set:
+     1399              warnings.warn(
+     1400                  "Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the"
+     1401                  "`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.",
+     1402                  UserWarning,
+     1403                  stacklevel=2,
+     1404              )
+     1405              weights_only = False
+
+>>> F3.3 [Different] no environment variable can bring back the old default in 2.6: serialization.py@v2.6.0 L1379-1405: `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` in ('1','y','yes','true') forces weights_only=False whenever the call site did not pass weights_only (`TORCH_FORCE_WEIGHTS_ONLY_LOAD` forces True). Both are deploy-time settings that may not appear in the repo
+
+>>> F3.4 [Different] in 2.6 only an explicit `weights_only=False` re-enables full unpickling: serialization.py@v2.6.0 L101-103: passing any `pickle_module=` makes the default False and that module then does full unpickling, so `torch.load(f, pickle_module=pickle)` is as unsafe as `weights_only=False`
+
+bandit.plugins.pytorch_load.pytorch_load source:
+@test.checks("Call")
+@test.test_id("B614")
+def pytorch_load(context):
+    """
+    This plugin checks for unsafe use of `torch.load` and
+    `torch.serialization.load`. Using `torch.load` or
+    `torch.serialization.load` with untrusted data can lead to
+    arbitrary code execution. The safe alternative is to use
+    `weights_only=True` or the safetensors library.
+    """
+    imported = context.is_module_imported_exact("torch")
+    qualname = context.call_function_name_qual
+    if not imported and isinstance(qualname, str):
+        return
+
+    if qualname in {"torch.load", "torch.serialization.load"}:
+        # For torch.load, check if weights_only=True is specified
+        weights_only = context.get_call_arg_value("weights_only")
+        if weights_only == "True" or weights_only is True:
+            return
+
+        return bandit.Issue(
+            severity=bandit.MEDIUM,
+            confidence=bandit.HIGH,
+            text="Use of unsafe PyTorch load",
+            cwe=issue.Cwe.DESERIALIZATION_OF_UNTRUSTED_DATA,
+            lineno=context.get_lineno_for_call_arg("load"),
+        )
+
+>>> F3.5 [Confirmed] Bandit B614 itself is not torch-version-aware (the filter must be Svalinn's): B614 is raised for every torch.load / torch.serialization.load unless `weights_only=True` is passed literally; it never looks at the torch version
