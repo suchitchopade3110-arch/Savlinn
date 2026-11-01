@@ -5,7 +5,7 @@ Last updated: 2026-11-01.
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
 - M0.1 scaffold: two packages, CLI stubs failing closed, ruff + mypy strict + pytest, CI workflow. CI green on GitHub (run 41274902991).
-- M0.7 repository structure + README: plan state in `docs/peakskill/`, contributor docs, issue/PR templates, Dependabot, dependency allow-list test. Gate passed at 9e20c1f.
+- M0.7 repository structure + README: plan state in `docs/peakskill/`, contributor docs, issue/PR templates, Dependabot, dependency allow-list test. Gate passed at 035962c (was 9e20c1f before the author rewrite).
 - M0.6 labelling plan (single-labeller fallback, recorded during planning).
 
 ## In progress

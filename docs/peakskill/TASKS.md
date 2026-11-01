@@ -91,7 +91,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | Every in-scope T-ID test passes and its meta-test fails with control removed | tests/security, probe/tests, tests/action | Untested |
 | Release bar met for S1a, S2, S4 | eval report | Untested |
 | Complete safe demo + side-by-side benchmark published | svalinn-bench | Untested |
-| M0.1 skeleton passes all checks | GitHub Actions run 41274902991 on 9e20c1f: all 4 jobs green (svalinn py3.11/3.12/3.13, svalinn-probe py3.10) | Verified |
+| M0.1 skeleton passes all checks | GitHub Actions run 41274902991 on 9e20c1f (same tree as 035962c after the author rewrite): all 4 jobs green (svalinn py3.11/3.12/3.13, svalinn-probe py3.10) | Verified |
 | M0.7 (a) owned paths exist, importable, typed | `pytest tests/test_layout.py`: 8 packages, 8 test areas, 23 required files; meta: removing CONTRIBUTING.md → 1 failed | Verified |
 | M0.7 (b) README honest + dev commands run | Clean copy (`git checkout-index`), fresh venv: `make install`, `make check` (53 passed), `svalinn --version` → 0.0.0, `svalinn probe` → exit 3; `git clone` step run after push | Verified |
 | M0.7 (c) community files present | covered by `test_required_file_present`; all `.github/**/*.yml` parse with PyYAML | Verified |
@@ -103,8 +103,8 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
 |---|---|---|---|
-| M0.1 | db83f78 (CI confirmed at 9e20c1f) | own pass, not independent | Passed |
-| M0.7 | 9e20c1f | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
+| M0.1 | c46128c (was db83f78; CI confirmed on the 035962c tree) | own pass, not independent | Passed |
+| M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M1–M5 | — | — | — |
 
 ## Parallelisable
