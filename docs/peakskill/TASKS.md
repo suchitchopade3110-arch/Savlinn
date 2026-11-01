@@ -3,7 +3,8 @@
 ## Status block
 - Phase: 5 (implementation). Checkpoint A passed (Suchit, 2026-10-31).
 - Current milestone: **M0** · Pass: 1 · Attempts: none failing · Last verified commit: see Gate table
-- M0 progress: M0.1 Verified (local) · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5) · M0.7 in progress · M0.3–M0.6 not started
+- M0 progress: M0.1 Verified · M0.7 Verified · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3–M0.5 not started
+- Next task: M0.4 (tool-fact checks; not blocked). M0.3 blocked on the workbook export, M0.5 on the course's answer.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -90,14 +91,20 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | Every in-scope T-ID test passes and its meta-test fails with control removed | tests/security, probe/tests, tests/action | Untested |
 | Release bar met for S1a, S2, S4 | eval report | Untested |
 | Complete safe demo + side-by-side benchmark published | svalinn-bench | Untested |
-| M0.1 skeleton passes all checks | `make check` locally, 2026-11-01: ruff clean, mypy strict 0 issues, 10 tests passed; CI on GitHub pending first push | Partially verified |
-| M0.7 (a)–(f) | see PROGRESS.md | In progress |
+| M0.1 skeleton passes all checks | GitHub Actions run 41274902991 on 9e20c1f: all 4 jobs green (svalinn py3.11/3.12/3.13, svalinn-probe py3.10) | Verified |
+| M0.7 (a) owned paths exist, importable, typed | `pytest tests/test_layout.py`: 8 packages, 8 test areas, 23 required files; meta: removing CONTRIBUTING.md → 1 failed | Verified |
+| M0.7 (b) README honest + dev commands run | Clean copy (`git checkout-index`), fresh venv: `make install`, `make check` (53 passed), `svalinn --version` → 0.0.0, `svalinn probe` → exit 3; `git clone` step run after push | Verified |
+| M0.7 (c) community files present | covered by `test_required_file_present`; all `.github/**/*.yml` parse with PyYAML | Verified |
+| M0.7 (d) plan state in `docs/peakskill/` | 7 state files + 2 spikes; spike re-run gives 10 LEAK_FULL, 1 LEAK_PARTIAL, 2 CLEAN (matches recorded result) | Verified |
+| M0.7 (e) dependency allow-list + meta | `pytest tests/test_policy.py` 4 passed; adding `openai` to pyproject → test fails | Verified |
+| M0.7 (f) CI least-privilege, SHA-pinned, green | grep of ci.yml: `contents: read`, `persist-credentials: false`, no `pull_request_target`, no `github.event` in `run:`; run 41274902991 green | Verified |
+| Python 3.11 floor and probe on 3.10 | local: 3.11 venv 53 passed + mypy clean; 3.10 (uv) probe tests 2 passed | Verified |
 
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
 |---|---|---|---|
-| M0.1 | db83f78 (local) | own pass, not independent | Passed locally; CI pending |
-| M0.7 | — | — | — |
+| M0.1 | db83f78 (CI confirmed at 9e20c1f) | own pass, not independent | Passed |
+| M0.7 | 9e20c1f | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M1–M5 | — | — | — |
 
 ## Parallelisable
