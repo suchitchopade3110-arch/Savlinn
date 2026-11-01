@@ -4,12 +4,13 @@ Format: date · decision · reason · reversible?
 
 ## Made by Suchit (in session, 2026-10-31)
 
-- 2026-10-31 · Product name: **Svalinn** (Norse sun-shield). · "Responsible AI Index" is taken (Fifth Quadrant/NAIC); Hercules/Aegis/Ancile used by other security tools. · Reversible before publishing.
+- 2026-10-31 · Product name: **Svalinn** (Norse sun-shield). · The original working name was already taken (Fifth Quadrant/NAIC); Hercules/Aegis/Ancile used by other security tools. · Reversible before publishing.
 - 2026-10-31 · **No generative AI** anywhere in the decision path. · Avoid hallucinated findings and judge hijacking. · Core principle, not reversible without changing the product.
 - 2026-10-31 · Pinned fixed-weight classifiers **allowed, labelled "model-assisted"**. · Otherwise harmful-content (risk 29) has only a weak refusal-string signal. · Reversible.
 - 2026-10-31 · **Canary live probes in v1.** · Fully deterministic and the strongest differentiator. · Reversible.
 - 2026-10-31 · Self-hosted only: Docker image, user's own machine; no hosted SaaS. · Privacy; no ownership-verification problem. · Reversible later.
 - 2026-10-31 · Primary audience: **developers**. · Stated in brief comment thread.
+- 2026-11-01 · The old working name is removed from every doc; the 37-risk register is now called the **Svalinn Risk Register**. · Suchit's request. · Reversible.
 
 ## Made by lead (Claude), reversible
 

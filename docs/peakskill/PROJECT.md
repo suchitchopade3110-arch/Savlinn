@@ -5,7 +5,7 @@ Last updated: 2026-11-01. Status: **building. M0 (Foundations) in progress.** Se
 ## What Svalinn is
 Evidence-first security regression testing for Python AI agents. A free, self-hosted (Docker) scanner that finds AI-specific gaps in an app and backs each finding with evidence: a `file:line`, a synthetic canary that leaked, or a forbidden tool call that reached the tool boundary (stubbed, side effect blocked). No generative AI decides anything; Svalinn has no telemetry.
 
-Origin: the course workbook "RAI Index for AI Systems" (37-risk register built from OWASP LLM Top 10 2025, OWASP Agentic Top 10 2026, NIST AI RMF / AI 600-1, MIT AI Risk Repository, EU AI Act, frontier-lab policies). The workbook's 0–100 weighted index is **not** the v0.1 headline; it survives only as an optional, labelled `--workbook` mode.
+Origin: a course workbook of 37 AI risks, now called the **Svalinn Risk Register** (built from OWASP LLM Top 10 2025, OWASP Agentic Top 10 2026, NIST AI RMF / AI 600-1, MIT AI Risk Repository, EU AI Act, frontier-lab policies). The workbook's 0–100 weighted index is **not** the v0.1 headline; it survives only as an optional, labelled `--workbook` mode.
 
 ## Plan and state files (this folder)
 | File | What it holds |
