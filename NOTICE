@@ -1,0 +1,25 @@
+Svalinn
+Copyright 2026 Suchit Chopade
+
+This product's source code is licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+The risk-register data in the register/ directory is licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International licence
+(see register/LICENSE), because it adapts material that is itself published
+under CC BY-SA 4.0.
+
+Third-party sources for the register
+------------------------------------
+To be completed in milestone M0.2/M0.3. Each entry must give the source name,
+URL, licence and the changes made. Expected sources:
+
+- OWASP Top 10 for LLM Applications 2025 (CC BY-SA 4.0)
+- OWASP Top 10 for Agentic Applications 2026 (CC BY-SA 4.0)
+- NIST AI RMF 1.0 and NIST AI 600-1 (U.S. Government work; cited by ID)
+- EU AI Act (Regulation (EU) 2024/1689; cited by article)
+- MIT AI Risk Repository (licence to be confirmed)
+
+Register text and weights derived from the course workbook "RAI Index for
+AI Systems" are included only if the course grants permission (TASKS M0.5).
+Otherwise the register cites external IDs only.

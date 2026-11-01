@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "svalinn-probe"
+version = "0.0.0"
+description = "Test-mode adapter for Svalinn grey-box probes. Inert unless every safety gate passes; never install in production."
+readme = "README.md"
+# Target apps may run Python 3.10 (REQUIREMENTS, Assumptions).
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Suchit Chopade" }]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+# Installed inside the user's app: keep dependencies at zero.
+# It must never depend on the `svalinn` package.
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/svalinn_probe"]

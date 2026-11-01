@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "svalinn"
+version = "0.0.0"
+description = "Evidence-first security regression testing for Python AI agents. Deterministic: no generative AI decides anything."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Suchit Chopade" }]
+keywords = ["security", "ai", "llm", "agents", "sast", "prompt-injection"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+# Runtime dependencies are added per milestone. N2 (no generative-AI
+# dependencies) is enforced by an allow-list check from M3.7.
+dependencies = [
+    "typer>=0.15",
+]
+
+[project.scripts]
+svalinn = "svalinn.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.15",
+    "mypy>=1.15",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/svalinn"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["probe/", "bench/", ".github/"]
+
+# ---------- tooling ----------
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"   # lowest version across both packages
+src = ["src", "probe/src"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",   # pycodestyle, pyflakes
+    "I",             # isort
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "S",             # bandit-style security checks
+    "SIM", "RUF", "PT",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"probe/tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+mypy_path = ["src", "probe/src"]
+packages = ["svalinn", "svalinn_probe"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "probe/tests"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+xfail_strict = true
