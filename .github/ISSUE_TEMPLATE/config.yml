@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/suchitchopade3110-arch/savlinn/security/advisories/new
+    about: Please report vulnerabilities in Svalinn privately, never in a public issue.

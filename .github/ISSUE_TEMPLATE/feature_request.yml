@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a rule, probe, integration or output.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Svalinn will never use an LLM to judge findings or write fixes. Requests that need one will be closed.
+        The v0.2+ list in `docs/peakskill/REQUIREMENTS.md` may already cover your idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What evidence would back the finding?
+      description: A code pattern at file:line, a probe observation, a config value, etc.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or existing tools you've tried

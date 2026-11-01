@@ -8,7 +8,7 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 
 ## Scope
 
-In scope: anything that lets a scanned repository, a model response or a pull request make Svalinn leak data, run code, follow a symlink out of the repo, pass when it should fail, or post content into CI logs and SARIF. The design-stage threat model (T1–T26) is in the project plan; each in-scope threat gets a regression test plus a meta-test that fails when the control is removed.
+In scope: anything that lets a scanned repository, a model response or a pull request make Svalinn leak data, run code, follow a symlink out of the repo, pass when it should fail, or post content into CI logs and SARIF. The design-stage threat model (T1–T26) is in [`docs/peakskill/SECURITY-REVIEW.md`](docs/peakskill/SECURITY-REVIEW.md); each in-scope threat gets a regression test plus a meta-test that fails when the control is removed.
 
 ## Using svalinn-probe safely
 

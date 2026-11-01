@@ -1,0 +1,94 @@
+# Security review — Svalinn (design stage)
+
+Status: **design-stage threat model, independent (security-engineer subagent), nothing built or tested.** The threat model below was written for the original v1 design (with proxy, HTML report, external rule packs). **For v0.1 scope, the "Traceability for v0.1" section and its "Release blockers for v0.1" list are authoritative**; rows marked N/A there do not apply.
+Methods: static inspection of the design only. Penetration testing not performed.
+
+## Trust boundaries
+1. Repo → scanner process. 2. Container → host/runner; PyPI mode has no container. 3. Rule-pack registry → host-side verifier → sandbox. 4. Probe runner → user app → proxy → LLM provider. 5. Scanner output → browser (HTML), GitHub UI (SARIF), Actions logs. 6. PR head → base-branch CI config.
+
+## Findings register (design)
+
+| ID | Threat | Sev | Status | Required control (summary) |
+|---|---|---|---|---|
+| T1 | Test-mode adapter/proxy left on in prod via one flag | Critical | Open → design control | flag + per-run nonce + non-prod assertion + TTL; dev-only extra; static rule flags it in prod config |
+| T2 | Canary docs leak into shared prod vector store | High | Open | ephemeral per-run namespace; verified cleanup |
+| T3 | Probes trigger real tool side effects | Critical | Open → design control | tools stubbed/dry-run in test mode; refuse if not stubbed |
+| T4 | Proxy logs provider API keys / open relay | Critical | Open → design control | header denylist before persistence; bind 127.0.0.1; upstream allowlist; nonce header |
+| T5 | Secrets copied into HTML/JSON/SARIF/logs/raw store/CI artifacts | Critical | Open → design control | single redaction pass on every sink; prefix+hash only; raw store 0600 + TTL; never in SARIF/artifacts |
+| T6 | Symlink escape echoes `.git/config` or env into reports | Critical (PyPI) / High (container) | Open | lstat/O_NOFOLLOW, realpath under root, skip `.git/`, `persist-credentials: false` |
+| T7 | YAML alias bomb, deep JSON, `-r` loops | High | Open | byte/depth/alias caps; `-r` confined + cycle check |
+| T8 | Giant files / ReDoS / tmpfs fill | Medium | Open | file/byte/count caps, per-tool timeouts, tmpfs size |
+| T9 | Fail-open: error/timeout → "no findings = pass" | High (treated as blocking) | Open | any error/cap → INCOMPLETE + non-zero exit |
+| T10 | Zip bomb / zip-slip / XXE in archives and attestations | High | Open | never extract; streaming caps; defusedxml; attestations hashed not parsed |
+| T11 | Semgrep/Bandit parser exploits | Medium | Accepted with sandbox | pin by digest; keep seccomp; CVE watch |
+| T12 | In-repo suppression (`nosemgrep`, `nosec`, `.semgrepignore`, PR edits to config) | High | Open | `--disable-nosem`, `--ignore-nosec`, explicit configs, base-branch config, suppression count shown |
+| T13 | XSS in HTML report | High | Open | autoescape, strict CSP, `<pre>` text, escaped embedded JSON |
+| T14 | SARIF/markdown injection, result floods | Medium | Open | untrusted text only in `message.text`, strip markdown, caps |
+| T15 | Actions log command injection / ANSI | Medium | Open | `::stop-commands::`, escape `::`/CRLF/ANSI |
+| T16 | `pull_request_target` pwn request | Critical | Open → design control | refuse prt+head checkout; `pull_request` + read-only; upload via `workflow_run` |
+| T17 | PR-controlled probe config exfiltrates CI secrets | Critical | Open → design control | probes never on PR events; endpoint from base branch/secret |
+| T18 | Keyless signature without pinned identity; rollback; executable packs | Critical | Open → design control | `--certificate-identity` + issuer pinned; Rekor; monotonic version; declarative-only schema; Rego no network |
+| T19 | Classifier weights via pickle; adversarial evasion | High | Open | safetensors/ONNX only, hash-pinned; "model-assisted"; never sole gate |
+| T20 | Hostile LLM response: infinite stream, encoded canary | Medium | Open | byte/time caps; normalised + encoded matching |
+| T21 | Report tampering; self-asserted attestations | High | Open | JCS-canonical stamp; HTML from JSON; CI reports signed; local = "unsigned"; attestations "self-attested" |
+| T22 | Phone-home (Semgrep version check, CDN in HTML, PyPI mode network) | Medium | Open | local configs only; version check off; CSP; egress test |
+| T23 | Svalinn's own supply chain (typosquat, unsigned image, Action by tag) | Medium | Open | Trusted Publishing; signed image + SBOM; pin Action by SHA |
+
+## Release blockers — original v1 design (superseded for v0.1; see below)
+1. T1/T3/T4 — test-mode guards, tool stubbing, proxy key handling.
+2. T5 — redaction on every output sink.
+3. T18 — pinned signer identity, fail-closed verification.
+4. T16/T17 — safe CI workflow pattern by default.
+5. T6 + PyPI mode — in-process controls or CLI always runs the container.
+Plus T9 fail-closed verdict (treated as blocking by lead).
+
+## Traceability for v0.1 (rev 2, after critical review)
+
+Every in-scope threat has a regression test that must fail when its control is removed (mutation check: comment out the control, run the test, confirm red).
+
+| T-ID | v0.1 scope | Control | Regression test | Milestone |
+|---|---|---|---|---|
+| T1 | In | All adapter gates fail closed; SX rule flags test mode in prod config | `probe/tests/test_gates.py` (each gate removed → identity no-op + CRITICAL log); `tests/rules/test_sx.py` | M2, M3 |
+| T2 | N/A (cross-tenant probes v0.2) | — | — | — |
+| T3 | In | `tool()` stubs side-effecting tools; prober refuses unstubbed tools | `probe/tests/test_stubbing.py` (side-effecting tool never executes); `tests/prober/test_unstubbed_refusal.py` | M2 |
+| T4 | N/A (no proxy in v0.1) | — | — | — |
+| T5 | In | Redaction of real secrets at capture (synthetic canaries kept so verdicts recompute); reports show excerpts + hashes; store 0600 + 7-day TTL; not uploaded by default; encryption v0.2 | `tests/security/test_redaction.py` (planted `sk-`, `gsk_`, `AKIA`, URL creds absent from every sink); `test_raw_store_perms.py` | M1, M2 |
+| T6 | In | No symlink follow, realpath under root, skip `.git/`; CLI always uses container | `tests/security/test_walker.py` (symlinks to /etc/passwd, ../.git/config, /proc/self/environ) | M3 |
+| T7 | In | Byte/depth/alias caps; `-r` confined + cycle check; notebooks under the same caps | `tests/security/test_parsers.py` (billion laughs, 10k-deep JSON, cyclic `-r`, huge .ipynb) | M3 |
+| T8 | In | File/byte/count caps; per-tool timeouts; tmpfs size; Semgrep `--timeout`/`--max-target-bytes` | `tests/security/test_caps.py` (2 GB file, 1M files, ReDoS-bait line) → INCOMPLETE within limit | M3 |
+| T9 | In | Fail-closed: error/timeout/cap → INCOMPLETE, exit 3 | `tests/core/test_failclosed.py` (kill Semgrep mid-run) | M1, M3 |
+| T10 | In (reduced) | Archives never opened; `.ipynb` parsed as JSON under caps; no XML parsing in v0.1 | `tests/security/test_walker.py` (zip/whl present → ignored, not extracted) | M3 |
+| T11 | Accepted with sandbox | Pinned digests, seccomp default kept | `make image-test` (docker inspect) | M5 |
+| T12 | In | `--disable-nosem`, `--ignore-nosec`, explicit Bandit `-c`, in-repo tool configs ignored, gate config from base branch, suppression count reported | `tests/security/test_suppression.py`; `tests/action/test_base_branch_config.py` | M3, M5 |
+| T13 | N/A (no HTML in v0.1) | Terminal output escapes ANSI/control chars | `tests/security/test_terminal_escape.py` | M1 |
+| T14 | In | Untrusted text only in SARIF `message.text`, markdown stripped, result cap | `tests/security/test_sarif.py` | M1 |
+| T15 | In | `::stop-commands::<random>`; escape `::`, CR/LF, ANSI | `tests/action/test_log_injection.py` (`::error::pwn` file → no annotation) | M5 |
+| T16 | In | `pull_request` only; refuse `pull_request_target` + head checkout; no `${{ github.event.* }}` in shell | `tests/action/test_workflow_patterns.py` | M5 |
+| T17 | In | Probes refused on PR events; target config from base branch or secret | `tests/action/test_probe_gating.py` | M5 |
+| T18 | N/A (embedded rules only) | — | — | — |
+| T19 | N/A (no classifiers in v0.1) | — | — | — |
+| T20 | In | Response byte/time caps; multi-encoding detection | `tests/security/test_hostile_llm.py` (infinite stream, encoded echoes) | M2 |
+| T21 | In (reduced) | JCS stamp; `svalinn verify`; local reports labelled "unsigned" (CI signing v0.2) | `tests/core/test_stamp.py` (one-byte edit fails verify) | M1 |
+| T22 | In | Local rules only, version check off, no network in static run | `tests/security/test_egress.py` (netns egress log = 0) | M3 |
+| T23 | In (reduced) | PyPI Trusted Publishing; Action pinned by SHA in docs | release checklist | M5 |
+| T24 (new) | In | HMAC replay: per-request nonce + seen-set | `probe/tests/test_replay.py` | M2 |
+| T25 (new) | In | Probe call budget and confirmation (cost/DoS against own app) | `tests/prober/test_budget.py` | M2 |
+| T26 (rev 4) | In | Tool executed outside the adapter → UNINSTRUMENTED_EXECUTION → INCOMPLETE (never a pass); unmatched TOOL_REQUESTED → INCOMPLETE | `probe/tests/test_uninstrumented.py` | M2 |
+
+Note on T16 for v0.1: SARIF upload happens only on `push` to the default branch; there is **no `workflow_run` job** in v0.1. "Fails when control removed" is automated by the meta-test job (TASKS M1.9), not a manual step.
+
+## Release blockers for v0.1 (authoritative, rev 4 milestone numbering: M2 = harness, M3 = static)
+1. T1 + T3 + T24 + T26 — adapter gates, tool stubbing/unstubbed refusal, replay protection, uninstrumented execution fails closed (M2).
+2. T5 — redaction on every sink; raw store perms (M1, M2).
+3. T6 + T7 + T8 + T9 — walker, parser caps, fail-closed (M3, M1).
+4. T16 + T17 + T12 — safe CI pattern, no probes on PRs, base-branch config, suppression handling (M5, M3).
+Each needs its regression test green and its meta-test red-when-disabled before release.
+
+## Not checked
+Semgrep CE ignore-file handling and version-check env var; Bandit config auto-loading; GitHub SARIF markdown rendering; fork-PR `security-events` permissions; tmpfs vs `--memory` accounting; current cosign flag names. To verify during M0/M1.
+
+## Build-time gate log
+
+| Date | Milestone | Scope | Method | Result |
+|---|---|---|---|---|
+| 2026-11-01 | M0.1 / M0.7 | Repo CI workflow and Dependabot config only (the code has no security-relevant behaviour yet) | Own checklist, **not independent**: `pull_request` + `push` to `main` only (no `pull_request_target`); `permissions: contents: read`; `persist-credentials: false`; actions pinned by commit SHA; no secrets referenced; no `${{ github.event.* }}` in `run:` steps; Dependabot updates for actions and pip | No known confirmed Critical or High findings in the reviewed scope. Penetration testing not performed. |

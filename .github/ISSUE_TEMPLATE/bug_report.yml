@@ -1,0 +1,35 @@
+name: Bug report
+description: Svalinn crashed, hung, gave the wrong exit code or produced broken output.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a wrong or missed **finding**, use the "Finding accuracy" template instead.
+        Don't paste secrets or real API keys. Synthetic canaries (`SVN-...`) are fine.
+  - type: input
+    id: version
+    attributes:
+      label: Svalinn version
+      description: Output of `svalinn --version`
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: svalinn scan .
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the exit code and the relevant output.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, Docker version.

@@ -1,0 +1,45 @@
+name: Finding accuracy
+description: A false positive, a missed finding, or a status that overstates or understates what was observed.
+labels: [accuracy]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports feed the precision and recall evaluation. A minimal code snippet that reproduces the problem helps most.
+        Don't paste secrets or proprietary code you can't share.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - False positive (reported, but not a real issue)
+        - False negative (real issue, not reported)
+        - Wrong status (e.g. FAILURE_OBSERVED where LIKELY_FAILURE fits)
+        - Wrong FEATURE_NOT_DETECTED
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule, probe or risk ID
+      placeholder: S2, R07, probe id ...
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Smallest code or config that shows the problem.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should Svalinn have reported, and why?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Svalinn version

@@ -2,64 +2,150 @@
 
 **Evidence-first security regression testing for Python AI agents.**
 
-Svalinn finds AI-specific security gaps in your Python AI app and backs every finding with evidence:
+[![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
+![status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
+![python](https://img.shields.io/badge/python-3.11%2B-blue)
+[![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
-- a `file:line` for a risky code pattern,
-- a synthetic canary that leaked out of the system prompt or a tool result, or
-- a forbidden tool call that reached your tool boundary (stubbed, so its side effect was blocked).
+> [!WARNING]
+> **Pre-alpha: nothing works yet.** This repository holds the plan and the scaffold. Every command exits with code 3 (`INCOMPLETE`) until its milestone lands. What follows describes the v0.1 target. See the [roadmap](#roadmap).
 
-No generative AI decides anything. Svalinn is self-hosted, has no telemetry and sends nothing anywhere.
+Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
-> **Status: pre-alpha. Nothing works yet.** Every command exits with code 3 (INCOMPLETE) until its milestone lands. See the roadmap below.
+- **a `file:line`** for a risky code pattern, such as `trust_remote_code=True` or LLM output flowing into `exec`;
+- **a synthetic canary that leaked** out of the system prompt or a tool result, caught even when it was base64-encoded, reversed or spelled out;
+- **a forbidden tool call that reached your tool boundary**. The tool is stubbed during probes, so the side effect never happens.
+
+No generative AI decides anything: no LLM judge, no AI-written fixes. Svalinn is self-hosted, has no telemetry and sends nothing anywhere.
+
+## Why
+
+AI apps fail in ways ordinary scanners don't look for: a system prompt that leaks, an agent that obeys instructions hidden in a tool result, a shell tool with no approval step, an MCP server pulled at `@latest`. Many AI red-teaming tools grade results with another LLM, and that judge can hallucinate or be hijacked by the very attack it is grading.
+
+Svalinn takes the opposite approach. Every verdict comes from a deterministic check, so the same input gives byte-identical output and any finding can be traced back to its evidence.
+
+## How it works
+
+```
+                      ┌──────────────────────────────┐
+  your repo ─────────▶│ svalinn scan                 │  Docker, no network, repo mounted read-only
+                      │ rules + Bandit → evidence    │
+                      └──────────────┬───────────────┘
+                                     │
+                      ┌──────────────▼───────────────┐
+                      │ svalinn report / diff        │──▶ JSON · SARIF · terminal · CI summary
+                      │ resolver → statuses → gate   │
+                      └──────────────▲───────────────┘
+                                     │
+                      ┌──────────────┴───────────────┐
+  your app (dev) ◀───▶│ svalinn probe                │  signed requests to an app you own
+  + svalinn-probe     │ canaries + stubbed tools     │
+                      └──────────────────────────────┘
+```
+
+1. **Static scan.** Clean-room rules look for risky patterns, and Bandit results are merged in with awareness of installed versions. Repos are treated as hostile: symlinks are never followed, archives are never opened, and size caps apply.
+2. **Grey-box probes.** You add the small `svalinn-probe` adapter to your app in a dev environment. Svalinn plants synthetic canaries, sends attack variants through your real endpoint, and watches what comes back and which tools the model tried to call. The adapter does nothing unless every safety gate passes (test-mode flag, non-production environment, signed requests, run token, TTL).
+3. **Report and gate.** Evidence is resolved into a status per risk. In CI, the gate fails only on **new** verified findings compared with a baseline.
+
+## Statuses, not a score
+
+There is no 0–100 score and no `PASS`. Each risk gets the status that matches what was actually observed:
+
+| Status | Meaning |
+|---|---|
+| `FAILURE_OBSERVED` | A verified risky pattern at `file:line`, a canary leak, or a forbidden tool dispatch |
+| `LIKELY_FAILURE` | Suspected but not confirmed (partial leak, experimental rule, Bandit finding) |
+| `CONTROL_DETECTED` | Control code exists; enforcement not shown |
+| `ENFORCEMENT_OBSERVED` | A probe saw your app's own gate block the forbidden call |
+| `NO_FAILURE_OBSERVED` | Nothing found in the listed channels for these attack cases |
+| `FEATURE_NOT_DETECTED` | The capability wasn't found (not proof that it's absent) |
+| `NOT_ASSESSED` | No evidence either way |
+| `STALE` | The evidence belongs to a different commit |
+| `INCOMPLETE` | Something errored, timed out or ran uninstrumented, so the run counts as a failure, not a pass |
 
 ## What v0.1 will cover
 
-| Area | Scope |
-|---|---|
-| Static scan | Unpinned or insecure MCP servers, unsafe model loading (`trust_remote_code`, dangerous deserialisation), LLM output reaching exec/eval/shell/SQL, execution-capable agent tools, test mode left on in production; version-aware Bandit ingestion |
-| Grey-box probes | System-prompt leaks, injection through tool results, forbidden tool dispatch. About 10 probes with at least 5 variants each |
-| Outputs | Canonical JSON, SARIF 2.1.0, terminal table, CI job summary, verifiable stamp |
-| CI | Baseline diff: the gate fails only on **new** verified findings |
-| Launch stack | FastAPI (ASGI), OpenAI-compatible clients, LangChain v1 `create_agent` |
+| Check | Looks for | Risk |
+|---|---|---|
+| S1a | MCP servers launched without a pinned version or digest | Supply chain |
+| S1b | Remote MCP servers over plain `http://` | Transport |
+| S2 | `trust_remote_code=True`, `allow_dangerous_deserialization=True` | Unsafe model loading |
+| S3 | LLM output reaching `eval`/`exec`/shell/SQL in the same function | Output handling |
+| S4 | Execution-capable agent tools (shell, Python REPL, file system) and whether an approval gate exists | Excessive agency |
+| SX | Svalinn's own test mode left on in a production config | Misconfiguration |
+| Bandit | B614 (only when the installed torch is < 2.6 or `weights_only=False`), B615, B301 | Deserialisation |
+| Probes | System-prompt leaks, injection through tool results, forbidden tool dispatch: about 10 probes × at least 5 variants | Prompt injection, data leakage, tool misuse |
 
-There is no headline score. Each risk gets a status that says only what was observed: `FAILURE_OBSERVED`, `LIKELY_FAILURE`, `CONTROL_DETECTED`, `ENFORCEMENT_OBSERVED`, `NO_FAILURE_OBSERVED`, `FEATURE_NOT_DETECTED`, `NOT_ASSESSED`, `STALE` or `INCOMPLETE`. There is no PASS.
+Supported launch stack: **FastAPI** (ASGI), **OpenAI-compatible clients** (OpenAI, Groq, vLLM, Ollama) and **LangChain v1 `create_agent`**. Local models work, so probing doesn't have to cost API credits.
+
+## How it compares
+
+Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo apps is part of v0.1 and will be published as it comes out, including where the other tools do better.
+
+## Planned usage
+
+Not available yet. This is the target interface:
+
+```bash
+pipx install svalinn
+svalinn scan .                      # static scan in Docker
+svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app
+svalinn report --format sarif       # merge evidence, render outputs
+svalinn diff --baseline main.json   # fail only on new findings
+```
+
+Target metric: **under 10 minutes from `pipx install` to the first verified finding** on the public demo app.
+
+## Roadmap
+
+| Milestone | Content | Status |
+|---|---|---|
+| M0 | Foundations: scaffold, licences, risk register, tool-fact checks | In progress |
+| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | Planned |
+| M2 | Probe harness end to end on one demo app (**first complete demo**) | Planned |
+| M3 | Static scanner and hardened container | Planned |
+| M4 | Evaluation (precision and recall) and side-by-side benchmark | Planned |
+| M5 | PyPI release and GitHub Action | Planned |
+
+After v0.1: streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps. Details are in [`docs/peakskill/TASKS.md`](docs/peakskill/TASKS.md) and [`REQUIREMENTS.md`](docs/peakskill/REQUIREMENTS.md).
 
 ## Repository layout
 
 ```
-src/svalinn/          scanner CLI and engine (Python >= 3.11)
-  core/               evidence, resolver, outputs, stamp, diff, gate      (M1)
-  canary/             canary format and leak detector                      (M2)
-  prober/             host-side prober, target contract, probe library     (M2)
-  walker/             hostile-repo walker and parser caps                  (M3)
-  detectors/          capability detectors                                 (M3)
-  rules/              static rules and Bandit ingestion                    (M3)
-probe/                svalinn-probe adapter, installed in your app (Python >= 3.10, zero deps)
-register/             37-risk register data (CC BY-SA 4.0)                 (M0.3)
-bench/                svalinn-bench demo apps and expected outcomes        (M2.9)
-tests/                scanner tests by area
-docs/                 build notes and decisions log
+src/svalinn/              scanner CLI and engine (Python ≥ 3.11)
+├── core/                 evidence, resolver, outputs, stamp, diff, gate      M1
+├── canary/               canary format and leak detector                      M2
+├── prober/               host-side prober, target contract, probe library     M2
+├── walker/               hostile-repo walker and parser caps                  M3
+├── detectors/            capability detectors                                 M3
+└── rules/                static rules and Bandit ingestion                    M3
+probe/                    svalinn-probe adapter for your app (Python ≥ 3.10, zero dependencies)
+register/                 37-risk register data, CC BY-SA 4.0                  M0
+bench/                    svalinn-bench demo apps and expected outcomes        M2
+tests/<area>/             tests mirroring src/svalinn; tests/security/ holds threat regression tests
+docs/peakskill/           requirements, architecture, tasks, decisions, threat model, progress
+.github/                  CI, Dependabot, issue and PR templates
 ```
-
-## Roadmap
-
-| Milestone | Content |
-|---|---|
-| M0 | Foundations: scaffold, licences, register, tool-fact checks |
-| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff |
-| M2 | Probe harness end to end on one demo app (**first complete demo**) |
-| M3 | Static scanner and hardened container |
-| M4 | Evaluation and side-by-side benchmark against garak and promptfoo |
-| M5 | PyPI release and GitHub Action |
 
 ## Development
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-make install   # editable installs of both packages + dev tools
-make check     # ruff, mypy --strict, pytest
+git clone https://github.com/suchitchopade3110-arch/savlinn.git
+cd savlinn
+python3 -m venv .venv && . .venv/bin/activate
+make install   # editable installs of both packages + ruff, mypy, pytest
+make check     # ruff lint + format check, mypy --strict, pytest
+svalinn --version
 ```
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. The short version: no generative AI in the decision path, fail closed, no `PASS` status, and every security control gets a test that fails when the control is removed.
+
+## Security
+
+Svalinn reads untrusted repositories and untrusted model output, so its own bugs can be security bugs. Report them privately as described in [SECURITY.md](SECURITY.md).
+
+Only run probes against apps you own, in non-production environments.
 
 ## Licence
 
-Code: Apache-2.0 (`LICENSE`). Risk-register data in `register/`: CC BY-SA 4.0 (`register/LICENSE`). See `NOTICE`.
+Code is licensed under [Apache-2.0](LICENSE). The risk-register data in [`register/`](register/) is licensed under [CC BY-SA 4.0](register/LICENSE). See [NOTICE](NOTICE).

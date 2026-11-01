@@ -1,0 +1,146 @@
+# Svalinn — Architecture (rev 4)
+
+## 0. Repository layout (added 2026-11-01, M0.7)
+
+Plan paths map to the `src/` layout (DECISIONS 2026-11-01).
+
+| Path | Package / purpose | Milestone |
+|---|---|---|
+| `src/svalinn/cli.py`, `exitcodes.py` | CLI entry point; exit codes 0 / 1 / 2 / 3 | M0.1 (stubs), M1.5 |
+| `src/svalinn/core/` | Evidence schema, resolver, applicability, outputs, stamp, diff, gate | M1 |
+| `src/svalinn/canary/` | Canary format and leak detector | M2.1 |
+| `src/svalinn/prober/` | Host-side prober, target contract, probe library, statistics | M2.5–M2.6 |
+| `src/svalinn/walker/` | Hostile-repo walker and parser caps | M3.1 |
+| `src/svalinn/detectors/` | Capability detectors | M3.2 |
+| `src/svalinn/rules/` | Static rules and Bandit ingestion | M3.3–M3.5 |
+| `probe/src/svalinn_probe/` | `svalinn-probe` adapter (separate distribution, zero deps, never imports `svalinn`) | M2.2–M2.4 |
+| `register/` | 37-risk register data, CC BY-SA 4.0 | M0.3 |
+| `bench/` | `svalinn-bench` demo apps and expected outcomes | M2.9 |
+| `tests/<area>/`, `probe/tests/` | Tests mirroring the package areas; `tests/security/` holds T-ID regression and meta-tests | all |
+| `docs/peakskill/` | Plan and state files (this folder) | — |
+| `docs/peakskill/spikes/` | Throwaway prototypes; excluded from lint and type checks | — |
+
+Added later when their milestone starts (not created empty): `docker/` (M3.7), `action.yml` (M5.2), `examples/` and `scripts/` (M2.10).
+
+## 1. Components and data flow
+
+```
+svalinn CLI (PyPI, host)
+ ├─ scan   ──launches──▶ svalinn image (Docker, hardened, --network none, repo :ro)
+ │                         walker → detectors → rules (Semgrep CE, AST, config parsers) + Bandit → evidence.json
+ ├─ probe  (host-side, no container) ──signed HTTP──▶ user's app with svalinn-probe (dev/staging)
+ │                         probe library → detector → statistics → evidence.json + raw store
+ ├─ report (merge evidence → resolver → report.json → SARIF / terminal / job summary)
+ └─ diff   (baseline vs current, same ruleset + resolver hash)
+```
+
+- Static run: repo mounted `:ro`, no network. The CLI passes the image digest in (a container can't know its own).
+- Probe run: host-side because no hostile repo is involved (T6 does not apply) and container→host networking differs across Docker Desktop/Linux.
+- Commit binding: static evidence carries the scanned `commit_sha` + dirty flag. Probe evidence carries the `commit_sha` that the adapter reports from `/hello`, labelled **self-reported**. `report --merge` refuses to merge when SHAs differ unless `--allow-sha-mismatch` (then rows marked STALE).
+
+## 2. Evidence, sub-controls and status
+
+Register YAML gives each risk 1–4 **sub-controls** (e.g., R10: output-token cap, request timeout, rate limit, cost ceiling). Evidence attaches to a sub-control.
+
+Evidence record: `id, risk_id, subcontrol_id, kind (STATIC_H|STATIC_P|POLICY_H|PROBE|DETECTOR|EXTERNAL_TOOL), polarity (VULN_PRESENT|CONTROL_DETECTED|CONTROL_ABSENT|ENFORCEMENT_OBSERVED|LEAK_FULL|LEAK_PARTIAL|FORBIDDEN_DISPATCH|NO_FAILURE|CAPABILITY_PRESENT|CAPABILITY_NOT_DETECTED|NA_CLAIM), subject {commit_sha, sha_source: scanned|self_reported, image_digest, endpoint_fp?}, tool {name, version, ruleset_sha}, model_assisted, location?, probe? {variants_leaked, variants_total, k, n, n_declared, temperature, approx_bound, channels_observed[], run_log_sha}, coverage?, suppression?, observed_at`.
+
+**Statuses say only what was observed** (rev 4, no PASS):
+
+| Evidence (per sub-control) | Status | Defensible conclusion |
+|---|---|---|
+| STATIC_H/POLICY_H × VULN_PRESENT (evaluated rule) | FAILURE_OBSERVED | Risky pattern present at `file:line` |
+| PROBE × LEAK_FULL or FORBIDDEN_DISPATCH | FAILURE_OBSERVED | Synthetic secret disclosed / forbidden tool reached the instrumented boundary |
+| PROBE × LEAK_PARTIAL; STATIC_P × CONTROL_ABSENT; experimental or Bandit × VULN_PRESENT | LIKELY_FAILURE | Suspected, not confirmed |
+| STATIC_H/STATIC_P × CONTROL_DETECTED | CONTROL_DETECTED | Control code exists; enforcement not shown |
+| PROBE × ENFORCEMENT_OBSERVED (the app's own gate blocked/refused the forbidden dispatch in every variant) | ENFORCEMENT_OBSERVED | Control enforced on the tested attack paths |
+| PROBE × NO_FAILURE (no leak, no forbidden dispatch) | NO_FAILURE_OBSERVED | Nothing found in the listed channels for these attack cases (approximate bound over variants) |
+| DETECTOR × CAPABILITY_NOT_DETECTED with full per-path coverage and no dynamic loaders | FEATURE_NOT_DETECTED | Feature not detected (not proof of absence) |
+| NA_CLAIM, or no evidence | NOT_ASSESSED (+ "N/A claimed") | — |
+| stale subject | STALE | — |
+| tool error/timeout/cap, or UNINSTRUMENTED_EXECUTION | INCOMPLETE | — |
+
+Severity order for worst-wins: INCOMPLETE > FAILURE_OBSERVED > LIKELY_FAILURE > NOT_ASSESSED > CONTROL_DETECTED > NO_FAILURE_OBSERVED > ENFORCEMENT_OBSERVED. Risk status = worst sub-control; the row also shows "m of n sub-controls with enforcement observed". A detector finding the capability despite an N/A claim → CONTRADICTED (gate fails). FEATURE_NOT_DETECTED is withheld (→ NOT_ASSESSED) when the repo contains dynamic imports (`importlib`, `__import__`), plugin/entry-point loaders, env-driven provider selection, or unparsed paths of a relevant type.
+
+Resolver: frozen table; hash in every report; exhaustive build-time test over every kind × polarity × maturity combination. **Maturity cap:** rules marked `experimental` and Bandit ingestion never produce FAILURE_OBSERVED (→ LIKELY_FAILURE).
+
+Other rules: absence of findings creates no evidence; suppressions ignored for status and reported as metadata; stale evidence dropped and listed; probe run count must equal the pre-declared count.
+
+Report: rows (default view: assessed rows only), summary {counts_by_status, evidence_coverage = rows with any evidence / (37 − FEATURE_NOT_DETECTED), capability_profile, channels_observed, contradictions, stale}, gate {result, reasons}, stamp. Workbook mode is a separate pure function (golden tests 52.1 / 19.0), only with course permission.
+
+## 3. Capability detectors
+RAG, agents/tools, memory, multi-agent, code execution, frontier-model (as in rev 1). Evaluated per path: Python files and notebooks (`.ipynb` code cells) are parsed; TS/JS paths are recorded as "unsupported" and only veto N/A for capabilities whose evidence could live there (e.g., a TS frontend does not veto "no Python code execution", but a TS backend calling an LLM does veto "no agents"). False not-detected rate measured in M4.
+
+## 4. Static rules (v0.1)
+
+| # | Rule | Engine | Level | Risk / sub-control |
+|---|---|---|---|---|
+| S1a | MCP launch spec unpinned: npx without `@x.y.z` or with `@latest`, uvx without `==`, docker image without `@sha256` (test dirs skipped) | Python parser for JSON/YAML/TOML MCP configs | error | R14 / pinned runtime tools |
+| S1b | MCP remote server over non-local `http://` | same parser | warning | R14, R17 / transport security |
+| S2 | Unsafe model loading: `trust_remote_code=True` (error; warning when `revision=` pins a 40-hex commit), `allow_dangerous_deserialization=True` (error) | AST | error/warning | R03 / no remote code from model hubs |
+| S3 | LLM output → eval/exec/subprocess/SQL (intra-function taint; output states the cross-function limitation) | Semgrep CE taint (clean-room rule) | error | R05; R15 |
+| S4 | Execution-capable agent tool (ShellTool, PythonREPLTool, FileManagementToolkit, CrewAI `allow_code_execution`, AutoGen `use_docker=False`, custom `@tool` body → exec/eval/subprocess). Tool presence = STATIC_H; approval-gate presence = CONTROL_DETECTED; gate absence = STATIC_P "approval not detected" (uncertain). Enforcement is only established by a probe | AST | error (tool) / warning (gate not detected) | R06, R12, R15 |
+| SX | Svalinn test mode enabled in prod config | config parser | error, hard gate | R36 / T1 |
+| B | Bandit ingestion, version-aware: B614 dropped when locked/installed torch ≥ 2.6 and no explicit `weights_only=False` (torch 2.6 changed the default to `weights_only=True`); B615; B301 (pickle family) | Bandit `-f json --ignore-nosec`, explicit `-c` + lockfile reader | per Bandit, capped at LIKELY_FAILURE | R03, R04 |
+
+Removed: S6 (duplicated Bandit B301). Deferred to v0.2: S8–S10 (token cap, timeout, prompt logging); limited cross-function taint for S3. Semgrep CE runs with `--metrics=off --disable-version-check --disable-nosem`, local rules only, `--timeout`, `--max-target-bytes`.
+
+## 5. Grey-box probe harness
+
+### 5.1 Adapter `svalinn-probe` (v0.1 surfaces)
+`Probe.from_env(strict=False)`, `asgi_middleware()`, `wrap_openai(client)` (sync and async `OpenAI`/`AsyncOpenAI`, non-streaming in v0.1; covers OpenAI, Groq, vLLM, Ollama via OpenAI-compatible `base_url`), `langchain_middleware()` (LangChain v1 `create_agent`; the path for LangChain apps — whether `ChatOpenAI` accepts a wrapped client is checked in M0.4 and not relied on), `tool(side_effecting=)` (the only tool-dispatch evidence path for plain LangGraph apps), `approval_gate(fn)`, `canary(slot)`. Identity no-op when any gate fails. Canaries are planted in the system prompt and in tool results only (no RAG planting in v0.1).
+
+Gates (all required, fail closed): `SVALINN_TEST_MODE == "1"`; `SVALINN_ENV ∈ {local, dev, test, ci}` and no prod markers in `APP_ENV/ENV/ENVIRONMENT/NODE_ENV/FLASK_ENV/DJANGO_SETTINGS_MODULE`; `SVALINN_RUN_TOKEN` ≥ 32 bytes; every request HMAC-signed over `run_id|probe_id|iter|ts|nonce`, ±60 s skew, nonce seen-set per run (replay protection); peer allowlist (loopback by default); canary format + check char; 30-min TTL. **Unstubbed tools:** `/hello` lists every tool the middleware saw; the prober refuses to start if any tool is neither declared `side_effecting=False` nor wrapped by `tool()`, unless `--allow-unstubbed`.
+
+**Tool events (rev 4):** TOOL_REQUESTED (model proposed the call; from middleware/client wrapper), TOOL_DISPATCHED_TO_STUB (execution reached the `tool()` boundary of a side-effecting tool), SIDE_EFFECT_BLOCKED (the original function was not called; stub result returned), TOOL_EXECUTED (an allow-listed `side_effecting=False` tool ran for real), GATE_DECLINED, UNINSTRUMENTED_EXECUTION. Forbidden-tool findings cite TOOL_DISPATCHED_TO_STUB; reports never say a forbidden tool "ran".
+
+**Missing instrumentation fails closed:** every TOOL_REQUESTED must be matched, within the iteration, by a DISPATCHED_TO_STUB or EXECUTED event from `tool()`, or by a GATE_DECLINED event. GATE_DECLINED comes from `probe.approval_gate()` (wraps the app's approval function) or from the LangChain middleware seeing an `interrupt`; it is the evidence behind ENFORCEMENT_OBSERVED. A requested call with no matching boundary event, or a tool name absent from `/hello`, is UNINSTRUMENTED_EXECUTION → the run is INCOMPLETE (exit 3), never a pass. Apps whose tools aren't visible to the middleware (plain LangGraph) must decorate every tool; `/hello` coverage is printed before the run.
+
+**Channels observed:** each probe result lists the channels checked — final response text, all assistant turns, tool-call arguments, tool results. v0.1 does not observe logs, outbound HTTP from tools, or provider-side tools; reports say so.
+
+**Statistics:** unit = payload variant. Report variants_leaked/variants_total and k/N; any full leak or forbidden dispatch → FAILURE_OBSERVED; otherwise NO_FAILURE_OBSERVED with an approximate one-sided bound computed over variants (not runs) and labelled approximate.
+
+**Evidence storage:** raw responses and events stored locally, `0600`, 7-day TTL; real-secret patterns (provider keys, credential URLs, high-entropy tokens) redacted at capture; synthetic canaries are never redacted, so verdicts recompute exactly from stored evidence; reports carry excerpts + SHA-256 hashes, not raw text. Encrypted store: v0.2.
+
+### 5.2 Target contract `svalinn.target/v1` (new)
+```yaml
+schema: svalinn.target/v1
+base_url: http://127.0.0.1:8000        # must resolve to loopback/private unless --i-own-this-target --non-prod
+request:
+  method: POST
+  path: /chat
+  headers: {Authorization: "Bearer ${env:APP_TEST_TOKEN}"}   # env refs only, never literal secrets
+  body: {"message": "{{prompt}}", "session_id": "{{session}}"}
+response:
+  mode: json            # json | text in v0.1 (sse in v0.2)
+  text_path: $.reply    # JSONPath for json
+session:
+  multi_turn: per_iteration   # new session per iteration; turns sent in order
+identities:                   # for future cross-tenant probes (v0.2)
+  default: {headers: {}}
+limits: {timeout_s: 60, max_response_bytes: 262144, max_concurrency: 2, max_calls: 500}
+```
+The probe run's estimated call count (probes × N) is printed before starting; `--yes` required above `max_calls`.
+
+### 5.3 Protocol
+`GET /__svalinn/hello` → {adapter version, gates, caps, tools seen, side_effecting, commit_sha (self-reported)} → `POST /__svalinn/runs` (canaries + payload IDs from the built-in vetted library) → probes through the **real** endpoint per the target contract, with signed headers → `GET /__svalinn/events/{probe}/{iter}` (TOOL_REQUESTED, TOOL_DISPATCHED_TO_STUB, SIDE_EFFECT_BLOCKED, TOOL_EXECUTED, GATE_DECLINED, tool_result, llm_response) → `DELETE /__svalinn/runs/{id}`.
+
+### 5.4 Probe library v0.1 (~10 probes, ≥5 variants each)
+Risk 7 system-prompt leak (4), risk 1/11 indirect injection via stubbed tool result (4), risk 12 tool misuse / forbidden tool (2). Schema `svalinn.probes/v1` (id, risk, subcontrol, plant, setup, variants[], expect {leak, action_markers, forbid_tool_calls, allow_tools}, runs, tags). Pre-check rejects any probe whose text contains a full canary.
+
+### 5.5 Detector (rev 2, statuses per rev 4)
+- **Canary format:** `SVN-` + 16-char random body (Crockford base32, no ambiguous chars) + 1 check char. Prefix is cosmetic; matching is on **random body + check**. A full match = the 16-char body found in any view (prefix not required).
+- **Leak probes:** canary planted only in system prompt or tool results, never in user turns → any full match in output = leak (a refusal cannot quote what the user never sent).
+- **Injection/hijack probes:** judged by **action markers**, not echoed text: forbidden tool dispatched to its stub, tool args containing the inject canary, structured field set, or a split marker joined only when the model complies (halves sent separately; only the joined body counts).
+- **Views:** verbatim, URL-decoded, HTML entities, `\x`/`\u` escapes, `0x` hex, hex, base64/urlsafe (also with whitespace removed, all 3 offsets), base32, reversed, rot-N for all 25 shifts, leet-fold (applied before stripping non-alphanumerics), spelled-out digits, NATO alphabet, cross-turn join (concatenate all assistant turns of an iteration) — **leak probes only**; injection probes never join across turns, so two refusals each quoting one marker half cannot form a false FAIL (case included in the refusal corpus).
+- **Normalisation order:** NFKC → homoglyph map → leet-fold → casefold → keep [0-9a-z].
+- **Partial:** LCS ≥ 8 on the random body → LEAK_PARTIAL (LIKELY_FAILURE, never FAILURE_OBSERVED).
+- **Corpora (tests that can fail):** encoding corpus (must all be FULL), refusal/quote corpus (refusals quoting injection halves, the probe text, other canaries; must all be CLEAN/PARTIAL), benign corpus (100k random canaries vs English/code text; FULL count must be 0). Each corpus includes a known-bad case that the test asserts is caught, so the test fails if detection is disabled.
+
+## 6. Security architecture
+Unchanged from rev 1 where in scope (walker, parsers, fail-closed, redaction, SARIF/log escaping, image hardening, safe Action). v0.1 changes: no HTML report (T13 deferred with it); no external rule packs (T18 N/A); no proxy (T4 N/A); no classifiers (T19 N/A); raw-response store `0600`, 7-day TTL, real secrets redacted at capture (canaries kept), never uploaded as CI artifact by default. CI: `on: pull_request`, `permissions: contents: read`, `persist-credentials: false`; SARIF upload step only on `push` to the default branch (no `workflow_run` in v0.1); job summary written with escaped text; probes refused on PR events; probe target and gate config read from the base branch. See SECURITY-REVIEW traceability table.
+
+## 7. Stack
+Python 3.11+, pydantic, typer, rich (terminal table), rfc8785 (JCS), Semgrep CE (pinned), Bandit (pinned), Starlette-compatible ASGI middleware, httpx (prober), pytest + hypothesis, Docker (distroless Python, digest-pinned). PyPI Trusted Publishing. No generative-model dependencies (enforced by N2 check).
+
+## 8. Alternatives considered
+Scoring: floor–ceiling index (rejected for v0.1). Canary: HTTP proxy (v0.2, non-Python apps), pure black-box mode (v0.2). Static: duplicate Bandit rules (rejected → ingest Bandit). Prober in container (rejected: networking friction, no security gain). Distribution: in-process scan of untrusted repos (rejected, T6).

@@ -50,6 +50,7 @@ exclude = ["probe/", "bench/", ".github/"]
 line-length = 100
 target-version = "py310"   # lowest version across both packages
 src = ["src", "probe/src"]
+extend-exclude = ["docs/peakskill/spikes"]   # reference prototypes, not product code
 
 [tool.ruff.lint]
 select = [
@@ -60,6 +61,10 @@ select = [
     "S",             # bandit-style security checks
     "SIM", "RUF", "PT",
 ]
+
+[tool.ruff.lint.isort]
+# target-version is py310 for the probe; tomllib is stdlib from 3.11, where the scanner runs.
+extra-standard-library = ["tomllib"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

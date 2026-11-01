@@ -23,4 +23,4 @@ test:
 	$(PY) -m pytest
 
 license-check:
-	$(PY) -m pytest -q tests/test_layout.py
+	$(PY) -m pytest -q tests/test_layout.py -k licences
