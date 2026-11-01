@@ -22,10 +22,14 @@ classifiers = [
     "Topic :: Security",
     "Typing :: Typed",
 ]
-# Runtime dependencies are added per milestone. N2 (no generative-AI
-# dependencies) is enforced by an allow-list check from M3.7.
+# Runtime dependencies are added per milestone and must be on the allow-list in
+# tests/test_policy.py (N2: no generative-AI dependencies; full check in M3.7).
 dependencies = [
     "typer>=0.15",
+    "pydantic>=2.7,<3",
+    "rfc8785>=0.1.4",
+    "pyyaml>=6.0.1",
+    "rich>=13.7",
 ]
 
 [project.scripts]
@@ -36,6 +40,8 @@ dev = [
     "pytest>=8",
     "ruff>=0.15",
     "mypy>=1.15",
+    "hypothesis>=6.100",
+    "jsonschema>=4.21",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -81,7 +87,16 @@ python_version = "3.11"
 mypy_path = ["src", "probe/src"]
 packages = ["svalinn", "svalinn_probe"]
 
+# PyYAML ships no type information and its stub package is not an allowed dependency
+# (M1 goal item 11); the loader in core/register.py types its result explicitly.
+[[tool.mypy.overrides]]
+module = ["yaml", "yaml.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "probe/tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+markers = [
+    "control(target, disabled=None): security test guarding the named control; run with --meta to disable it and expect a failure",
+]
 xfail_strict = true

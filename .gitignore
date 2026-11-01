@@ -28,3 +28,7 @@ svalinn-evidence/
 .idea/
 .vscode/
 .DS_Store
+
+# M1: fetched SARIF schema, hypothesis database
+.cache/
+.hypothesis/

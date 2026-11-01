@@ -1,10 +1,15 @@
 PY ?= python
 
-.PHONY: install check lint format typecheck test license-check facts
+.PHONY: install sarif-schema check lint format typecheck test meta license-check facts
 
 install:
 	$(PY) -m pip install --upgrade "pip>=25.1"
 	$(PY) -m pip install -e . -e ./probe --group dev
+	$(PY) scripts/fetch_sarif_schema.py
+
+# SARIF 2.1.0 schema for tests/core/test_outputs.py (pinned commit + SHA-256, not vendored).
+sarif-schema:
+	$(PY) scripts/fetch_sarif_schema.py
 
 check: lint typecheck test license-check
 
@@ -21,6 +26,10 @@ typecheck:
 
 test:
 	$(PY) -m pytest
+
+# Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
+meta:
+	$(PY) -m pytest tests/security --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
