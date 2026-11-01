@@ -32,3 +32,6 @@ svalinn-evidence/
 # M1: fetched SARIF schema, hypothesis database
 .cache/
 .hypothesis/
+
+# M1 example output
+/out/
