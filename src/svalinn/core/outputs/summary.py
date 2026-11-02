@@ -1,0 +1,55 @@
+"""CI job summary in Markdown (M1.4; written to ``$GITHUB_STEP_SUMMARY`` by the M5 Action).
+
+Every dynamic string goes through ``escape.markdown_text``: controls removed, newlines
+collapsed, all ASCII punctuation backslash-escaped. That neutralises Markdown, HTML, links,
+table pipes and ``::`` workflow commands. Only ids, enum values and numbers are unescaped.
+"""
+
+from __future__ import annotations
+
+from svalinn.core import escape as _escape
+from svalinn.core import redact as _redact
+from svalinn.core.evidence import Status
+from svalinn.core.report import Report
+
+
+def _md(text: str) -> str:
+    return _escape.markdown_text(text)
+
+
+def render(report: Report) -> str:
+    lines = [
+        "## Svalinn report",
+        "",
+        f"**Gate: {_md(report.gate.result.value)}**",
+        "",
+    ]
+    for reason in report.gate.reasons:
+        lines.append(f"- {_md(reason)}")
+    if report.gate.reasons:
+        lines.append("")
+    lines += ["| Status | Rows |", "|---|---|"]
+    for status in Status:
+        lines.append(f"| {_md(status.value)} | {report.summary.counts_by_status[status]} |")
+    cov = report.summary.evidence_coverage
+    lines += [
+        "",
+        f"Evidence coverage: {cov.rows_with_evidence} of {cov.denominator} rows.",
+        "",
+        "| Risk | Status | Enforced | Title | N/A |",
+        "|---|---|---|---|---|",
+    ]
+    for row in report.assessed_rows:
+        na = (
+            "contradicted"
+            if row.flags.contradicted
+            else ("claimed" if row.flags.na_claimed else "")
+        )
+        lines.append(
+            f"| {_md(row.risk_id)} | {_md(row.status.value)} | "
+            f"{row.enforcement.observed}/{row.enforcement.total} | {_md(row.title)} | {_md(na)} |"
+        )
+    lines += ["", f"Stamp: `{report.stamp.digest}` (unsigned)", ""]
+    out = "\n".join(lines)
+    _redact.assert_redacted(out, "job summary")
+    return out

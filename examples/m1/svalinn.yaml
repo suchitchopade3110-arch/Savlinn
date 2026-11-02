@@ -1,0 +1,6 @@
+# N/A claims are only ever "claimed". Here the claim is contradicted by the R11 detector
+# evidence in evidence.json, which fails the gate.
+schema: svalinn.config/v1
+not_applicable:
+  - risk: R11
+    reason: "We don't use tools or retrieve external content."

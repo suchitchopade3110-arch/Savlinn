@@ -45,3 +45,19 @@ jobs:
       - run: python -m pip install --upgrade "pip>=25.1"
       - run: python -m pip install ./probe pytest
       - run: python -m pytest probe/tests
+
+  meta:
+    # M1.9 / N9: each security test runs with its control disabled and must fail.
+    # Any test that stays green fails this job and is listed in the log.
+    name: security meta-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: make install
+      - run: make meta

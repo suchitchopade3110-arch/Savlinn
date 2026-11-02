@@ -1,16 +1,25 @@
 """Command-line entry point.
 
-Commands that are not built yet fail closed: they print which milestone adds
-them and exit with INCOMPLETE (3), so a CI job wired up early can never pass
-by accident.
+``report``, ``verify`` and ``diff`` are built (M1). Commands that are not built yet fail
+closed: they print which milestone adds them and exit INCOMPLETE (3), so a CI job wired up
+early can never pass by accident. Every built command runs through
+``core.failclosed.run_guarded``, the one place exceptions become exit codes.
 """
 
-from typing import Annotated, NoReturn
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 
 from svalinn import __version__
 from svalinn.exitcodes import ExitCode
+
+if TYPE_CHECKING:
+    from svalinn.core.baseline import Baseline
 
 app = typer.Typer(
     name="svalinn",
@@ -63,22 +72,174 @@ def probe() -> None:
     _not_built("probe", "M2")
 
 
-@app.command()
-def report() -> None:
-    """Merge evidence and render JSON, SARIF and terminal output."""
-    _not_built("report", "M1")
+def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:
+    from svalinn.core.failclosed import run_guarded
+
+    code = run_guarded(command, body)
+    raise typer.Exit(code=int(code))
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.write_bytes(data)
 
 
 @app.command()
-def diff() -> None:
-    """Compare against a baseline; the gate fails only on new findings."""
-    _not_built("diff", "M1")
+def report(
+    evidence: Annotated[
+        list[Path],
+        typer.Option("--evidence", help="Evidence file (svalinn.evidence-file/v1); repeatable."),
+    ],
+    register: Annotated[Path, typer.Option("--register", help="Risk register YAML.")],
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory for report.json, .sarif, baseline.")
+    ],
+    config: Annotated[
+        Path | None, typer.Option("--config", help="svalinn.yaml (N/A claims).")
+    ] = None,
+    commit: Annotated[
+        str | None, typer.Option("--commit", help="Commit the report is about.")
+    ] = None,
+    allow_sha_mismatch: Annotated[
+        bool,
+        typer.Option("--allow-sha-mismatch", help="Mark evidence for other commits STALE."),
+    ] = False,
+    image_digest: Annotated[
+        str | None, typer.Option("--image-digest", help="Scanner image digest (sha256:...).")
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option("--baseline", help="Baseline or earlier report: gate only on new findings."),
+    ] = None,
+    summary: Annotated[
+        Path | None, typer.Option("--summary", help="Also write a Markdown job summary here.")
+    ] = None,
+    show_all: Annotated[
+        bool, typer.Option("--all", help="Show all 37 risks, not only assessed ones.")
+    ] = False,
+) -> None:
+    """Merge evidence and render JSON, SARIF and terminal output. Exit 0 / 1 gate / 3."""
+
+    def body() -> ExitCode:
+        from svalinn.core.applicability import load_config
+        from svalinn.core.evidence import load_evidence_file
+        from svalinn.core.gate import exit_code
+        from svalinn.core.outputs import json_out, sarif, terminal
+        from svalinn.core.outputs import summary as summary_out
+        from svalinn.core.register import load_register
+        from svalinn.core.report import build_report, report_to_baseline
+
+        files = [load_evidence_file(p) for p in evidence]
+        reg = load_register(register)
+        cfg = load_config(config) if config is not None else None
+        base = _load_baseline(baseline) if baseline is not None else None
+        result = build_report(
+            reg,
+            files,
+            config=cfg,
+            commit=commit,
+            allow_sha_mismatch=allow_sha_mismatch,
+            image_digest=image_digest,
+            baseline=base,
+        )
+        json_bytes = json_out.render(result)
+        sarif_text = sarif.render(result)
+        table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
+        summary_text = summary_out.render(result) if summary is not None else None
+        baseline_bytes = _baseline_bytes(report_to_baseline(result))
+        out.mkdir(parents=True, exist_ok=True)
+        _write(out / "report.json", json_bytes)
+        _write(out / "report.sarif", sarif_text.encode("utf-8"))
+        _write(out / "baseline.json", baseline_bytes)
+        if summary is not None and summary_text is not None:
+            _write(summary, summary_text.encode("utf-8"))
+        sys.stdout.write(table)
+        return exit_code(result.gate.result)
+
+    _finish("report", body)
+
+
+def _baseline_bytes(baseline: Baseline) -> bytes:
+    from svalinn.core.canonical import canonical_bytes
+
+    return canonical_bytes(baseline.to_json_dict()) + b"\n"
+
+
+def _load_baseline(path: Path) -> Baseline:
+    """A baseline file, or an earlier report (its stamp is verified first)."""
+    from svalinn.core.baseline import BASELINE_SCHEMA, parse_baseline_bytes
+    from svalinn.core.canonical import read_capped, strict_loads
+    from svalinn.core.errors import IncompleteError
+    from svalinn.core.report import REPORT_SCHEMA, parse_report, report_to_baseline
+    from svalinn.core.stamp import MAX_REPORT_BYTES
+
+    raw = read_capped(path, MAX_REPORT_BYTES, "baseline")
+    data = strict_loads(raw)
+    schema = data.get("schema") if isinstance(data, dict) else None
+    if schema == REPORT_SCHEMA:
+        return report_to_baseline(parse_report(raw, f"baseline report {path.name}"))
+    if schema == BASELINE_SCHEMA:
+        return parse_baseline_bytes(raw, f"baseline {path.name}")
+    raise IncompleteError(f"baseline {path.name}: not a report or {BASELINE_SCHEMA} file")
 
 
 @app.command()
-def verify() -> None:
-    """Check a report's stamp."""
-    _not_built("verify", "M1")
+def diff(
+    new: Annotated[Path, typer.Argument(help="Current report.json.")],
+    baseline: Annotated[
+        Path, typer.Option("--baseline", help="Baseline file or earlier report.json.")
+    ],
+    summary: Annotated[
+        Path | None, typer.Option("--summary", help="Write the decision as Markdown here.")
+    ] = None,
+) -> None:
+    """Compare against a baseline; the gate fails only on new findings. Exit 0 / 1 / 3."""
+
+    def body() -> ExitCode:
+        from svalinn.core.canonical import read_capped
+        from svalinn.core.escape import markdown_text
+        from svalinn.core.failclosed import safe_message
+        from svalinn.core.report import diff as diff_reports
+        from svalinn.core.report import parse_report
+        from svalinn.core.stamp import MAX_REPORT_BYTES
+
+        base = _load_baseline(baseline)
+        current = parse_report(read_capped(new, MAX_REPORT_BYTES, "report"), f"report {new.name}")
+        decision = diff_reports(base, current)
+        lines = [f"Gate: {decision.result.value} (against baseline {base.digest})"]
+        lines += [f"  - {r}" for r in decision.reasons]
+        lines.append(f"New verified error findings: {len(decision.new_findings)}")
+        sys.stdout.write("\n".join(safe_message(line) for line in lines) + "\n")
+        if summary is not None:
+            md = [f"**Svalinn diff: {markdown_text(decision.result.value)}**", ""]
+            md += [f"- {markdown_text(r)}" for r in decision.reasons]
+            summary.write_text("\n".join(md) + "\n", encoding="utf-8")
+        return decision.exit_code
+
+    _finish("diff", body)
+
+
+@app.command()
+def verify(
+    report_path: Annotated[Path, typer.Argument(metavar="REPORT", help="report.json to check.")],
+) -> None:
+    """Check a report's stamp and canonical form. Exit 0 verified, 1 tampered, 3 error."""
+
+    def body() -> ExitCode:
+        from svalinn.core import stamp as _stamp
+        from svalinn.core.canonical import read_capped
+        from svalinn.core.failclosed import err
+
+        raw = read_capped(report_path, _stamp.MAX_REPORT_BYTES, "report")
+        problems = _stamp.verify_report_bytes(raw)
+        if problems:
+            for problem in problems:
+                err(f"svalinn verify: {problem}")
+            err("svalinn verify: NOT verified (exit 1).")
+            return ExitCode.GATE_FAILED
+        sys.stdout.write("svalinn verify: stamp and canonical form verified (unsigned report).\n")
+        return ExitCode.OK
+
+    _finish("verify", body)
 
 
 @register_app.command("validate")
