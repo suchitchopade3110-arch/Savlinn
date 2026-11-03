@@ -20,7 +20,7 @@ def _never_drop(run: Any, events_in_iteration: int, size: int) -> bool:
     return True
 
 
-def _never_mark_unbound(runs: Any) -> None:
+def _never_mark_unbound(runs: Any, now: float) -> None:
     return None
 
 

@@ -114,6 +114,7 @@ class RequestStats:
     in_flight: int = 0
     statuses: list[int] = field(default_factory=list)
     failed: int = 0
+    last_finished: float | None = None
 
 
 @dataclass
@@ -155,12 +156,19 @@ def within_caps(run: Run, events_in_iteration: int, size: int) -> bool:
     )
 
 
-def mark_unbound(runs: list[Run]) -> None:
-    """Activity outside any signed iteration while signed requests are in flight: it may belong
-    to one of them, so those iterations report ``unbound_events`` (INCOMPLETE)."""
+UNBOUND_GRACE_SECONDS = 30.0
+
+
+def mark_unbound(runs: list[Run], now: float) -> None:
+    """Activity outside any signed iteration while a signed request is in flight, or within a
+    short grace period after one finished (a fire-and-forget worker): it may belong to that
+    iteration, so it reports ``unbound_events`` (INCOMPLETE)."""
     for run in runs:
         for key, stats in run.requests.items():
-            if stats.in_flight > 0:
+            recent = stats.last_finished is not None and now - stats.last_finished <= (
+                UNBOUND_GRACE_SECONDS
+            )
+            if stats.in_flight > 0 or recent:
                 run.unbound_keys.add(key)
 
 
@@ -369,6 +377,7 @@ class State:
                 return
             stats = run.requests.setdefault((ctx.probe, ctx.iteration), RequestStats())
             stats.in_flight = max(0, stats.in_flight - 1)
+            stats.last_finished = self.clock()
             if status is not None and len(stats.statuses) < 64:
                 stats.statuses.append(status)
             if failed or (status is not None and status >= 500):
@@ -385,7 +394,7 @@ class State:
         self.unbound_count += 1
         self.unbound_events.append({"seq": self.unbound_count, **event})
         if mark_runs:
-            mark_unbound(list(self.runs.values()))
+            mark_unbound(list(self.runs.values()), self.clock())
 
     def events_view(self, run: Run, probe: str, iteration: int) -> dict[str, Any]:
         key = (probe, iteration)

@@ -150,6 +150,12 @@ def test_run_token_gate(caplog: pytest.LogCaptureFixture) -> None:
             _expect_off(gate, label, {**GOOD_ENV, **change}, caplog)
     _expect_off("run_token", "missing", without(GOOD_ENV, "SVALINN_RUN_TOKEN"), caplog)
     assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "0123456789abcdef" * 2}, caplog).enabled
+    # 20-31 bytes with plenty of distinct characters: still too short
+    for short in ("0123456789abcdefghij", "0123456789abcdefghijklmnopqrstu"):
+        assert 20 <= len(short) < 32
+        _expect_off(
+            "run_token", f"short {len(short)}", {**GOOD_ENV, "SVALINN_RUN_TOKEN": short}, caplog
+        )
     assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "éàèùâêîôûäëïöüçñ"}, caplog).enabled  # 32 B
     # 32 bytes long but not a secret: 32 x "a", 32 spaces, "ab" x 16
     for weak in ("a" * 32, " " * 32, "ab" * 16, "012345678" * 4):
@@ -171,7 +177,8 @@ PRODUCTION_VALUES = ["prod", "production", "PRODUCTION", "Prod", " production ",
                      "production-eu", "eu_prod", "settings.production", "config.settings_prod",
                      "app.settings.live", "prodeu", "production2", "prod1", "prd01", "myprod",
                      "app.settings.ProductionSettings", "prodsettings", "live2", "LIVE",
-                     "reproduction"]  # fmt: skip
+                     "reproduction", "pRoDuCtIoN", "pRODUCTION", "PrOd", "ProD", "PRoD",
+                     "AcmeProductionConfig"]  # fmt: skip
 
 
 @pytest.mark.control(

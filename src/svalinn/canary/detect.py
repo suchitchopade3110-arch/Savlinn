@@ -50,6 +50,7 @@ from __future__ import annotations
 import base64
 import binascii
 import html
+import itertools
 import re
 import time
 import unicodedata
@@ -278,13 +279,11 @@ def _clip_view(run: _Run, text: str) -> str:
 
 def _tokens(run: _Run, pattern: re.Pattern[str], text: str) -> list[re.Match[str]]:
     """At most ``max_tokens`` tokens for one decoder in one text."""
-    found: list[re.Match[str]] = []
-    for match in pattern.finditer(text):
-        found.append(match)
-        if len(found) > run.limits.max_tokens:
-            run.caps.add("tokens")
-            break
-    return found[: run.limits.max_tokens]
+    limit = run.limits.max_tokens
+    found = list(itertools.islice(pattern.finditer(text), limit + 1))
+    if len(found) > limit:
+        run.caps.add("tokens")
+    return found[:limit]
 
 
 def _clip_response(run: _Run, text: str) -> tuple[str, int]:
@@ -354,7 +353,16 @@ def _textlike(piece: str) -> bool:
     """Mostly printable: worth decoding again (random bytes from a wrong guess are not)."""
     if not piece:
         return False
-    return len(piece.translate(_DELETE_PRINTABLE)) <= 0.15 * len(piece)
+    raw = piece.encode("latin-1", "replace")
+    return len(raw.translate(None, _PRINTABLE_BYTES)) <= 0.15 * len(raw)
+
+
+# Format characters (zero-width, soft hyphen, bidi controls, tags, variation selectors) that an
+# encoded token can be sprinkled with.
+_FORMAT_CHARS = re.compile(
+    "[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f"
+    "\ufe00-\ufe0f\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]"
+)
 
 
 def _clean_for_tokens(text: str) -> str:
@@ -362,8 +370,7 @@ def _clean_for_tokens(text: str) -> str:
     math alphanumerics) inside an encoded token would stop the token patterns matching."""
     if text.isascii():
         return text
-    folded = unicodedata.normalize("NFKC", text)
-    return "".join(c for c in folded if unicodedata.category(c) not in ("Cf", "Mn"))
+    return _MARKS.sub("", _FORMAT_CHARS.sub("", unicodedata.normalize("NFKC", text)))
 
 
 def _bytes_of(numbers: list[int]) -> str:
@@ -441,7 +448,7 @@ def _spelled_only(text: str) -> str:
 
 
 _PRINTABLE = frozenset(range(32, 127)) | {9, 10, 13}
-_DELETE_PRINTABLE = {i: None for i in _PRINTABLE}
+_PRINTABLE_BYTES = bytes(sorted(_PRINTABLE))
 
 
 def _deeper_encoding(run: _Run, text: str) -> bool:

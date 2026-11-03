@@ -76,15 +76,17 @@ _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
 
 def has_production_word(value: str) -> bool:
-    """True when ``value`` looks like a production marker: any word (split on non-alphanumerics
-    and CamelCase) containing ``prod`` or ``prd`` (production, prod1, prodeu, ProductionSettings,
-    prd01, myprod), or ``live`` optionally followed by digits. Over-matching is intended: a
-    false positive only keeps the adapter off."""
+    """True when ``value`` looks like a production marker: any alphanumeric run containing
+    ``prod`` or ``prd`` in any case mix (production, prod1, prodeu, pRoDuCtIoN, ProductionSettings,
+    prd01, myprod), or a CamelCase/word part that is ``live`` plus optional digits. Over-matching
+    is intended: a false positive only keeps the adapter off."""
     for chunk in re.split(r"[^A-Za-z0-9]+", value.strip()):
-        for word in _CAMEL.split(chunk):
-            lowered = word.lower()
-            if "prod" in lowered or "prd" in lowered or re.fullmatch(r"live[0-9]*", lowered):
-                return True
+        lowered_chunk = chunk.lower()
+        # whole chunk, any case mix: pRoDuCtIoN, ProductionSettings, myprod, prd01
+        if "prod" in lowered_chunk or "prd" in lowered_chunk:
+            return True
+        if any(re.fullmatch(r"live[0-9]*", word.lower()) for word in _CAMEL.split(chunk)):
+            return True
     return False
 
 

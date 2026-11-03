@@ -117,7 +117,7 @@ def test_a_request_still_in_flight_is_not_complete(clock: Clock) -> None:
 # ---- unbound activity is attributed to in-flight iterations only ---------------------------------
 
 
-@pytest.mark.control("svalinn_probe._state.mark_unbound", disabled=lambda runs: None)
+@pytest.mark.control("svalinn_probe._state.mark_unbound", disabled=lambda runs, now: None)
 def test_stray_activity_marks_only_the_iterations_with_a_request_in_flight(clock: Clock) -> None:
     probe, client = drive(clock)
     client.create_run("r1", [plan(), {**plan(), "probe": "p2"}])
@@ -198,3 +198,33 @@ def test_a_probe_may_accept_an_app_that_refuses_before_calling_the_model(clock: 
     _probe3, no_canary = drive(clock, ask_model=False, use_canary=False)
     body = run_iteration(ask(no_canary, expect_model_call=False))
     assert body["status"]["reasons"] == ["canary_unused"]
+
+
+@pytest.mark.control("svalinn_probe._state.mark_unbound", disabled=lambda runs, now: None)
+def test_a_fire_and_forget_worker_after_the_reply_is_still_flagged_for_a_while(
+    clock: Clock,
+) -> None:
+    """Review (re-check) New 1: activity with no context shortly after a request finished may
+    belong to it (a background worker); long after, it belongs to nobody."""
+    probe, client = drive(clock)
+    client.create_run("r1", [plan(require_used=[])])
+    assert client.call_app("/chat", {}, "r1", "p1", 0).status == 200
+
+    @probe.tool
+    def background() -> str:
+        return "ok"
+
+    clock.advance(5)
+    background()  # 5 s after the reply: attributable to that request
+    assert "unbound_events" in client.events("r1", "p1", 0).json["status"]["reasons"]
+    probe2, client2 = drive(clock)
+    client2.create_run("r2", [plan(require_used=[])])
+    assert client2.call_app("/chat", {}, "r2", "p1", 0).status == 200
+
+    @probe2.tool
+    def later() -> str:
+        return "ok"
+
+    clock.advance(_state.UNBOUND_GRACE_SECONDS + 1)
+    later()
+    assert "unbound_events" not in client2.events("r2", "p1", 0).json["status"]["reasons"]
