@@ -167,6 +167,11 @@ def _capture(value: str) -> str:
     return _redact.redact(value)
 
 
+def _capture_path(value: str) -> str:
+    # Provider patterns only: the entropy rule would corrupt ordinary paths (S3).
+    return _redact.redact(value, high_entropy=False)
+
+
 def _repo_path(value: str) -> str:
     parts = value.split("/")
     if (
@@ -194,7 +199,7 @@ RepoPath = Annotated[
     str,
     Field(min_length=1, max_length=MAX_PATH),
     AfterValidator(_repo_path),
-    AfterValidator(_capture),
+    AfterValidator(_capture_path),
 ]
 
 

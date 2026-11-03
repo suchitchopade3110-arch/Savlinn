@@ -113,6 +113,18 @@ class _NoAliasSafeLoader(yaml.SafeLoader):  # type: ignore[misc]
             raise yaml.YAMLError("YAML anchors are not allowed")
         return super().compose_node(parent, index)
 
+    def construct_mapping(self, node: Any, deep: bool = False) -> Any:
+        """Reject duplicate keys, as the JSON parser does (S11)."""
+        seen = set()
+        for key_node, _value in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, "duplicate key in YAML mapping", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
 
 def safe_yaml_load(raw: bytes, what: str) -> Any:
     """Parse YAML with safe types only, no aliases, under a size cap."""

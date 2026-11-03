@@ -77,3 +77,86 @@ def test_redaction_is_idempotent_and_keeps_canaries(parts: list[str]) -> None:
     assert redact(once) == once
     assert once.count(CANARY) >= text.count(f" {CANARY} ")
     assert "FAKEfake0123456789" not in once
+
+
+# ---------- security review regressions (S3, S4, S7, S14, S15) ----------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "src/MyApp/Components/Button2/Index3Helper.py",
+        "https://owasp.org/www-project-top-10-for-large-language-model-applications/"
+        "Archive/0_1_vulns/LLM01_Prompt_Injection.html",
+        "docs/ApiV2/Handlers/OAuth2Callback/Step3Verify.md",
+    ],
+)
+def test_s3_paths_and_urls_are_not_entropy_redacted(text: str) -> None:
+    assert redact(text) == text
+
+
+def test_s3_distinct_paths_keep_distinct_fingerprints() -> None:
+    from factories import record_dict
+
+    from svalinn.core.baseline import fingerprint
+    from svalinn.core.evidence import Evidence
+
+    a = Evidence.model_validate(record_dict(location={"path": "src/MyApp/Button2/Index3Helper.py"}))
+    b = Evidence.model_validate(record_dict(location={"path": "src/MyApp/Button2/Index4Helper.py"}))
+    assert a.location is not None
+    assert a.location.path == "src/MyApp/Button2/Index3Helper.py"
+    assert fingerprint(a) != fingerprint(b)
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "aws key" + " " * 1993,
+        "aws" + "key" * 660,
+        "authorization:" + " " * 1986,
+        "Bearer" + " " * 1994,
+        "https://" + "a" * 1992,
+        "-----BEGIN PRIVATE KEY-----" * 74,
+        "sk-" + "a" * 1997,
+        "Zq3x" * 500,
+        "a/" * 1000,
+    ],
+)
+def test_s4_no_pattern_backtracks_on_hostile_input(hostile: str) -> None:
+    import time
+
+    start = time.perf_counter()
+    redact(hostile)
+    assert time.perf_counter() - start < 0.25, "redaction is super-linear on this input"
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("hf_abcdefghijklmnopqrstuvwxyzABCDEF", "huggingface-token"),
+        ("xoxb-1234567890-abcdefghij", "slack-token"),
+        ("AIza" + "A1b2C3d4E5" * 3 + "abcde", "google-api-key"),
+        ("glpat-ABCDEFabcdef0123456789", "gitlab-token"),
+        ("sk_live_ABCDEFabcdef012345", "stripe-key"),
+        ("npm_" + "a1B2" * 9, "npm-token"),
+        ("https://ghp0123456789abcdefABCDEF@github.com/x", "url-credentials"),
+        ("auth: " + base64.b64encode(b"admin:Sup3rS3cret").decode(), "high-entropy"),
+        ("data: " + base64.b64encode(b"Zq3xT9vB2mK7pL4wR8nY1cF6").decode(), "high-entropy"),
+    ],
+)
+def test_s7_more_secret_shapes(text: str, kind: str) -> None:
+    assert f"[REDACTED:{kind}]" in redact(text)
+
+
+def test_s14_redaction_reaches_a_fixed_point() -> None:
+    for text in ("'https://https:///gsk_/Zq3xT9vB2mK7pL4w@'", "x://a:b@c://d:e@f"):
+        once = redact(text)
+        assert redact(once) == once
+
+
+def test_s15_huge_json_integer_is_a_clean_failure() -> None:
+    from svalinn.core.canonical import strict_loads
+    from svalinn.core.errors import InputTooLargeError
+
+    with pytest.raises(InputTooLargeError):
+        strict_loads(b'{"a":' + b"1" * 5000 + b"}")

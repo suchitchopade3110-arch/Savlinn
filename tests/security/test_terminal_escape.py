@@ -36,3 +36,11 @@ def test_rich_markup_in_data_stays_literal() -> None:
     assert "[link=https://evil.example]rich-link[/link]" in plain
     colored = _render(color=True)
     assert "\x1b]8;" not in colored  # no hyperlink was created
+
+
+@pytest.mark.control("svalinn.core.escape.strip_controls", disabled=lambda t: t)
+def test_invisible_format_and_tag_characters_are_removed() -> None:
+    hidden = "a\u180eb\U000e0041\U000e0042c\u00adD\ufe0f\u2060"
+    assert escape.terminal_text(hidden) == "abcD"
+    assert escape.sarif_text(hidden) == "abcD"
+    assert escape.markdown_text(hidden) == "abcD"

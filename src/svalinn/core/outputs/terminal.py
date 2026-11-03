@@ -32,6 +32,11 @@ _STYLE = {
 }
 
 
+def backstop(text: str) -> None:
+    """Last check before the terminal sink (defence in depth behind escaping and capture)."""
+    _redact.assert_redacted(text, "terminal")
+
+
 def cell(text: str) -> Text:
     """Untrusted text as an inert rich ``Text`` (control: never parsed as markup)."""
     return Text(_escape.terminal_text(text))
@@ -88,5 +93,5 @@ def render(report: Report, *, show_all: bool = False, width: int = 120, color: b
         console.print(Text("INCOMPLETE: the result can't be trusted (exit 3)."))
     console.print(Text(f"Stamp: {report.stamp.digest} (unsigned)"))
     out = buffer.getvalue()
-    _redact.assert_redacted(out, "terminal")
+    backstop(out)
     return out

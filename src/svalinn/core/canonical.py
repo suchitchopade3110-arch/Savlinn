@@ -59,6 +59,8 @@ def strict_loads(raw: bytes) -> Any:
         raise InputTooLargeError("JSON nesting too deep") from None
     except json.JSONDecodeError as exc:
         raise IncompleteError(f"invalid JSON at line {exc.lineno} column {exc.colno}") from None
+    except ValueError:  # e.g. integers beyond Python's digit limit (S15)
+        raise InputTooLargeError("JSON number too large") from None
 
 
 def read_capped(path: Path, max_bytes: int, what: str) -> bytes:

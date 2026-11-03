@@ -31,3 +31,16 @@ def test_yaml_aliases_are_rejected() -> None:
     assert "*t" in aliased
     with pytest.raises(IncompleteError, match="not valid YAML"):
         parse_register(aliased.encode())
+
+
+@pytest.mark.control("svalinn.core.register._NoAliasSafeLoader", disabled=yaml.SafeLoader)
+def test_yaml_duplicate_keys_are_rejected() -> None:
+    from svalinn.core.applicability import parse_config
+
+    smuggled = (
+        b"schema: svalinn.config/v1\n"
+        b"not_applicable: [{risk: R11, reason: shown}]\n"
+        b"not_applicable: []\n"
+    )
+    with pytest.raises(IncompleteError, match="not valid YAML"):
+        parse_config(smuggled)

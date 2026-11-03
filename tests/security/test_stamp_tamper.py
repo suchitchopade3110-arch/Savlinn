@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,48 @@ def test_cli_verify_and_diff_reject_a_tampered_report(tmp_path: Path) -> None:
     good = tmp_path / "good.json"
     good.write_bytes(raw)
     bad = tmp_path / "bad.json"
-    bad.write_bytes(raw.replace(b'"result":"failed"', b'"result":"ok"', 1))
+    # Only the stamp covers the timestamp: the consistency check can't see this edit.
+    bad.write_bytes(raw.replace(b'"generated_at":"2026', b'"generated_at":"2025', 1))
+    assert bad.read_bytes() != raw
     assert runner.invoke(app, ["verify", str(bad)]).exit_code == 1
     diffed = runner.invoke(app, ["diff", "--baseline", str(good), str(bad)])
     assert diffed.exit_code != 0
+
+
+def _no_consistency_check(report: object) -> list[str]:
+    return []
+
+
+def _restamped(raw: bytes) -> bytes:
+    """Hide the R07 failure in rows/findings/gate and recompute the stamp (S2)."""
+    doc = json.loads(raw)
+    for row in doc["rows"]:
+        if row["risk_id"] == "R07":
+            row["status"] = "NOT_ASSESSED"
+            row["subcontrols"][0]["status"] = "NOT_ASSESSED"
+    doc["findings"] = []
+    doc["summary"]["counts_by_status"]["FAILURE_OBSERVED"] = 0
+    doc["summary"]["counts_by_status"]["NOT_ASSESSED"] += 1
+    doc["gate"] = {
+        "result": "ok",
+        "reasons": [],
+        "details": [],
+        "new_findings": [],
+        "baseline": None,
+    }
+    body = {k: v for k, v in doc.items() if k != "stamp"}
+    doc["stamp"] = stamp.stamp_for(body)
+    return stamp.serialise(doc)
+
+
+@pytest.mark.control("svalinn.core.report.consistency_problems", disabled=_no_consistency_check)
+def test_restamped_report_with_hidden_failure_is_rejected(tmp_path: Path) -> None:
+    forged = _restamped(_raw())
+    assert stamp.verify_report_bytes(forged) == []  # the unsigned stamp alone is satisfied
+    path = tmp_path / "forged.json"
+    path.write_bytes(forged)
+    result = runner.invoke(app, ["verify", str(path)])
+    assert result.exit_code == 1
+    assert "do not follow from the evidence" in result.output
+    with pytest.raises(TamperedError):
+        parse_report(forged)

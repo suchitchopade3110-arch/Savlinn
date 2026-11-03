@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from svalinn import __version__
 from svalinn.core import stamp as _stamp
-from svalinn.core.applicability import Config
+from svalinn.core.applicability import ClaimedNotApplicable, Config
 from svalinn.core.baseline import Baseline, ToolRef, comparability_problems, fingerprint
 from svalinn.core.canonical import digest, strict_loads
 from svalinn.core.errors import IncompleteError, TamperedError, UsageError
@@ -541,15 +541,138 @@ def _gate_section(decision: Decision, baseline: Baseline | None) -> Gate:
     )
 
 
-def parse_report(raw: bytes, what: str = "report") -> Report:
-    """Verify a report's stamp and parse it. Tampering raises TamperedError."""
+def _register_from_rows(report: Report) -> Register:
+    """The parts of the register resolution needs, rebuilt from the report's own rows."""
+    return Register.model_validate(
+        {
+            "schema": "svalinn.register/v1",
+            "risks": [
+                {
+                    "id": r.risk_id,
+                    "title": r.title,
+                    "weight": r.weight,
+                    "assessable": r.assessable,
+                    "subcontrols": [{"id": s.id, "title": s.title} for s in r.subcontrols],
+                }
+                for r in report.rows
+            ],
+        }
+    )
+
+
+def consistency_problems(report: Report) -> list[str]:
+    """Re-derive everything from the embedded evidence; any difference is a problem (S2).
+
+    A report whose rows, findings or gate were edited and re-stamped no longer verifies. A
+    forgery that also rewrites the evidence is still possible: the stamp is unsigned
+    (integrity, not authenticity; signing is v0.2).
+    """
+    if report.resolver_hash != RESOLVER_HASH:
+        return ["report was produced by a different resolver; it can't be re-checked here"]
+    problems: list[str] = []
+    try:
+        register = _register_from_rows(report)
+    except ValidationError:
+        return ["rows do not form a valid register"]
+    stale_ids = set(report.summary.stale_evidence)
+    current = [e for e in report.evidence if e.id not in stale_ids]
+    stale = [e for e in report.evidence if e.id in stale_ids]
+    target = report.subject.commit_sha
+    if any(e.subject.commit_sha != target for e in current) or any(
+        e.subject.commit_sha == target for e in stale
+    ):
+        problems.append("stale/current split does not match the evidence commits")
+    claims = [
+        ClaimedNotApplicable(r.risk_id, r.flags.na_reason or "", "svalinn.yaml")
+        for r in report.rows
+        if r.flags.na_claimed and r.flags.na_source == "svalinn.yaml"
+    ]
+    markers = list(report.incomplete)
+    rows = tuple(
+        _row(register, resolve_risk(risk, current, stale, markers, claims))
+        for risk in register.risks
+    )
+    if rows != report.rows:
+        changed = [a.risk_id for a, b in zip(rows, report.rows, strict=True) if a != b]
+        problems.append("rows do not follow from the evidence: " + ", ".join(changed[:10]))
+    findings = _findings(current)
+    if findings != report.findings:
+        problems.append("findings do not follow from the evidence")
+    if _summary(rows, current, stale, report.summary.stale_markers) != report.summary:
+        problems.append("summary does not follow from the rows and evidence")
+    try:
+        tools = tools_of(current)
+    except IncompleteError:
+        tools = ()
+        problems.append("evidence names one tool with several versions")
+    if tools != report.subject.tools or report.subject.rule_pack_digest != digest(
+        [t.model_dump(mode="json") for t in tools]
+    ):
+        problems.append("tools or rule-pack digest do not follow from the evidence")
+    if report.subject.image_digest is not None and any(
+        e.subject.image_digest not in (None, report.subject.image_digest) for e in current
+    ):
+        problems.append("image digest disagrees with the evidence")
+    problems.extend(_gate_problems(report, rows, findings, current))
+    return problems
+
+
+def _gate_problems(
+    report: Report, rows: tuple[Row, ...], findings: tuple[Finding, ...], current: list[Evidence]
+) -> list[str]:
+    no_baseline = _gate_section(
+        decide(rows, run_incomplete_reasons(report.incomplete, current), findings, None), None
+    )
+    gate = report.gate
+    if gate.baseline is None:
+        return [] if gate == no_baseline else ["gate does not follow from the evidence"]
+
+    # With a baseline (not embedded), the non-finding reasons must match exactly and the new
+    # findings must be a subset of what an empty baseline would report.
+    def split(details: tuple[GateDetail, ...]) -> tuple[list[GateDetail], set[str]]:
+        other = [d for d in details if d.code is not ReasonCode.NEW_FINDING]
+        new = {d.fingerprint or "" for d in details if d.code is ReasonCode.NEW_FINDING}
+        return other, new
+
+    other, new = split(gate.details)
+    want_other, possible_new = split(no_baseline.details)
+    problems = []
+    if other != want_other or not new <= possible_new or set(gate.new_findings) != new:
+        problems.append("gate does not follow from the evidence")
+    expected = (
+        GateResult.INCOMPLETE
+        if any(
+            d.code in (ReasonCode.RUN_INCOMPLETE, ReasonCode.ROW_INCOMPLETE) for d in gate.details
+        )
+        else GateResult.FAILED
+        if gate.details
+        else GateResult.OK
+    )
+    if gate.result is not expected or gate.reasons != tuple(d.text for d in gate.details):
+        problems.append("gate result does not match its reasons")
+    return problems
+
+
+def verify_report(raw: bytes) -> list[str]:
+    """Integrity (stamp, canonical form), schema and consistency problems of a report file."""
     problems = _stamp.verify_report_bytes(raw)
     if problems:
-        raise TamperedError(f"{what} failed verification: " + "; ".join(problems))
+        return problems
     try:
-        return Report.model_validate(strict_loads(raw))
+        report = Report.model_validate(strict_loads(raw))
     except ValidationError as exc:
-        raise IncompleteError(describe_validation_error(exc, what)) from None
+        return [describe_validation_error(exc, "report")]
+    except IncompleteError as exc:
+        return [str(exc)]
+    return consistency_problems(report)
+
+
+def parse_report(raw: bytes, what: str = "report") -> Report:
+    """Verify a report (stamp, schema, consistency) and parse it. Failure: TamperedError."""
+    problems = verify_report(raw)
+    if problems:
+        raise TamperedError(f"{what} failed verification: " + "; ".join(problems))
+    return Report.model_validate(strict_loads(raw))
 
 
 def report_to_baseline(report: Report) -> Baseline:

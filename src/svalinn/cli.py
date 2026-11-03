@@ -79,15 +79,37 @@ def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:
     raise typer.Exit(code=int(code))
 
 
+REPORT_OUTPUTS = ("report.json", "report.sarif", "baseline.json")
+
+
 def _write(path: Path, data: bytes) -> None:
-    """Write via a temporary file and rename, so a reader never sees a half-written file."""
+    """Write via a fresh temporary file and rename, so a reader never sees a half-written
+    file and a symlink planted at a predictable temp name is never followed (S9)."""
+    import os
+    import tempfile
+
     from svalinn.core.errors import UsageError
 
     if not path.parent.is_dir():
         raise UsageError(f"output directory does not exist for {path.name}")
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes(data)
-    tmp.replace(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _clear_previous_outputs(out: Path) -> None:
+    """Remove Svalinn's own outputs from an earlier run before anything else happens, so a
+    failed or INCOMPLETE run can never leave clean-looking stale files behind (S8). Only the
+    three fixed file names are touched; a symlink is removed, never followed."""
+    if not out.is_dir():
+        return
+    for name in REPORT_OUTPUTS:
+        (out / name).unlink(missing_ok=True)
 
 
 def _commit_option(value: str | None) -> str | None:
@@ -172,6 +194,7 @@ def report(
         commit_sha = _commit_option(commit)
         image = _image_option(image_digest)
         _check_out_dir(out)
+        _clear_previous_outputs(out)
         files = [load_evidence_file(p) for p in evidence]
         reg = load_register(register)
         cfg = load_config(config) if config is not None else None
@@ -277,21 +300,26 @@ def diff(
 def verify(
     report_path: Annotated[Path, typer.Argument(metavar="REPORT", help="report.json to check.")],
 ) -> None:
-    """Check a report's stamp and canonical form. Exit 0 verified, 1 tampered, 3 error."""
+    """Check a report's stamp, canonical form and consistency. Exit 0 / 1 tampered / 3."""
 
     def body() -> ExitCode:
         from svalinn.core import stamp as _stamp
         from svalinn.core.canonical import read_capped
         from svalinn.core.failclosed import err
+        from svalinn.core.report import verify_report
 
         raw = read_capped(report_path, _stamp.MAX_REPORT_BYTES, "report")
-        problems = _stamp.verify_report_bytes(raw)
+        problems = verify_report(raw)
         if problems:
             for problem in problems:
                 err(f"svalinn verify: {problem}")
             err("svalinn verify: NOT verified (exit 1).")
             return ExitCode.GATE_FAILED
-        sys.stdout.write("svalinn verify: stamp and canonical form verified (unsigned report).\n")
+        sys.stdout.write(
+            "svalinn verify: stamp, canonical form and internal consistency verified.\n"
+            "This proves integrity, not authenticity: the report is unsigned, so anyone who "
+            "can edit it can re-stamp it. Trust it only as much as its source.\n"
+        )
         return ExitCode.OK
 
     _finish("verify", body)

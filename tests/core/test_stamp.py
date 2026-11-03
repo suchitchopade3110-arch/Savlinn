@@ -135,3 +135,24 @@ def test_stamp_fields_are_checked(tmp_path: Path, field: str) -> None:
     else:
         doc["stamp"]["inputs"]["commit_sha"] = OLD
     assert verify_report_bytes(canonical_bytes(doc) + b"\n")
+
+
+def test_s2_restamped_non_report_does_not_verify() -> None:
+    """A stamped document that isn't a valid report (no rows, no evidence) is rejected."""
+    from svalinn.core import stamp
+    from svalinn.core.report import verify_report
+
+    body = {
+        "schema": "svalinn.report/v1",
+        "svalinn_version": "0.0.0",
+        "resolver_hash": "0" * 64,
+        "subject": {
+            "commit_sha": None,
+            "config_hash": None,
+            "image_digest": None,
+            "rule_pack_digest": "0" * 64,
+        },
+    }
+    raw = stamp.serialise({**body, "stamp": stamp.stamp_for(body)})
+    assert stamp.verify_report_bytes(raw) == []
+    assert verify_report(raw)

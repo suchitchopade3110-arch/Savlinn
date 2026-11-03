@@ -26,8 +26,12 @@ def exit_code_for(exc: BaseException) -> ExitCode:
 
 
 def safe_message(text: str) -> str:
-    """Redact and de-fang a message before it reaches a log or terminal."""
-    return strip_controls(_redact.redact(text))
+    """De-fang, then redact, a message before it reaches a log or terminal.
+
+    Stripping first means a secret split by escape sequences is reassembled before
+    redaction sees it (S6).
+    """
+    return _redact.redact(strip_controls(text))
 
 
 def err(text: str) -> None:

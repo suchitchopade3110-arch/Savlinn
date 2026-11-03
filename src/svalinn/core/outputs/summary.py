@@ -7,10 +7,20 @@ table pipes and ``::`` workflow commands. Only ids, enum values and numbers are 
 
 from __future__ import annotations
 
+import re
+
 from svalinn.core import escape as _escape
 from svalinn.core import redact as _redact
 from svalinn.core.evidence import Status
 from svalinn.core.report import Report
+
+_UNESCAPE_RE = re.compile(r"\\(.)")
+
+
+def backstop(text: str) -> None:
+    """Last check before the summary sink, on the text with Markdown escapes removed, so a
+    secret containing punctuation (``sk\\-proj\\-``) is still seen (S5)."""
+    _redact.assert_redacted(_UNESCAPE_RE.sub(r"\1", text), "job summary")
 
 
 def _md(text: str) -> str:
@@ -51,5 +61,5 @@ def render(report: Report) -> str:
         )
     lines += ["", f"Stamp: `{report.stamp.digest}` (unsigned)", ""]
     out = "\n".join(lines)
-    _redact.assert_redacted(out, "job summary")
+    backstop(out)
     return out

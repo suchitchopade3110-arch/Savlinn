@@ -33,6 +33,11 @@ _LEVEL = {Severity.ERROR: "error", Severity.WARNING: "warning", Severity.NOTE: "
 _SEVERITY_RANK = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.NOTE: 2}
 
 
+def backstop(text: str) -> None:
+    """Last check before the SARIF sink (defence in depth behind escaping and capture)."""
+    _redact.assert_redacted(text, "SARIF")
+
+
 def cap_results(results: list[dict[str, Any]], limit: int) -> tuple[list[dict[str, Any]], int]:
     """Keep at most ``limit`` results; return them and how many were dropped."""
     if len(results) <= limit:
@@ -102,7 +107,7 @@ def render(
                     "svalinn": {
                         "status": sc.status.value,
                         "risk_id": row.risk_id,
-                        "evidence_ids": [r.id for r in records],
+                        "evidence_ids": [r.id for r in records][:max_locations],
                     }
                 },
             }
@@ -163,5 +168,5 @@ def render(
         ],
     }
     text_out = json.dumps(sarif, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
-    _redact.assert_redacted(text_out, "SARIF")
+    backstop(text_out)
     return text_out
