@@ -66,10 +66,12 @@ def _planted_records() -> list[dict[str, Any]]:
     ]
 
 
-def _run(tmp_path: Path) -> tuple[dict[str, str], Any]:
+def _run(tmp_path: Path, with_marker: bool = True) -> tuple[dict[str, str], Any]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     ev = tmp_path / "evidence.json"
     marker = {"reason": "TOOL_ERROR", "tool": "semgrep", "detail": f"crash {ALL}", "risk_id": "R14"}
-    ev.write_text(json.dumps(evidence_file_dict(*_planted_records(), incomplete=[marker])))
+    markers = [marker] if with_marker else []
+    ev.write_text(json.dumps(evidence_file_dict(*_planted_records(), incomplete=markers)))
     cfg = tmp_path / "svalinn.yaml"
     cfg.write_text(
         "schema: svalinn.config/v1\nnot_applicable:\n"
@@ -96,10 +98,11 @@ def _run(tmp_path: Path) -> tuple[dict[str, str], Any]:
     sinks = {
         "json": (out / "report.json").read_text(encoding="utf-8"),
         "sarif": (out / "report.sarif").read_text(encoding="utf-8"),
-        "baseline": (out / "baseline.json").read_text(encoding="utf-8"),
         "summary": (tmp_path / "summary.md").read_text(encoding="utf-8"),
         "terminal+logs": result.output,
     }
+    if (out / "baseline.json").exists():  # INCOMPLETE runs write no baseline
+        sinks["baseline"] = (out / "baseline.json").read_text(encoding="utf-8")
     return sinks, result
 
 
@@ -107,6 +110,10 @@ def _run(tmp_path: Path) -> tuple[dict[str, str], Any]:
 def test_planted_secrets_absent_from_every_sink(tmp_path: Path) -> None:
     sinks, result = _run(tmp_path)
     assert result.exit_code == 3  # the TOOL_ERROR marker makes it INCOMPLETE
+    clean, result2 = _run(tmp_path / "second", with_marker=False)
+    assert result2.exit_code == 1  # contradiction + new finding; baseline written
+    sinks.update({f"{k} (run 2)": v for k, v in clean.items()})
+    assert "baseline (run 2)" in sinks
     leaks = [(name, n) for name, text in sinks.items() for n in NEEDLES if n in text]
     assert not leaks
     assert "[REDACTED:" in sinks["json"]

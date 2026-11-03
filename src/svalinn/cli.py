@@ -79,15 +79,77 @@ def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:
     raise typer.Exit(code=int(code))
 
 
+REPORT_OUTPUTS = ("report.json", "report.sarif", "baseline.json")
+
+
 def _write(path: Path, data: bytes) -> None:
-    path.write_bytes(data)
+    """Write via a fresh temporary file and rename, so a reader never sees a half-written
+    file and a symlink planted at a predictable temp name is never followed (S9)."""
+    import os
+    import tempfile
+
+    from svalinn.core.errors import UsageError
+
+    if not path.parent.is_dir():
+        raise UsageError(f"output directory does not exist for {path.name}")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _clear_previous_outputs(out: Path) -> None:
+    """Remove Svalinn's own outputs from an earlier run before anything else happens, so a
+    failed or INCOMPLETE run can never leave clean-looking stale files behind (S8). Only the
+    three fixed file names are touched; a symlink is removed, never followed."""
+    if not out.is_dir():
+        return
+    for name in REPORT_OUTPUTS:
+        (out / name).unlink(missing_ok=True)
+
+
+def _commit_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is None:
+        return None
+    sha = value.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise UsageError("--commit must be a full 40- or 64-character hex commit SHA")
+    return sha
+
+
+def _image_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+        raise UsageError("--image-digest must look like sha256:<64 hex characters>")
+    return value
+
+
+def _check_out_dir(out: Path) -> None:
+    from svalinn.core.errors import UsageError
+
+    if out.exists() and not out.is_dir():
+        raise UsageError("--out must be a directory")
 
 
 @app.command()
 def report(
     evidence: Annotated[
         list[Path],
-        typer.Option("--evidence", help="Evidence file (svalinn.evidence-file/v1); repeatable."),
+        typer.Option(
+            "--evidence",
+            help="Evidence file (svalinn.evidence-file/v1). Repeat the option for several files.",
+        ),
     ],
     register: Annotated[Path, typer.Option("--register", help="Risk register YAML.")],
     out: Annotated[
@@ -108,7 +170,13 @@ def report(
     ] = None,
     baseline: Annotated[
         Path | None,
-        typer.Option("--baseline", help="Baseline or earlier report: gate only on new findings."),
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline or earlier report: gate only on new findings. Its digest is not tamper "
+                "protection: take it only from a trusted ref, never from the change under review."
+            ),
+        ),
     ] = None,
     summary: Annotated[
         Path | None, typer.Option("--summary", help="Also write a Markdown job summary here.")
@@ -121,38 +189,58 @@ def report(
 
     def body() -> ExitCode:
         from svalinn.core.applicability import load_config
+        from svalinn.core.errors import UsageError
         from svalinn.core.evidence import load_evidence_file
-        from svalinn.core.gate import exit_code
+        from svalinn.core.gate import GateResult, exit_code
         from svalinn.core.outputs import json_out, sarif, terminal
         from svalinn.core.outputs import summary as summary_out
         from svalinn.core.register import load_register
         from svalinn.core.report import build_report, report_to_baseline
 
-        files = [load_evidence_file(p) for p in evidence]
-        reg = load_register(register)
-        cfg = load_config(config) if config is not None else None
-        base = _load_baseline(baseline) if baseline is not None else None
+        commit_sha = _commit_option(commit)
+        image = _image_option(image_digest)
+        _check_out_dir(out)
+        # Read every input into memory first (a --baseline may live in --out), then clear our
+        # own previous outputs whatever happened, so no stale file survives (S8, N2).
+        try:
+            files = [load_evidence_file(p) for p in evidence]
+            reg = load_register(register)
+            cfg = load_config(config) if config is not None else None
+            base = _load_baseline(baseline) if baseline is not None else None
+        finally:
+            _clear_previous_outputs(out)
         result = build_report(
             reg,
             files,
             config=cfg,
-            commit=commit,
+            commit=commit_sha,
             allow_sha_mismatch=allow_sha_mismatch,
-            image_digest=image_digest,
+            image_digest=image,
             baseline=base,
         )
         json_bytes = json_out.render(result)
         sarif_text = sarif.render(result)
         table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
         summary_text = summary_out.render(result) if summary is not None else None
-        baseline_bytes = _baseline_bytes(report_to_baseline(result))
-        out.mkdir(parents=True, exist_ok=True)
-        _write(out / "report.json", json_bytes)
-        _write(out / "report.sarif", sarif_text.encode("utf-8"))
-        _write(out / "baseline.json", baseline_bytes)
+        incomplete = result.gate.result is GateResult.INCOMPLETE
+        # Never offer an INCOMPLETE run as a baseline.
+        baseline_bytes = None if incomplete else _baseline_bytes(report_to_baseline(result))
+        # Everything is rendered before anything is written.
+        outputs = [(out / "report.json", json_bytes), (out / "report.sarif", sarif_text.encode())]
+        if baseline_bytes is not None:
+            outputs.append((out / "baseline.json", baseline_bytes))
         if summary is not None and summary_text is not None:
-            _write(summary, summary_text.encode("utf-8"))
+            outputs.append((summary, summary_text.encode("utf-8")))
+        if summary is not None and not summary.parent.is_dir():
+            raise UsageError("the directory for --summary does not exist")
+        out.mkdir(parents=True, exist_ok=True)
+        for path, data in outputs:
+            _write(path, data)
         sys.stdout.write(table)
+        if incomplete:
+            from svalinn.core.failclosed import err
+
+            err("svalinn report: run INCOMPLETE, so no baseline.json was written.")
         return exit_code(result.gate.result)
 
     _finish("report", body)
@@ -186,7 +274,14 @@ def _load_baseline(path: Path) -> Baseline:
 def diff(
     new: Annotated[Path, typer.Argument(help="Current report.json.")],
     baseline: Annotated[
-        Path, typer.Option("--baseline", help="Baseline file or earlier report.json.")
+        Path,
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline file or earlier report.json. Not tamper-protected: take it only from "
+                "a trusted ref, never from the change under review."
+            ),
+        ),
     ],
     summary: Annotated[
         Path | None, typer.Option("--summary", help="Write the decision as Markdown here.")
@@ -221,22 +316,46 @@ def diff(
 @app.command()
 def verify(
     report_path: Annotated[Path, typer.Argument(metavar="REPORT", help="report.json to check.")],
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help="Also check that the report's gate was decided against this baseline.",
+        ),
+    ] = None,
 ) -> None:
-    """Check a report's stamp and canonical form. Exit 0 verified, 1 tampered, 3 error."""
+    """Check a report's stamp, canonical form and consistency. Exit 0 / 1 tampered / 3."""
 
     def body() -> ExitCode:
         from svalinn.core import stamp as _stamp
         from svalinn.core.canonical import read_capped
         from svalinn.core.failclosed import err
+        from svalinn.core.report import verify_report
 
         raw = read_capped(report_path, _stamp.MAX_REPORT_BYTES, "report")
-        problems = _stamp.verify_report_bytes(raw)
+        problems = verify_report(raw)
+        if not problems:
+            from svalinn.core.canonical import strict_loads
+            from svalinn.core.report import Report, baseline_problems
+
+            parsed = Report.model_validate(strict_loads(raw))
+            if baseline is not None:
+                problems = baseline_problems(parsed, _load_baseline(baseline))
+            elif parsed.gate.baseline is not None:
+                err(
+                    "svalinn verify: note: the gate was decided against baseline "
+                    f"{parsed.gate.baseline.digest[:12]}; pass --baseline to check it."
+                )
         if problems:
             for problem in problems:
                 err(f"svalinn verify: {problem}")
             err("svalinn verify: NOT verified (exit 1).")
             return ExitCode.GATE_FAILED
-        sys.stdout.write("svalinn verify: stamp and canonical form verified (unsigned report).\n")
+        sys.stdout.write(
+            "svalinn verify: stamp, canonical form and internal consistency verified.\n"
+            "This proves integrity, not authenticity: the report is unsigned, so anyone who "
+            "can edit it can re-stamp it. Trust it only as much as its source.\n"
+        )
         return ExitCode.OK
 
     _finish("verify", body)

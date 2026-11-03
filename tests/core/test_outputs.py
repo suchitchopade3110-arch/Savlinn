@@ -57,9 +57,10 @@ def test_sarif_validates_against_the_2_1_0_schema() -> None:
     r05 = next(r for r in results if r["ruleId"] == "R05.sc1")
     assert r05["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "app/agent.py"
     assert r05["locations"][0]["physicalLocation"]["region"]["startLine"] == 42
-    assert r05["partialFingerprints"]["svalinnFinding/v1"] in {
-        f.fingerprint for f in report.findings
-    }
+    assert set(r05["partialFingerprints"]) == {"svalinnSubcontrol/v1"}
+    assert r05["properties"]["svalinn"]["finding_fingerprints"] == [
+        f.fingerprint for f in report.findings if f.subcontrol_id == "R05.sc1"
+    ]
     assert doc["runs"][0]["invocations"][0]["executionSuccessful"] is True
 
 

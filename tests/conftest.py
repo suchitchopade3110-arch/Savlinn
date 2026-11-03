@@ -98,18 +98,37 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None) -> 
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Generator[None]:
     outcome = yield
     report = outcome.get_result()  # type: ignore[attr-defined]
-    if not item.config.getoption("--meta") or report.when != "call":
+    if not item.config.getoption("--meta"):
+        return
+    if report.when == "setup" and report.skipped:
+        # A skip/skipif marker is decided at setup: in meta mode it proves nothing (S10).
+        marker = item.get_closest_marker("control")
+        target = marker.args[0] if marker is not None else "?"
+        report.outcome = "failed"
+        report.longrepr = f"was skipped with control {target} disabled: it guards nothing"
+        _STAYED_GREEN.append(f"{item.nodeid} ({target}, skipped at setup)")
+        return
+    if report.when != "call":
         return
     target = item.get_closest_marker("control").args[0]  # type: ignore[union-attr]
-    if report.passed:
+    excinfo = call.excinfo
+    if report.passed or report.skipped:
+        # A skip (or xfail) in meta mode proves nothing either.
+        how = "stayed green" if report.passed else "was skipped"
         report.outcome = "failed"
-        report.longrepr = f"stayed green with control {target} disabled: it guards nothing"
-        _STAYED_GREEN.append(f"{item.nodeid} ({target})")
+        report.longrepr = f"{how} with control {target} disabled: it guards nothing"
+        _STAYED_GREEN.append(f"{item.nodeid} ({target}, {how})")
     elif report.failed:
-        reason = call.excinfo.typename if call.excinfo is not None else "failure"
-        _WENT_RED.append(f"{item.nodeid}: {target} disabled -> {reason}")
-        report.outcome = "passed"
-        report.longrepr = None
+        # Only an assertion-style failure counts; a TypeError from a mis-shaped stub would
+        # otherwise look like a guarded control (S10).
+        if excinfo is not None and excinfo.errisinstance((AssertionError, pytest.fail.Exception)):
+            _WENT_RED.append(f"{item.nodeid}: {target} disabled -> {excinfo.typename}")
+            report.outcome = "passed"
+            report.longrepr = None
+        else:
+            why = excinfo.typename if excinfo is not None else "error"
+            report.longrepr = f"went red for the wrong reason ({why}) with {target} disabled"
+            _STAYED_GREEN.append(f"{item.nodeid} ({target}, wrong reason: {why})")
 
 
 def pytest_terminal_summary(terminalreporter: Any) -> None:
@@ -118,6 +137,8 @@ def pytest_terminal_summary(terminalreporter: Any) -> None:
         for line in _WENT_RED:
             terminalreporter.write_line(line)
     if _STAYED_GREEN:
-        terminalreporter.section("security tests that stayed green with their control disabled")
+        terminalreporter.section(
+            "security tests that did not fail properly with their control disabled"
+        )
         for line in _STAYED_GREEN:
             terminalreporter.write_line(line)

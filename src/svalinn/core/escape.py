@@ -19,6 +19,7 @@ asserts the text was redacted at capture (``core.redact.assert_redacted``).
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from svalinn.core import redact as _redact
 
@@ -41,10 +42,16 @@ TERMINAL_TEXT_MAX = 500
 MARKDOWN_TEXT_MAX = 500
 
 
+# Invisible characters: Unicode tags (ASCII smuggling), variation selectors.
+_INVISIBLE_RE = re.compile("[\U000e0000-\U000e007f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
 def strip_controls(text: str) -> str:
-    """Remove escape sequences and control characters; control chars become spaces."""
+    """Remove escape sequences, control and invisible format characters (category Cf)."""
     text = _ANSI_RE.sub("", text)
     text = _CONTROL_RE.sub(" ", text)
+    text = _INVISIBLE_RE.sub("", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
     return _SPACES_RE.sub(" ", text).strip()
 
 
@@ -52,17 +59,23 @@ def _cap(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+# Each escaper checks redaction *after* stripping, so a secret split by escape sequences
+# and reassembled by the stripping is still caught (S5).
+
+
 def terminal_text(text: str) -> str:
+    text = strip_controls(text)
     _redact.assert_redacted(text, "terminal")
-    return _cap(strip_controls(text), TERMINAL_TEXT_MAX)
+    return _cap(text, TERMINAL_TEXT_MAX)
 
 
 def sarif_text(text: str) -> str:
-    _redact.assert_redacted(text, "SARIF")
+    _redact.assert_redacted(strip_controls(text), "SARIF")
     text = _cap(_MD_STRIP_RE.sub("", strip_controls(text)).lstrip("#").strip(), SARIF_TEXT_MAX)
     return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
 
 
 def markdown_text(text: str) -> str:
+    text = strip_controls(text)
     _redact.assert_redacted(text, "job summary")
-    return _MD_PUNCT_RE.sub(r"\\\1", _cap(strip_controls(text), MARKDOWN_TEXT_MAX))
+    return _MD_PUNCT_RE.sub(r"\\\1", _cap(text, MARKDOWN_TEXT_MAX))

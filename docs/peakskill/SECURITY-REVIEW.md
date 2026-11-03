@@ -82,6 +82,7 @@ Note on T16 for v0.1: SARIF upload happens only on `push` to the default branch;
 2. T5 — redaction on every sink; raw store perms (M1, M2).
 3. T6 + T7 + T8 + T9 — walker, parser caps, fail-closed (M3, M1).
 4. T16 + T17 + T12 — safe CI pattern, no probes on PRs, base-branch config, suppression handling (M5, M3).
+5. M1 S1 (accepted M1 residual risk) — the Action takes the baseline only from a trusted ref, never from the PR tree, until v0.2 signing (M5.2).
 Each needs its regression test green and its meta-test red-when-disabled before release.
 
 ## Not checked
@@ -101,3 +102,38 @@ Cleared by M0.4 (2026-11-01, evidence in `docs/peakskill/facts/M0.4-results.md`)
 | Date | Milestone | Scope | Method | Result |
 |---|---|---|---|---|
 | 2026-11-01 | M0.1 / M0.7 | Repo CI workflow and Dependabot config only (the code has no security-relevant behaviour yet) | Own checklist, **not independent**: `pull_request` + `push` to `main` only (no `pull_request_target`); `permissions: contents: read`; `persist-credentials: false`; actions pinned by commit SHA; no secrets referenced; no `${{ github.event.* }}` in `run:` steps; Dependabot updates for actions and pip | No known confirmed Critical or High findings in the reviewed scope. Penetration testing not performed. |
+| 2026-11-03 | M1 core engine (`peakskill/m1-core-engine`, reviewed at `7155940`/`bf88e17`, fixes at `f5d530a`) | T5 redaction (capture, sinks, logs), T9 fail-closed and output hygiene, T13 terminal escaping, T14 SARIF/Markdown escaping and caps, T21 stamp/verify/baseline, N9 meta-tests, input parsing (JSON, YAML, paths) | **Independent** fresh-context security-engineer agent: static inspection, running tests and `--meta`, mutation of controls, crafted local inputs through the CLI and API (restamped/forged reports and baselines, ANSI-split secrets, encoded secrets, hostile Unicode, ReDoS strings, YAML duplicates, symlinks), 200k-case redaction fuzz; Python 3.11 only. Penetration testing beyond local crafted inputs not performed; no external service contacted. | Findings: 1 High (S1, **open**, needs Suchit's acceptance; owner M5.2 + v0.2 signing), 7 Medium (S2, S3, S4, S5, S7, S8, S9 Low-Med: fixed at `f5d530a` with regression tests), 6 Low (S6, S10, S11, S12, S14 fixed; S13 kept by design, see DECISIONS), 1 Info (S15 fixed). Re-check of the fixes by the same reviewer: see below. S1 accepted as residual risk by Suchit (2026-11-03). Result: no known confirmed Critical, and no unaccepted High, in the reviewed scope. |
+
+### M1 findings register (independent security review, 2026-11-03)
+
+| ID | Sev | Threat | Finding | Status |
+|---|---|---|---|---|
+| S1 | High | T21 / gate | Baseline digest and report stamp are unkeyed: whoever can write the baseline (or rewrite evidence and re-stamp a report) can make the gate pass | **Accepted by Suchit as M1 residual risk (2026-11-03, in session).** Residual: an attacker with write access to the baseline or able to rewrite a report's evidence can pass the gate. Controls: M5.2 baseline only from a trusted ref, never the PR tree (acceptance criterion added to TASKS M5.2); v0.2 signing. Still a v0.1 release blocker until M5.2's control is in place |
+| S2 | Medium | T21 | Edited-and-restamped report (results changed, evidence kept) verified; a stamped non-report verified | Fixed `f5d530a`: `verify`/`diff` validate the schema and re-derive rows, findings, summary, tools and gate (`test_restamped_report_with_hidden_failure_is_rejected`, `test_s2_restamped_non_report_does_not_verify`) |
+| S3 | Medium | T5 → gate | Entropy rule corrupted ordinary paths/URLs and collapsed fingerprints | Fixed: provider patterns only on paths; `/`-token rule (`test_s3_*`) |
+| S4 | Medium | T9 (DoS) | Quadratic backtracking in the AWS-secret pattern | Fixed: bounded gaps; timing tests (`test_s4_*`) |
+| S5 | Medium | T5 / N9 | Renderer backstops untested; escapers asserted before stripping; summary backstop blind to escaped punctuation | Fixed: assert after strip; named backstops with security tests; summary backstop unescapes (`test_sink_backstops.py`) |
+| S6 | Low | T5 (logs) | Logs redacted before stripping | Fixed (`test_log_secret_split_by_escape_codes_is_redacted`) |
+| S7 | Medium | T5 | Missing secret shapes (hf_, Slack, Google, GitLab, Stripe, npm, token@host, encoded credentials) | Fixed for those shapes (`test_s7_*`); remaining gaps accepted, listed in DECISIONS |
+| S8 | Medium | T9 | Stale outputs from an earlier run survived a failed/INCOMPLETE run | Fixed: own outputs cleared at start (`test_failed_run_leaves_no_stale_outputs`) |
+| S9 | Low-Med | other | Predictable temp name followed a planted symlink | Fixed: `mkstemp` + `os.replace` (`test_planted_symlinks_are_never_followed`) |
+| S10 | Low | N9 | Meta mode counted any exception or a skip as guarded | Fixed: assertion-style failures only; skip fails |
+| S11 | Low | input | YAML duplicate keys last-wins | Fixed (`test_yaml_duplicate_keys_are_rejected`) |
+| S12 | Low | T13/T14 | Invisible format/tag characters survived | Fixed (`test_invisible_format_and_tag_characters_are_removed`) |
+| S13 | Low | gate | Probe fingerprint has no excerpt, so a different leak by the same probe is "known" | Not changed by design (DECISIONS 2026-11-03) |
+| S14 | Low | T5/T9 | Redaction not idempotent on contrived input | Fixed: fixed-point iteration (`test_s14_*`) |
+| S15 | Info | T9 | Huge JSON integers raised a bare ValueError | Fixed (`test_s15_*`) |
+
+### Re-check of the M1 security fixes (same independent reviewer, at `f5d530a`, 2026-11-03)
+
+Fixed: S3, S4, S5, S6, S8, S9, S11, S14, S15. Partially fixed: S2 (bypass N1), S7 (remaining Low gaps: no-context AWS secret with one digit, `/` in a URL password, 40-hex encodings), S10 (setup-time skip markers), S12 (reviewer reported U+00AD surviving; **not reproduced**: `terminal_text` removes it, output `abcDE`). New problems introduced by the fixes, fixed afterwards by the implementer with regression + meta tests (`tests/security/test_recheck_findings.py`), **verified by the implementer's own tests, not re-checked independently**:
+
+| ID | Sev | Problem | Resolution |
+|---|---|---|---|
+| N1 | Medium | With a baseline set, `verify` accepted a gate made `ok` by dropping its new-finding reason (subset check) | Reports now embed `gate.baseline.known_findings`; the gate is re-derived exactly; listing a finding as known is only refutable with the real baseline, so `verify --baseline` checks it and `verify` says when it can't (part of the accepted S1 residual) |
+| N2 | Medium-Low | Clearing old outputs before loading inputs deleted a `--baseline` kept in `--out` | Inputs are read into memory first; old outputs are cleared afterwards, also when loading fails |
+| N3 | Low-Medium | Paths captured with provider-only rules tripped the full-rule JSON/SARIF backstops (random-looking file names made every run INCOMPLETE) | JSON and SARIF backstops apply the capture rules field by field (`assert_redacted_tree`) |
+| S7 rest | Low | `/` in a URL password | Fixed; other gaps accepted (DECISIONS) |
+| S10 rest | Low | Setup-time skip markers kept meta green | Setup skips now fail in meta mode |
+
+Reviewer's stances: agrees S1 can't be fixed inside M1 and asked that it be an M5 release blocker (done, item 5 above) and documented for users (README, `--baseline` help); agrees with S13 provided the excerpt hash and channels stay in the evidence (they do).
