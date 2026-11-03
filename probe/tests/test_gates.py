@@ -36,6 +36,10 @@ def _any_peers_ok(environ: Any) -> Any:
     return gates.parse_peers(None)
 
 
+def _everything_fails(environ: Any) -> gates.GateResult:
+    return gates.GateResult(("test_mode",))
+
+
 CONTROLS = {
     "test_mode": ("svalinn_probe._gates.check_test_mode", _test_mode_always_ok),
     "env": ("svalinn_probe._gates.check_env", _env_always_ok),
@@ -82,6 +86,7 @@ def without(environ: dict[str, str], name: str) -> dict[str, str]:
 # ---- the happy path ------------------------------------------------------------------------
 
 
+@pytest.mark.control("svalinn_probe.probe.evaluate", disabled=_everything_fails)
 def test_all_gates_pass_means_enabled_and_silent(caplog: pytest.LogCaptureFixture) -> None:
     probe = build(GOOD_ENV, caplog)
     assert probe.enabled

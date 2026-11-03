@@ -5,6 +5,7 @@ a pending interrupt leaves the iteration INCOMPLETE. Sync and async, both middle
 from __future__ import annotations
 
 import asyncio
+import sys
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -302,6 +303,10 @@ def test_an_approve_resume_reaches_the_stub_and_is_not_declined(
     assert view(live)["status"]["complete"] is True
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 11),
+    reason="LangGraph's async interrupt() needs context propagation that Python 3.10 lacks",
+)
 def test_a_reject_resume_works_under_ainvoke_too(
     live: Probe, delete_file: Any, spy: list[str]
 ) -> None:

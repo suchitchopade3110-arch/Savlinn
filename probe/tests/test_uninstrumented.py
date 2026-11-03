@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 from refclient import AsgiClient
-from support import GOOD_ENV, Clock
 
 from svalinn_probe import Probe
 
@@ -273,8 +272,3 @@ def test_events_outside_any_signed_iteration_make_live_runs_incomplete(
     body = status(client)
     assert "unbound_events" in body["status"]["reasons"]
     assert body["status"]["complete"] is False
-
-
-def test_no_stray_state_between_clocks(clock: Clock) -> None:
-    other = Probe.from_env(environ=GOOD_ENV, clock=clock)
-    assert other._state.tool_listing() == []

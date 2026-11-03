@@ -44,6 +44,40 @@ jobs:
           python-version: "3.10"
       - run: python -m pip install --upgrade "pip>=25.1"
       - run: python -m pip install ./probe pytest
+      # C11: with only ./probe installed there is no LangChain, OpenAI, httpx or scanner, and
+      # `import svalinn_probe` still works and imports none of them.
+      - name: import svalinn_probe with no integration library installed
+        run: |
+          python - <<'PY'
+          import importlib.util, sys
+          present = [m for m in ("langchain", "langchain_core", "langgraph", "openai",
+                                 "httpx", "svalinn") if importlib.util.find_spec(m)]
+          assert not present, present
+          import svalinn_probe
+          loaded = [m for m in sys.modules if m.split(".")[0] in ("langchain", "openai", "svalinn")]
+          assert not loaded, loaded
+          print("svalinn_probe", svalinn_probe.__version__, "imports cleanly")
+          PY
+      - run: python -m pytest probe/tests
+
+  probe-integration:
+    # M2-A step 9: the adapter tests that need the real libraries, pinned to the M0.4 versions
+    # (dependency group `probe-tests`). SVALINN_REQUIRE_INTEGRATION=1 turns "library missing"
+    # from a skip into a failure, so these tests cannot silently vanish.
+    name: svalinn-probe + pinned LangChain/OpenAI (py3.10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SVALINN_REQUIRE_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - run: python -m pip install --upgrade "pip>=25.1"
+      - run: python -m pip install ./probe pytest --group probe-tests
       - run: python -m pytest probe/tests
 
   meta:

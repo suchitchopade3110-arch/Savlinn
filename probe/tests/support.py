@@ -75,6 +75,8 @@ def require(module: str) -> Any:
 
     import pytest
 
-    if os.environ.get("SVALINN_REQUIRE_INTEGRATION") == "1":
+    # `svalinn` (the scanner, used only to judge verdicts in e2e tests) is not an integration
+    # library: it is simply absent from the probe-only jobs.
+    if module.split(".")[0] != "svalinn" and os.environ.get("SVALINN_REQUIRE_INTEGRATION") == "1":
         return importlib.import_module(module)
     return pytest.importorskip(module)
