@@ -6,13 +6,13 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `docs/peakskill/goals/M1-core-engine.md` |
-| Milestone | M1, core engine |
-| Branch | `peakskill/m1-core-engine` |
-| Gate | Independent review (data model + public interfaces) + independent security review |
-| Assigned | 2026-11-01 |
+| Goal file | `docs/peakskill/goals/M2A-detector-and-adapter.md` |
+| Milestone | M2, first half (M2-A): leak detector + in-app adapter (M2.1–M2.4) |
+| Branch | `peakskill/m2a-detector-adapter` |
+| Gate | Independent design review + independent security review (T1, T3, T20, T24, T26) |
+| Assigned | 2026-11-03 |
 
-Previous: M0.4 tool facts, `goals/M0.4-tool-facts.md`, done in PR #1.
+Previous: M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 
 ## Copy-paste prompt
 

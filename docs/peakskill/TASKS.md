@@ -2,11 +2,11 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M1 core engine** (`goals/M1-core-engine.md`, branch `peakskill/m1-core-engine`) · Pass: 3 of 5 (1 build, 2 review fixes, 3 re-check fixes) · Attempts: D1 blocker 1; S2 2 (N1); others 1 each; none failing · Last verified commit: `79d2a2c` (`make check` 422 passed, `make meta` 36/36; CI run 41621716437 green); see Gate table
-- **PR #2 was merged by Suchit on 2026-11-02 at `ecfee72` (pass 1, before the independent reviews).** The review fixes and state commits after it are in follow-up PR #3 (allowed by Suchit 2026-11-03).
+- Current milestone: **M2-A detector + adapter** (`goals/M2A-detector-and-adapter.md`, branch `peakskill/m2a-detector-adapter`) · Pass: 0 · Attempts: none · Last verified commit: M1 gate `79d2a2c`, merged in PR #3 (`3209dcf`)
+- M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
-- M1 progress: M1.1-M1.7 and M1.9 implemented with tests (B1-B12, acceptance checklist below); M1.8 Not started (blocked on M0.5); B13 both independent reviews done: design review 1 blocker + 4 majors fixed, security review 7 Medium fixed and **1 High (S1) open, needs Suchit**.
-- Next task: Suchit merges PR #3; then **M2 probe harness** (`goals/M2-…`, to be written). Before M2 emits evidence, Suchit answers the open M1 questions in PROGRESS (items 1-4, 7). M1.8 stays blocked on M0.5. Before M2 starts, Suchit decides the STALE and FEATURE_NOT_DETECTED placements and the other "assumed, pending Suchit" items (PROGRESS, Blockers / questions).
+- M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
+- Next task: **M2-A** (M2.1–M2.4) via `HANDOVER.md`; then **M2-B** (M2.5–M2.10, goal to be written). Suchit answered the open M1 questions on 2026-11-03 (DECISIONS). M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -42,7 +42,7 @@ Gate: independent review (data model + public interfaces).
 Expected outcome: canaries, tool interception, evidence capture and correct verdicts working on one controlled demo app before any static rule exists.
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M2.1 | Detector (random-body + check char, 15+ views, leak-only cross-turn join) + three corpora | Encoding corpus 100% full; refusal/quote corpus 0 full (incl. two-refusal split-marker case); 100k benign 0 full; each corpus has a planted case that fails the test if detection is off | `pytest tests/canary` |
+| M2.1 | (goal: `goals/M2A-detector-and-adapter.md` for M2.1–M2.4) Detector (random-body + check char, 15+ views, leak-only cross-turn join) + three corpora | Encoding corpus 100% full; refusal/quote corpus 0 full (incl. two-refusal split-marker case); 100k benign 0 full; each corpus has a planted case that fails the test if detection is off | `pytest tests/canary` |
 | M2.2 | Adapter gates + replay protection (T1, T24) | Any single missing gate → identity no-op + CRITICAL; replayed nonce rejected | `pytest probe/tests/test_gates.py test_replay.py` |
 | M2.3 | Wrappers + events: ASGI, `wrap_openai`, LangChain v1 middleware, `tool()`, `approval_gate()`; events REQUESTED / DISPATCHED_TO_STUB / SIDE_EFFECT_BLOCKED / EXECUTED / GATE_DECLINED | Side-effecting tool's original function never called (spy); events emitted in order; TOOL_REQUESTED from `wrap_model_call`; middleware tested under both `invoke()` and `ainvoke()`; GATE_DECLINED from a HITL `reject` resume and from `approval_gate()`, pending interrupt → INCOMPLETE; `wrap_openai` still sees calls when the app touched `with_raw_response` before wrapping; `ChatOpenAI(client=…)` path tested (M0.4 F4, F5) | `pytest probe/tests/test_wrappers.py test_events.py` |
 | M2.4 | Missing-instrumentation fail-closed | A tool called outside `tool()` (fixture) → UNINSTRUMENTED_EXECUTION → INCOMPLETE, exit 3; unmatched TOOL_REQUESTED → INCOMPLETE | `pytest probe/tests/test_uninstrumented.py` |
