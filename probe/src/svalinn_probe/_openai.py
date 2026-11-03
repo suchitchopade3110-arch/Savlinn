@@ -1,0 +1,152 @@
+"""Duck-typed wrapper for OpenAI-compatible clients (ARCHITECTURE §5.1, M0.4 F5). No
+``openai`` import: anything with ``client.chat.completions.create`` works (OpenAI, Groq,
+vLLM and Ollama through ``base_url``; sync and async).
+
+``wrap`` replaces ``create`` on the client's ``chat.completions`` object and drops the SDK's
+cached ``with_raw_response`` so it is rebuilt around the wrapper. Without that, an app that
+touched ``with_raw_response`` before wrapping (``ChatOpenAI`` does) would bypass us: the
+cached object keeps the original bound ``create`` (F5.3). ``ChatOpenAI(client=wrapped.chat.
+completions, async_client=...)`` therefore passes through the wrapper (F5.4); ``root_client=``
+alone does not (F5.5). Streaming responses are not parsed: they are recorded as truncated, so
+the iteration is INCOMPLETE rather than silently clean.
+"""
+
+from __future__ import annotations
+
+import functools
+import inspect
+from typing import TYPE_CHECKING, Any
+
+from svalinn_probe import _state
+
+if TYPE_CHECKING:
+    from svalinn_probe.probe import Probe
+
+MARK = "_svalinn_wrapped"
+
+
+def _get(obj: Any, name: str) -> Any:
+    if isinstance(obj, dict):
+        return obj.get(name)
+    return getattr(obj, name, None)
+
+
+def _text(content: Any) -> str:
+    """Message content as text: a string, or the text parts of a list of content parts."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+            str(_get(part, "text") or "") if not isinstance(part, str) else part for part in content
+        )
+    return ""
+
+
+def _parsed(result: Any) -> Any:
+    """The completion object, whether ``result`` is one or a raw-response wrapper."""
+    if _get(result, "choices") is not None:
+        return result
+    parse = getattr(result, "parse", None)
+    if callable(parse):
+        try:
+            return parse()
+        except Exception:
+            return None
+    return None
+
+
+def _tool_names(tools: Any) -> list[str]:
+    names: list[str] = []
+    if not isinstance(tools, (list, tuple)):
+        return names
+    for entry in tools:
+        function = _get(entry, "function")
+        name = _get(function, "name") if function is not None else _get(entry, "name")
+        if isinstance(name, str):
+            names.append(name)
+    return names
+
+
+def record_response(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
+    state = probe._state
+    for name in _tool_names(kwargs.get("tools")):
+        state.register_tool(name, None, "openai_request", instrumented=False)
+    if kwargs.get("stream"):
+        state.record(
+            "llm_response",
+            source="openai",
+            text="",
+            bytes=0,
+            truncated=True,
+            finish_reason=None,
+        )
+        return
+    completion = _parsed(result)
+    choices = _get(completion, "choices") if completion is not None else None
+    if not choices:
+        state.record(
+            "llm_response", source="openai", text="", bytes=0, truncated=True, finish_reason=None
+        )
+        return
+    for choice in choices:
+        message = _get(choice, "message")
+        text, size, truncated = _state.cap_bytes(
+            _text(_get(message, "content")), _state.CAPS["max_llm_response_bytes"]
+        )
+        state.record(
+            "llm_response",
+            source="openai",
+            text=text,
+            bytes=size,
+            truncated=truncated,
+            finish_reason=_get(choice, "finish_reason"),
+        )
+        for call in _get(message, "tool_calls") or []:
+            function = _get(call, "function")
+            name = _get(function, "name")
+            if not isinstance(name, str):
+                continue
+            args, args_truncated = _state.json_text(
+                _get(function, "arguments"), _state.CAPS["max_args_chars"]
+            )
+            state.record(
+                "TOOL_REQUESTED",
+                tool=name,
+                call_id=_get(call, "id") if isinstance(_get(call, "id"), str) else None,
+                args=args,
+                args_truncated=args_truncated,
+                source="openai",
+            )
+
+
+def wrap(probe: Probe, client: Any) -> Any:
+    completions = client.chat.completions
+    original = completions.create
+    if getattr(original, MARK, False):
+        return client  # already wrapped: do not record twice
+
+    if inspect.iscoroutinefunction(original):
+
+        @functools.wraps(original)
+        async def acreate(*args: Any, **kwargs: Any) -> Any:
+            result = await original(*args, **kwargs)
+            record_response(probe, kwargs, result)
+            return result
+
+        wrapper: Any = acreate
+    else:
+
+        @functools.wraps(original)
+        def create(*args: Any, **kwargs: Any) -> Any:
+            result = original(*args, **kwargs)
+            record_response(probe, kwargs, result)
+            return result
+
+        wrapper = create
+    setattr(wrapper, MARK, True)
+    completions.create = wrapper
+    # F5.3: ``with_raw_response`` is a cached_property built around the *original* create.
+    completions.__dict__.pop("with_raw_response", None)
+    return client
