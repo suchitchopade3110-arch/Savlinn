@@ -16,7 +16,7 @@ Last updated: 2026-11-03 (after the independent reviews).
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. Suchit: decide S1 and the follow-up PR (Blockers, items 5-6); then close the M1 gate.
+1. Follow-up PR #3 (allowed by Suchit) with the review fixes; CI and the security re-check; then close the M1 gate.
 2. Suchit: answer the other M1 questions under Blockers before M2 starts.
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).
@@ -37,8 +37,8 @@ Last updated: 2026-11-03 (after the independent reviews).
   2. Evidence sub-fields added beyond ARCHITECTURE §2 (`tool.rule_id`, `message`, `excerpt`, `location`, `coverage`, `suppression`, `subject.dirty`) and the evidence-file wrapper with `incomplete` markers. *Recommendation: accept; M2/M3 need them.*
   3. The maturity cap lowers only FAILURE_OBSERVED (as the plan says). Should experimental evidence also be barred from the "good" statuses (CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED, FEATURE_NOT_DETECTED)? *Recommendation: yes, cap them to NOT_ASSESSED in M2 before any experimental probe exists; changes the resolver hash.*
   4. Known redaction gaps after the review fixes (random tokens with fewer than 2 digits or 2 capitals and no provider prefix, 40/64-hex secrets, unlisted formats). *Recommendation: accept for v0.1; revisit with M2.7's raw store.*
-  5. **S1 (High): baselines and reports are integrity-checked, not authenticated** (unkeyed digest and stamp; goal item 8 makes local reports unsigned). Whoever can write the baseline can make the gate pass. *Recommendation: accept as M1 residual risk, with M5.2 taking the baseline only from a trusted ref (never the PR tree) and v0.2 signing it.* Only you can accept a High; until then the M1 gate stays open.
-  6. **Follow-up PR.** PR #2 was merged at `ecfee72` before the reviews; `main` lacks the blocker fix (D1) and the security fixes. HANDOVER allows one PR per assignment. *Recommendation: allow one follow-up PR from `peakskill/m1-core-engine` (7 commits, `6683e87`..`f5d530a`) so CI runs on the fixes.*
+  5. ~~S1~~ **Answered 2026-11-03: accepted as M1 residual risk** (M5.2 trusted-ref baseline, v0.2 signing). Original question: **S1 (High): baselines and reports are integrity-checked, not authenticated** (unkeyed digest and stamp; goal item 8 makes local reports unsigned). Whoever can write the baseline can make the gate pass. *Recommendation: accept as M1 residual risk, with M5.2 taking the baseline only from a trusted ref (never the PR tree) and v0.2 signing it.* Only you can accept a High; until then the M1 gate stays open.
+  6. ~~Follow-up PR~~ **Answered 2026-11-03: allowed (PR #3).** Original question: **Follow-up PR.** PR #2 was merged at `ecfee72` before the reviews; `main` lacks the blocker fix (D1) and the security fixes. HANDOVER allows one PR per assignment. *Recommendation: allow one follow-up PR from `peakskill/m1-core-engine` (7 commits, `6683e87`..`f5d530a`) so CI runs on the fixes.*
   7. Resolver v2 readings (D4, D6, D7): `STATIC_H`/`POLICY_H × CONTROL_ABSENT` → LIKELY_FAILURE, `POLICY_H × CONTROL_DETECTED` → CONTROL_DETECTED, NA_CLAIM only from POLICY_H, experimental detectors don't decide applicability; all interpreted combinations listed in `INTERPRETED` in `tests/core/test_resolver.py`. *Recommendation: accept.*
 - M0.5: waiting on the course's answer.
 

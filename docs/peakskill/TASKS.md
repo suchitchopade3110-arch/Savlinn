@@ -6,7 +6,7 @@
 - **PR #2 was merged by Suchit on 2026-11-02 at `ecfee72` (pass 1, before the independent reviews).** The review fixes (`bf88e17`, `f5d530a`) and the state commits after `ecfee72` are on the branch but not in `main`; they need a follow-up PR (question for Suchit in PROGRESS).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1-M1.7 and M1.9 implemented with tests (B1-B12, acceptance checklist below); M1.8 Not started (blocked on M0.5); B13 both independent reviews done: design review 1 blocker + 4 majors fixed, security review 7 Medium fixed and **1 High (S1) open, needs Suchit**.
-- Next task: Suchit's decisions (S1 acceptance, follow-up PR for the fixes, the assumed items in PROGRESS); then close the M1 gate and start **M2 probe harness**. Before M2 starts, Suchit decides the STALE and FEATURE_NOT_DETECTED placements and the other "assumed, pending Suchit" items (PROGRESS, Blockers / questions).
+- Next task: follow-up PR #3 with the review fixes (CI, security re-check of the fixes), then close the M1 gate and start **M2 probe harness**. Suchit accepted S1 as residual risk and allowed the follow-up PR (2026-11-03); the assumed items in PROGRESS (1-4, 7) remain open questions. Before M2 starts, Suchit decides the STALE and FEATURE_NOT_DETECTED placements and the other "assumed, pending Suchit" items (PROGRESS, Blockers / questions).
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -81,7 +81,7 @@ Gate: independent methodology review (qa-engineer).
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
 | M5.1 | CLI launches container for scans; passes image digest | No Docker → clear error, no in-process scan | `pytest tests/cli` |
-| M5.2 | GitHub Action: `pull_request`, read-only, job summary + baseline; SARIF upload only on default-branch push; base-branch config; probes refused on PRs (T12, T15–T17) | Workflow fixtures pass incl. log injection | `pytest tests/action` |
+| M5.2 | GitHub Action: `pull_request`, read-only, job summary + baseline; SARIF upload only on default-branch push; base-branch config; probes refused on PRs (T12, T15–T17) | Workflow fixtures pass incl. log injection; **the baseline comes only from a trusted ref (default-branch artifact or base branch), never from the PR's tree, with a fixture where a PR-tree baseline is ignored (M1 S1 residual risk)** | `pytest tests/action` |
 | M5.3 | PyPI Trusted Publishing; docs pin Action by SHA | TestPyPI dry run | `make release-dryrun` |
 | M5.4 | Docs: quickstart, probe guide, "what a clean result means", untested attack surfaces, privacy (Svalinn vs app traffic), not a certification | Every documented command executed in a clean container; time-to-first-verified-finding script ≤ 10 min | `make docs-test` |
 Gate: final independent review + final security review. **Publishing = ask Suchit first.**
@@ -119,7 +119,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M1 B10 every security test declares its control; `--meta` disables each and the test fails; CI job | `pytest tests/security --meta`: all 19 security tests failed with their control disabled (each failure type printed; none stayed green); collection refuses an unmarked security test; CI job `meta` green in run 41321210402 | Verified |
 | M1 B11 CLI end to end; README commands; `scan`/`probe` still 3 | `pytest tests/cli`: 8 passed; `test_examples.py` runs all 10 command lines of `examples/m1/README.md` verbatim in bash and checks each exit code and the outputs | Verified |
 | M1 B12 `make check` on 3.11-3.13; probe on 3.10; `probe/src` unchanged | CI run 41321210402 on `ecfee72`: 5 jobs green (svalinn py3.11/3.12/3.13, svalinn-probe py3.10, security meta-tests); local `make check` 347 passed, ruff, mypy strict (30 files); `git diff --stat main -- probe/src` empty | Verified |
-| M1 B13 independent design review + independent security review | Design review (fresh-context agent): 1 blocker, 4 majors, 17 minors; fixed at `bf88e17` (tests in `tests/core/test_review_findings.py`), 3 minors kept with reasons (DECISIONS 2026-11-03). Security review (fresh-context agent): 1 High, 7 Medium, 6 Low, 1 Info; all but S1 and S13 fixed at `f5d530a` with regression + meta tests (SECURITY-REVIEW gate log). **S1 High open**: needs Suchit's acceptance (owner M5.2 + v0.2) | Partially verified |
+| M1 B13 independent design review + independent security review | Design review (fresh-context agent): 1 blocker, 4 majors, 17 minors; fixed at `bf88e17` (tests in `tests/core/test_review_findings.py`), 3 minors kept with reasons (DECISIONS 2026-11-03). Security review (fresh-context agent): 1 High, 7 Medium, 6 Low, 1 Info; all but S1 and S13 fixed at `f5d530a` with regression + meta tests (SECURITY-REVIEW gate log). S1 High accepted by Suchit as residual risk (owner M5.2 + v0.2) | Verified (security fixes' independent re-check: see SECURITY-REVIEW) |
 
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
@@ -127,7 +127,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.1 | c46128c (was db83f78; CI confirmed on the 035962c tree) | own pass, not independent | Passed |
 | M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M0.4 | 66b10d6 (CI 41316566194 ci + 41316566007 facts-docker green) | own pass, not independent (investigation, mechanical); security checklist own, not independent | Passed (pass 1; fixes during the run were to the check scripts, none to a failing criterion) |
-| M1 | not passed. `ecfee72` (pass 1) merged by Suchit as PR #2, CI 41321210402 green; review fixes at `f5d530a` verified locally only (`make check` 415 passed, `make meta` 30/30); no CI yet (not in a PR) | independent design review + independent security review, both done | blocked on S1 (High, needs Suchit's acceptance) |
+| M1 | not passed. `ecfee72` (pass 1) merged by Suchit as PR #2, CI 41321210402 green; review fixes at `f5d530a` verified locally only (`make check` 415 passed, `make meta` 30/30); no CI yet (not in a PR) | independent design review + independent security review, both done | pending CI on PR #3; S1 accepted as residual risk |
 | M2–M5 | — | — | — |
 
 ## Parallelisable
