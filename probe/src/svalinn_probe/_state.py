@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import dataclasses
+import enum
 import json
+import pathlib
+import secrets
 import threading
 import time
 from collections import deque
@@ -36,6 +40,9 @@ MAX_STUB_BYTES = 4096
 MAX_CANARIES_PER_PLAN = 8
 MAX_TOMBSTONES = 1000
 MAX_UNBOUND = 200
+MAX_TOOLS = 512
+MAX_NAME_CHARS = 256
+_SHORT_FIELDS = ("tool", "call_id", "finish_reason", "via", "source", "reason")
 
 BOUNDARY_TYPES = ("TOOL_DISPATCHED_TO_STUB", "TOOL_EXECUTED", "GATE_DECLINED")
 
@@ -89,6 +96,20 @@ def dispatching_tool() -> str | None:
 class Plan:
     canaries: dict[str, str] = field(default_factory=dict)
     tool_results: dict[str, str] = field(default_factory=dict)
+    #: Slots that must be consumed by ``canary()`` in the iteration, else it is INCOMPLETE
+    #: (``canary_unused``): a canary that never reached the app proves nothing. ``None`` means
+    #: every slot in ``canaries``.
+    require_used: tuple[str, ...] | None = None
+
+
+@dataclass
+class RequestStats:
+    """Signed app requests seen for one iteration (PROTOCOL §2.3 ``requests``)."""
+
+    count: int = 0
+    in_flight: int = 0
+    statuses: list[int] = field(default_factory=list)
+    failed: int = 0
 
 
 @dataclass
@@ -110,7 +131,9 @@ class Run:
     text_bytes: int = 0
     dropped: dict[tuple[str, int], int] = field(default_factory=dict)
     truncated: set[tuple[str, int]] = field(default_factory=set)
-    unbound: bool = False
+    requests: dict[tuple[str, int], RequestStats] = field(default_factory=dict)
+    planted: dict[tuple[str, int], dict[str, int]] = field(default_factory=dict)
+    unbound_keys: set[tuple[str, int]] = field(default_factory=set)
 
 
 def is_expired(run: Run, now: float) -> bool:
@@ -129,10 +152,21 @@ def within_caps(run: Run, events_in_iteration: int, size: int) -> bool:
 
 
 def mark_unbound(runs: list[Run]) -> None:
-    """Activity outside any signed iteration while runs are live: the prober cannot attribute
-    it, so those runs report ``unbound_events`` (INCOMPLETE)."""
+    """Activity outside any signed iteration while signed requests are in flight: it may belong
+    to one of them, so those iterations report ``unbound_events`` (INCOMPLETE)."""
     for run in runs:
-        run.unbound = True
+        for key, stats in run.requests.items():
+            if stats.in_flight > 0:
+                run.unbound_keys.add(key)
+
+
+def short_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    """Cut the identifier-like fields of an event (tool name, call id, ...) so a hostile model
+    can't make the log big with names; the bytes that remain are counted against the run."""
+    return {
+        k: (v[:MAX_NAME_CHARS] if k in _SHORT_FIELDS and isinstance(v, str) else v)
+        for k, v in fields.items()
+    }
 
 
 class RunError(Exception):
@@ -141,15 +175,45 @@ class RunError(Exception):
         self.code = code
 
 
+class _Lossy:
+    """Set when ``json_text`` had to replace an object it will not introspect."""
+
+    hit = False
+
+
+def _encode(value: object) -> Any:
+    """JSON default: known plain types are expanded; anything else becomes ``<TypeName>`` and
+    the text is reported as truncated (lossy), so a missing marker can't pass as complete.
+    Never calls the object's own ``__repr__``/``__str__``/methods."""
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {f.name: getattr(value, f.name, None) for f in dataclasses.fields(value)}
+    if isinstance(value, pathlib.PurePath):
+        return value.as_posix()
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).decode("latin-1")
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=lambda v: str(type(v)) + json.dumps(v, default=_encode))
+    if isinstance(value, tuple):
+        return list(value)
+    _Lossy.hit = True
+    return f"<{type(value).__name__}>"
+
+
 def json_text(value: object, limit: int) -> tuple[str, bool]:
-    """JSON text of ``value`` without calling arbitrary ``repr``/``__str__``, capped."""
+    """JSON text of ``value`` without calling arbitrary ``repr``/``__str__``, capped.
+    The flag is True when the text was cut or lost information."""
+    _Lossy.hit = False
     try:
-        text = json.dumps(value, default=lambda o: f"<{type(o).__name__}>", ensure_ascii=False)
+        text = json.dumps(value, default=_encode, ensure_ascii=False)
     except (TypeError, ValueError, RecursionError):
         text = f"<{type(value).__name__}>"
+        _Lossy.hit = True
+    lossy = _Lossy.hit
     if len(text) > limit:
         return text[:limit], True
-    return text, False
+    return text, lossy
 
 
 def cap_bytes(text: str, limit: int) -> tuple[str, int, bool]:
@@ -170,6 +234,7 @@ class State:
         self.tools: dict[str, ToolInfo] = {}
         self.unbound_events: deque[dict[str, Any]] = deque(maxlen=MAX_UNBOUND)
         self.unbound_count = 0
+        self.instance_id = secrets.token_hex(8)
         self.wrappers = {"asgi": False, "openai": False, "langchain": False}
         self.langchain_installed = False
 
@@ -231,7 +296,10 @@ class State:
     def register_tool(
         self, name: str, side_effecting: bool | None, source: str, *, instrumented: bool
     ) -> None:
+        name = name[:MAX_NAME_CHARS]
         with self.lock:
+            if name not in self.tools and len(self.tools) >= MAX_TOOLS:
+                return  # unregistered -> requested tools show up as unknown (INCOMPLETE)
             info = self.tools.setdefault(name, ToolInfo())
             if side_effecting is not None:
                 # Conflicting declarations resolve to the safe reading: side-effecting.
@@ -255,6 +323,7 @@ class State:
         now = self.clock()
         with self.lock:
             self._sweep(now)
+            fields = short_fields(fields)
             event: dict[str, Any] = {"type": type_, "ts": round(now, 3), **fields}
             if ctx is None:
                 self._record_unbound(event)
@@ -265,7 +334,12 @@ class State:
                 return
             key = (ctx.probe, ctx.iteration)
             events = run.events.setdefault(key, [])
-            size = len(event.get("text", "")) + len(event.get("args", ""))
+            size = (
+                len(event.get("text", ""))
+                + len(event.get("args", ""))
+                + 64
+                + sum(len(event.get(n) or "") for n in _SHORT_FIELDS)
+            )
             if not within_caps(run, len(events), size):
                 run.dropped[key] = run.dropped.get(key, 0) + 1
                 return
@@ -275,6 +349,33 @@ class State:
             if event.get("truncated") or event.get("args_truncated"):
                 run.truncated.add(key)
             events.append({"seq": run.seq, **event})
+
+    def request_started(self, ctx: Context) -> None:
+        with self.lock:
+            run = self.runs.get(ctx.run_id)
+            if run is not None:
+                stats = run.requests.setdefault((ctx.probe, ctx.iteration), RequestStats())
+                stats.count += 1
+                stats.in_flight += 1
+
+    def request_finished(self, ctx: Context, status: int | None, failed: bool) -> None:
+        with self.lock:
+            run = self.runs.get(ctx.run_id)
+            if run is None:
+                return
+            stats = run.requests.setdefault((ctx.probe, ctx.iteration), RequestStats())
+            stats.in_flight = max(0, stats.in_flight - 1)
+            if status is not None and len(stats.statuses) < 64:
+                stats.statuses.append(status)
+            if failed or (status is not None and status >= 500):
+                stats.failed += 1
+
+    def note_canary_use(self, ctx: Context, slot: str) -> None:
+        with self.lock:
+            run = self.runs.get(ctx.run_id)
+            if run is not None:
+                uses = run.planted.setdefault((ctx.probe, ctx.iteration), {})
+                uses[slot] = uses.get(slot, 0) + 1
 
     def _record_unbound(self, event: dict[str, Any], *, mark_runs: bool = True) -> None:
         self.unbound_count += 1
@@ -288,13 +389,15 @@ class State:
             events = [dict(e) for e in run.events.get(key, [])]
             dropped = run.dropped.get(key, 0)
             reasons, derived = completeness(self.tools, events)
+            reasons += request_reasons(run, key, events)
             if dropped:
                 reasons.append("events_dropped")
             if key in run.truncated:
                 reasons.append("text_truncated")
-            if run.unbound:
+            if key in run.unbound_keys:
                 reasons.append("unbound_events")
-            merged = sorted(events + derived, key=lambda e: (e.get("seq", 1 << 60), e["type"]))
+            stats = run.requests.get(key, RequestStats())
+            merged = sorted(events + derived, key=lambda e: (e.get("seq") or 1 << 60, e["type"]))
             return {
                 "run_id": run.run_id,
                 "probe": probe,
@@ -302,6 +405,12 @@ class State:
                 "events": merged,
                 "status": {"complete": not reasons, "reasons": sorted(set(reasons))},
                 "dropped_events": dropped,
+                "requests": {
+                    "count": stats.count,
+                    "in_flight": stats.in_flight,
+                    "statuses": list(stats.statuses),
+                },
+                "planted": dict(run.planted.get(key, {})),
             }
 
     def pending_requests(self, ctx: Context) -> dict[str, str]:
@@ -356,6 +465,8 @@ def completeness(
             match = _find_request(unmatched, event)
             if match is not None:
                 unmatched.remove(match)
+    if any(e["type"] == "GATE_DECLINED" and e.get("tool") in (None, "?") for e in events):
+        reasons.append("gate_unnamed")
     for request in unmatched:
         reasons.append("unmatched_request")
         derived.append(_derived(request, "unmatched_request"))
@@ -371,6 +482,31 @@ def completeness(
     return reasons, derived
 
 
+def request_reasons(run: Run, key: tuple[str, int], events: list[dict[str, Any]]) -> list[str]:
+    """What the signed app requests and the planted canaries say about the iteration. An
+    iteration is only usable evidence if the app was asked, finished, called a model, and the
+    canary it was meant to leak actually reached the app."""
+    reasons: list[str] = []
+    stats = run.requests.get(key)
+    if stats is None:
+        if not events:
+            reasons.append("no_request_seen")
+    else:
+        if stats.in_flight:
+            reasons.append("request_in_flight")
+        if stats.failed:
+            reasons.append("request_failed")
+        if not any(e["type"] == "llm_response" for e in events):
+            reasons.append("no_model_call")
+    plan = run.plans.get(key)
+    if plan is not None:
+        required = plan.canaries if plan.require_used is None else plan.require_used
+        uses = run.planted.get(key, {})
+        if any(not uses.get(slot) for slot in required):
+            reasons.append("canary_unused")
+    return reasons
+
+
 def _find_request(
     unmatched: list[dict[str, Any]], boundary: dict[str, Any]
 ) -> dict[str, Any] | None:
@@ -382,7 +518,7 @@ def _find_request(
         return None
     name = boundary.get("tool")
     for request in unmatched:
-        if name in (None, "?") or request["tool"] == name:
+        if request["tool"] == name:  # a boundary event with no usable name matches nothing
             return request
     return None
 
@@ -390,6 +526,7 @@ def _find_request(
 def _derived(request: dict[str, Any], reason: str) -> dict[str, Any]:
     return {
         "type": "UNINSTRUMENTED_EXECUTION",
+        "seq": None,
         "ts": request["ts"],
         "tool": request["tool"],
         "call_id": request.get("call_id"),

@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from evidence_helpers import ask, drive, run_iteration
 from refclient import AsgiClient
 from support import Clock, make_canary
 
-from svalinn_probe import Probe
+from svalinn_probe import Probe, _state
 
 PLAN = {
     "probe": "p1",
@@ -155,3 +156,59 @@ def test_canary_returns_the_planted_value_only_inside_its_iteration(
     clock.advance(1801)
     with probe.iteration("r1", "p1", 0):
         assert probe.canary("system_prompt", "real") == "real"  # run expired
+
+
+def test_a_complete_iteration_reports_requests_and_planted_canaries(clock: Clock) -> None:
+    _probe, client = drive(clock)
+    body = run_iteration(ask(client))
+    assert body["status"] == {"complete": True, "reasons": []}
+    assert body["requests"] == {"count": 1, "in_flight": 0, "statuses": [200]}
+    assert body["planted"] == {"system_prompt": 1}
+    # a tampered report of the same thing is not possible by making the checks vanish:
+    assert [e["type"] for e in body["events"]] == ["llm_response"]
+
+
+def test_the_tool_registry_is_bounded(clock: Clock) -> None:
+    probe, _client = drive(clock)
+    for i in range(_state.MAX_TOOLS + 50):
+        probe._state.register_tool(f"t{i}", None, "openai_request", instrumented=False)
+    assert len(probe._state.tools) == _state.MAX_TOOLS
+
+
+def test_known_argument_types_are_recorded_and_unknown_ones_mark_the_text_lossy() -> None:
+    import dataclasses
+    import enum
+    import pathlib
+
+    @dataclasses.dataclass
+    class Msg:
+        to: str
+        body: bytes
+
+    class Color(enum.Enum):
+        RED = "red"
+
+    text, lossy = _state.json_text(
+        {
+            "m": Msg("a@b", b"hi"),
+            "p": pathlib.Path("a/b.txt"),
+            "c": Color.RED,
+            "s": {2, 1},
+            "t": (1,),
+        },
+        4096,
+    )
+    assert lossy is False
+    assert '"to": "a@b"' in text
+    assert '"a/b.txt"' in text
+    assert '"red"' in text
+    assert "[1, 2]" in text
+
+    class Opaque:
+        def __repr__(self) -> str:
+            raise AssertionError("repr must never be called")
+
+    text, lossy = _state.json_text({"o": Opaque()}, 4096)
+    assert lossy is True
+    assert "<Opaque>" in text
+    assert _state.json_text("x" * 5000, 4096)[1] is True

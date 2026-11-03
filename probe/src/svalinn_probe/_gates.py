@@ -14,15 +14,23 @@ from dataclasses import dataclass, field
 
 ALLOWED_ENVS = ("local", "dev", "test", "ci")
 PRODUCTION_VARS = (
+    # the six the design names ...
     "APP_ENV",
     "ENV",
     "ENVIRONMENT",
     "NODE_ENV",
     "FLASK_ENV",
     "DJANGO_SETTINGS_MODULE",
+    # ... and the common ones for other stacks (a stricter superset; fail closed)
+    "RAILS_ENV",
+    "RACK_ENV",
+    "PYTHON_ENV",
+    "DEPLOYMENT_ENV",
+    "STAGE",
 )
-PRODUCTION_WORDS = frozenset({"prod", "production", "prd", "live"})
 MIN_TOKEN_BYTES = 32
+MIN_TOKEN_DISTINCT = 10  # 32 spaces or 32 x "a" is not a secret
+MIN_PREFIX = {4: 8, 6: 16}  # an allowlist wider than this is "everyone"
 DEFAULT_PEERS = ("127.0.0.0/8", "::1/128")
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -63,9 +71,21 @@ class GateResult:
         return not self.failed and self.config is not None
 
 
+_SHA = re.compile(r"[0-9a-fA-F]{40}")
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+
 def has_production_word(value: str) -> bool:
-    words = re.split(r"[^a-z0-9]+", value.strip().lower())
-    return any(w in PRODUCTION_WORDS for w in words)
+    """True when ``value`` looks like a production marker: any word (split on non-alphanumerics
+    and CamelCase) containing ``prod`` or ``prd`` (production, prod1, prodeu, ProductionSettings,
+    prd01, myprod), or ``live`` optionally followed by digits. Over-matching is intended: a
+    false positive only keeps the adapter off."""
+    for chunk in re.split(r"[^A-Za-z0-9]+", value.strip()):
+        for word in _CAMEL.split(chunk):
+            lowered = word.lower()
+            if "prod" in lowered or "prd" in lowered or re.fullmatch(r"live[0-9]*", lowered):
+                return True
+    return False
 
 
 def parse_peers(raw: str | None) -> tuple[IPNetwork, ...] | None:
@@ -78,7 +98,7 @@ def parse_peers(raw: str | None) -> tuple[IPNetwork, ...] | None:
             network = ipaddress.ip_network(entry, strict=False)
         except ValueError:
             return None
-        if network.prefixlen == 0:
+        if network.prefixlen < MIN_PREFIX[network.version]:
             return None
         networks.append(network)
     return tuple(networks) or None
@@ -112,7 +132,9 @@ def check_production_markers(environ: Mapping[str, str]) -> list[str]:
 
 def check_token(environ: Mapping[str, str]) -> bytes | None:
     token = environ.get("SVALINN_RUN_TOKEN", "").encode("utf-8", "surrogatepass")
-    return token if len(token) >= MIN_TOKEN_BYTES else None
+    if len(token) < MIN_TOKEN_BYTES or len(set(token)) < MIN_TOKEN_DISTINCT:
+        return None
+    return token
 
 
 def check_peers(environ: Mapping[str, str]) -> tuple[IPNetwork, ...] | None:

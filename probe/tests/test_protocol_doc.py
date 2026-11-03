@@ -65,7 +65,8 @@ def test_the_signature_example_verifies_two_independent_ways() -> None:
 def test_header_table_matches_the_implementation() -> None:
     names = {row[0].lower() for row in table_rows("| Header | Value |")}
     assert names == {
-        _sig.H_PROTOCOL, _sig.H_RUN, _sig.H_PROBE, _sig.H_ITER, _sig.H_TS, _sig.H_NONCE, _sig.H_SIG
+        _sig.H_PROTOCOL, _sig.H_RUN, _sig.H_PROBE, _sig.H_ITER, _sig.H_TS, _sig.H_NONCE, _sig.H_SIG,
+        "x-svalinn-instance",
     }  # fmt: skip
 
 
@@ -154,8 +155,11 @@ def test_event_field_table_lists_every_type_the_adapter_can_emit() -> None:
 
 def test_completeness_reasons_in_the_document_are_the_ones_the_adapter_uses() -> None:
     rows = {row[0] for row in table_rows("| Reason | Meaning |")}
-    assert rows == {"unmatched_request", "unknown_tool", "events_dropped", "text_truncated",
-                    "unbound_events"}  # fmt: skip
+    assert rows == {
+        "unmatched_request", "unknown_tool", "events_dropped", "text_truncated", "unbound_events",
+        "no_request_seen", "request_in_flight", "request_failed", "no_model_call",
+        "canary_unused", "gate_unnamed",
+    }  # fmt: skip
     source = Path(_state.__file__).read_text(encoding="utf-8")
     for reason in rows:
         assert f'"{reason}"' in source
@@ -166,9 +170,9 @@ def test_gate_names_in_the_document_are_the_ones_logged() -> None:
     assert rows == {"test_mode", "env", "production_marker:<VAR>", "run_token", "peer_allowlist"}
     from svalinn_probe import _gates
 
-    assert set(_gates.PRODUCTION_VARS) == {
+    assert {
         "APP_ENV", "ENV", "ENVIRONMENT", "NODE_ENV", "FLASK_ENV", "DJANGO_SETTINGS_MODULE"
-    }  # fmt: skip
+    } <= set(_gates.PRODUCTION_VARS)  # the six the design names are all checked  # fmt: skip
     for var in _gates.PRODUCTION_VARS:
         assert var in DOC
 

@@ -400,7 +400,10 @@ def test_end_to_end_over_http_for_langchain(
     live: Probe, client: AsgiClient, delete_file: Any, spy: list[str]
 ) -> None:
     """The ASGI path binds the iteration, so events land where the prober will read them."""
-    plan = {"probe": "p1", "iter": 0, "canaries": {"system_prompt": make_canary(21)}}
+    plan = {
+        "probe": "p1", "iter": 0, "canaries": {"system_prompt": make_canary(21)},
+        "require_used": [],  # this test drives the agent directly, not through an app
+    }  # fmt: skip
     assert client.create_run("r2", [plan]).status == 201
     agent = make_agent(live, [delete_file])
     with live.iteration("r2", "p1", 0):

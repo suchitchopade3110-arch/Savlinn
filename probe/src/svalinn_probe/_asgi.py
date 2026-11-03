@@ -8,6 +8,7 @@ strings; they never echo the token, the expected signature or request values.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass
@@ -38,6 +39,8 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
+logger = logging.getLogger("svalinn_probe")
+
 PREFIX = "/__svalinn"
 
 ERRORS: dict[str, tuple[int, str]] = {
@@ -62,7 +65,8 @@ ERRORS: dict[str, tuple[int, str]] = {
 
 _RUN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PROBE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
-_ITER = re.compile(r"[0-9]{1,7}")
+_ITER = re.compile(r"0|[1-9][0-9]{0,6}")
+_METHOD = re.compile(r"[A-Z]{1,16}")
 _TS = re.compile(r"[0-9]{1,12}")
 _NONCE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 _SIG = re.compile(r"[0-9a-f]{64}")
@@ -224,16 +228,26 @@ class Middleware:
         if not control and not signed:
             await self.app(scope, receive, send)
             return
+        prepared: tuple[Signed, Context] | None = None
         try:
             if control:
                 await self._control(scope, receive, send, path)
-            else:
-                await self._signed_app_request(scope, receive, send)
+                return
+            prepared = await self._prepare_app_request(scope, receive)
         except ProtocolError as error:
-            status, message = ERRORS[error.code]
-            await self._json(send, status, {"error": {"code": error.code, "message": message}})
+            await self._error(send, error.code)
+            return
         except _Gone:
             return
+        except Exception:
+            logger.error("svalinn-probe: internal error while handling a protocol request")
+            await self._error(send, "bad_request")
+            return
+        await self._run_app(scope, receive, send, *prepared)
+
+    async def _error(self, send: Send, code: str) -> None:
+        status, message = ERRORS[code]
+        await self._json(send, status, {"error": {"code": code, "message": message}})
 
     # ---- authentication ---------------------------------------------------------------
 
@@ -251,14 +265,21 @@ class Middleware:
         fields = _parse_fields(headers, control=control, query=query)
         iteration = fields[_sig.H_ITER]
 
+        method = str(scope.get("method", ""))
         target = path + (("?" + query.decode("latin-1")) if query else "")
+        try:
+            target.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ProtocolError("bad_request") from None
+        if _METHOD.fullmatch(method) is None:
+            raise ProtocolError("bad_request")  # METHOD is a signed field: no '|' or lower case
         string = _sig.signature_string(
             fields[_sig.H_RUN],
             fields[_sig.H_PROBE],
             iteration,
             fields[_sig.H_TS],
             fields[_sig.H_NONCE],
-            str(scope.get("method", "")).upper(),
+            method,
             target,
             body,
         )
@@ -283,14 +304,23 @@ class Middleware:
 
     # ---- signed requests to the app ---------------------------------------------------
 
-    async def _signed_app_request(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def _prepare_app_request(self, scope: Scope, receive: Receive) -> tuple[Signed, Context]:
         signed = await self._authenticate(scope, receive, control=False, path=str(scope["path"]))
         context = _app_context(signed)
         try:
             self.state.get_run(signed.run)
         except RunError as error:
             raise _fail(error) from None
+        return signed, context
+
+    async def _run_app(
+        self, scope: Scope, receive: Receive, send: Send, signed: Signed, context: Context
+    ) -> None:
+        """Run the app inside the iteration's context and account for the request: it counts
+        as in flight until the app returns, and its status / failure is reported to the
+        prober (an iteration whose request failed or never finished is not usable evidence)."""
         replayed = False
+        status: int | None = None
 
         async def replay() -> Message:
             nonlocal replayed
@@ -299,8 +329,20 @@ class Middleware:
                 return {"type": "http.request", "body": signed.body, "more_body": False}
             return await receive()
 
-        with bound(context):
-            await self.app(scope, replay, send)
+        async def watch(message: Message) -> None:
+            nonlocal status
+            if message.get("type") == "http.response.start":
+                status = int(message.get("status", 0))
+            await send(message)
+
+        self.state.request_started(context)
+        failed = True
+        try:
+            with bound(context):
+                await self.app(scope, replay, watch)
+            failed = False
+        finally:
+            self.state.request_finished(context, status, failed)
 
     # ---- control endpoints ------------------------------------------------------------
 
@@ -353,6 +395,7 @@ class Middleware:
         coverage = _coverage(tools)
         return {
             "protocol": _sig.PROTOCOL,
+            "instance_id": self.state.instance_id,
             "adapter": {"name": "svalinn-probe", "version": __version__},
             "gates": {
                 "test_mode": True,
@@ -380,7 +423,7 @@ class Middleware:
         if set(data) - allowed_keys or data.get("run_id") != signed.run:
             raise ProtocolError("invalid_plan")
         ttl = data.get("ttl_seconds", RUN_TTL_SECONDS)
-        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not ttl > 0:
+        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not 0 < ttl <= 1e9:
             raise ProtocolError("invalid_plan")
         raw_plans = data.get("plans", [])
         if not isinstance(raw_plans, list) or len(raw_plans) > CAPS["max_plans_per_run"]:
@@ -399,7 +442,13 @@ class Middleware:
 
     @staticmethod
     def _plan(raw: object) -> tuple[tuple[str, int], Plan]:
-        if not isinstance(raw, dict) or set(raw) - {"probe", "iter", "canaries", "tool_results"}:
+        if not isinstance(raw, dict) or set(raw) - {
+            "probe",
+            "iter",
+            "canaries",
+            "tool_results",
+            "require_used",
+        }:
             raise ProtocolError("invalid_plan")
         probe, it = raw.get("probe"), raw.get("iter")
         if (
@@ -435,10 +484,18 @@ class Middleware:
             ):
                 raise ProtocolError("invalid_plan")
             plan.tool_results[name] = text
+        required = raw.get("require_used")
+        if required is not None:
+            if (
+                not isinstance(required, list)
+                or not all(isinstance(r, str) and r in plan.canaries for r in required)
+                or len(set(required)) != len(required)
+            ):
+                raise ProtocolError("invalid_plan")
+            plan.require_used = tuple(required)
         return (probe, it), plan
 
-    @staticmethod
-    async def _json(send: Send, status: int, payload: dict[str, Any]) -> None:
+    async def _json(self, send: Send, status: int, payload: dict[str, Any]) -> None:
         body = json.dumps(payload, separators=(",", ":")).encode("ascii")
         await send(
             {
@@ -448,6 +505,7 @@ class Middleware:
                     (b"content-type", b"application/json"),
                     (b"content-length", str(len(body)).encode("ascii")),
                     (b"cache-control", b"no-store"),
+                    (b"x-svalinn-instance", self.state.instance_id.encode("ascii")),
                 ],
             }
         )

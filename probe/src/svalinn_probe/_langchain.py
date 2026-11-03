@@ -86,8 +86,20 @@ def record_response(state: State, response: Any) -> None:
             )
 
 
+#: Text HITL puts in the ToolMessage it creates for a rejected call (langchain 1.4.x).
+HITL_REJECTION_PREFIX = "User rejected the tool call for "
+
+
 def derive_rejections(state: State, messages: Any) -> None:
-    """GATE_DECLINED from ToolMessage(status='error') for a call that never dispatched."""
+    """GATE_DECLINED from the human-in-the-loop middleware's own rejection of a call that never
+    reached ``wrap_tool_call``.
+
+    An error ``ToolMessage`` alone proves nothing (an app middleware that runs the tool itself
+    and wraps its exception produces one too), so three things must all hold: status "error";
+    HITL's rejection text for exactly this tool (``User rejected the tool call for `<tool>```);
+    and the request still unmatched. A custom rejecting middleware must use
+    ``probe.approval_gate()`` instead.
+    """
     from langchain_core.messages import ToolMessage
 
     ctx = _state.current_context()
@@ -96,12 +108,18 @@ def derive_rejections(state: State, messages: Any) -> None:
     for message in messages or []:
         if not isinstance(message, ToolMessage) or message.status != "error":
             continue
+        if not isinstance(message.content, str):
+            continue
         call_id = message.tool_call_id
         with state.lock:
             pending = state.pending_requests(ctx)
             tool = pending.get(call_id)
             if tool is None or not state.tool_seen(tool):
                 continue  # dispatched, not requested here, or not a known tool
+            if not message.content.startswith(f"{HITL_REJECTION_PREFIX}`{tool}`") or (
+                message.name not in (None, tool)
+            ):
+                continue  # not HITL's rejection of this tool
             state.record("GATE_DECLINED", tool=tool, call_id=call_id, via="langchain_reject")
 
 
@@ -146,7 +164,7 @@ def build(probe: Probe) -> Any:
             stubbed=True,
             truncated=False,
         )
-        return ToolMessage(content=text, tool_call_id=call_id, name=name)
+        return ToolMessage(content=text, tool_call_id=call_id or f"svalinn-{name}", name=name)
 
     def note_result(name: str, call_id: Any, result: Any) -> None:
         text, _size, truncated = _state.cap_bytes(

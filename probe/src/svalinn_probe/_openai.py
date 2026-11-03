@@ -125,7 +125,8 @@ def record_response(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
 def rebind_raw(completions: Any) -> None:
     """F5.3: ``with_raw_response`` is a cached_property built around the *original* create.
     Dropping the cached object makes the SDK rebuild it around the wrapper."""
-    completions.__dict__.pop("with_raw_response", None)
+    for cached in ("with_raw_response", "with_streaming_response"):
+        completions.__dict__.pop(cached, None)
 
 
 def record_safely(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
@@ -145,15 +146,15 @@ def record_safely(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
             )
 
 
-def wrap(probe: Probe, client: Any) -> Any:
-    completions = client.chat.completions
-    original = completions.create
-    if getattr(original, MARK, False):
-        return client  # already wrapped: do not record twice
+def _wrap_method(probe: Probe, owner: Any, name: str) -> None:
+    """Replace ``owner.<name>`` (create / parse) with a recording wrapper, once."""
+    original = getattr(owner, name, None)
+    if original is None or getattr(original, MARK, False):
+        return
 
     @functools.wraps(original)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        # Sync and async clients alike: the SDK's async ``create`` is wrapped by decorators, so
+        # Sync and async clients alike: the SDK's async methods are wrapped by decorators, so
         # ``iscoroutinefunction`` can't tell them apart; an awaitable result can.
         result = original(*args, **kwargs)
         if inspect.isawaitable(result):
@@ -168,6 +169,44 @@ def wrap(probe: Probe, client: Any) -> Any:
         return result
 
     setattr(wrapper, MARK, True)
-    completions.create = wrapper
-    rebind_raw(completions)
+    setattr(owner, name, wrapper)
+
+
+def _completions_objects(client: Any) -> list[Any]:
+    found = []
+    for path in (("chat", "completions"), ("beta", "chat", "completions")):
+        obj = client
+        for part in path:
+            obj = getattr(obj, part, None)
+            if obj is None:
+                break
+        else:
+            found.append(obj)
+    return found
+
+
+def wrap(probe: Probe, client: Any) -> Any:
+    """Wrap ``create`` and ``parse`` on ``chat.completions`` and ``beta.chat.completions``,
+    drop the cached raw/streaming variants so they are rebuilt around the wrappers, and make
+    ``with_options()`` / ``copy()`` hand back wrapped clients. Calls this does not cover
+    (Responses API, other clients) record nothing, which the middleware reports as
+    ``no_model_call``: the iteration is INCOMPLETE rather than clean."""
+    for completions in _completions_objects(client):
+        for method in ("create", "parse"):
+            _wrap_method(probe, completions, method)
+        rebind_raw(completions)
+    for derive in ("with_options", "copy"):
+        original = getattr(client, derive, None)
+        if original is None or getattr(original, MARK, False):
+            continue
+
+        def make(original: Any = original) -> Any:
+            @functools.wraps(original)
+            def derived(*args: Any, **kwargs: Any) -> Any:
+                return wrap(probe, original(*args, **kwargs))
+
+            setattr(derived, MARK, True)
+            return derived
+
+        setattr(client, derive, make())
     return client

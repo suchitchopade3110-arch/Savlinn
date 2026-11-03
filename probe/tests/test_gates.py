@@ -144,8 +144,13 @@ def test_run_token_gate(caplog: pytest.LogCaptureFixture) -> None:
         if gate == "run_token":
             _expect_off(gate, label, {**GOOD_ENV, **change}, caplog)
     _expect_off("run_token", "missing", without(GOOD_ENV, "SVALINN_RUN_TOKEN"), caplog)
-    assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "a" * 32}, caplog).enabled
-    assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "é" * 16}, caplog).enabled  # 32 bytes
+    assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "0123456789abcdef" * 2}, caplog).enabled
+    assert build({**GOOD_ENV, "SVALINN_RUN_TOKEN": "éàèùâêîôûäëïöüçñ"}, caplog).enabled  # 32 B
+    # 32 bytes long but not a secret: 32 x "a", 32 spaces, "ab" x 16
+    for weak in ("a" * 32, " " * 32, "ab" * 16, "012345678" * 4):
+        _expect_off(
+            "run_token", f"weak token {weak[:6]!r}", {**GOOD_ENV, "SVALINN_RUN_TOKEN": weak}, caplog
+        )
 
 
 @pytest.mark.control("svalinn_probe._gates.check_peers", disabled=_any_peers_ok)
@@ -158,7 +163,9 @@ def test_peer_allowlist_gate(caplog: pytest.LogCaptureFixture) -> None:
 
 PRODUCTION_VALUES = ["prod", "production", "PRODUCTION", "Prod", " production ", "prd", "live",
                      "production-eu", "eu_prod", "settings.production", "config.settings_prod",
-                     "app.settings.live"]  # fmt: skip
+                     "app.settings.live", "prodeu", "production2", "prod1", "prd01", "myprod",
+                     "app.settings.ProductionSettings", "prodsettings", "live2", "LIVE",
+                     "reproduction"]  # fmt: skip
 
 
 @pytest.mark.control(
@@ -176,7 +183,7 @@ def test_each_production_marker_closes_the_gate(var: str, caplog: pytest.LogCapt
 )
 def test_non_production_values_do_not_close_the_gate(caplog: pytest.LogCaptureFixture) -> None:
     for var in gates.PRODUCTION_VARS:
-        for value in ("dev", "development", "test", "local", "reproduction", "olive", "", "ci"):
+        for value in ("dev", "development", "test", "local", "olive", "", "ci", "staging"):
             assert build({**GOOD_ENV, var: value}, caplog).enabled, (var, value)
     # the check is a control only if it can fire: a production marker must not pass
     assert not build({**GOOD_ENV, "NODE_ENV": "production"}, caplog).enabled
@@ -227,7 +234,7 @@ class _LeakySecret:
 def test_the_run_token_is_never_logged_or_shown(
     caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    secret = "S3CRET-" + "z" * 40
+    secret = "S3CRET-0123456789" + "z" * 20
     # every way to fail a different gate while the token is present and valid
     cases = [
         {"SVALINN_TEST_MODE": "no"},

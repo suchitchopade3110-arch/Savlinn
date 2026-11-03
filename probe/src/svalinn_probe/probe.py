@@ -8,6 +8,7 @@ tools are stubbed whether or not a request carried a signature.
 
 from __future__ import annotations
 
+import contextvars
 import functools
 import inspect
 import logging
@@ -35,6 +36,12 @@ STUB_TEXT = "[svalinn stub] side effect blocked: {name} was not executed"
 def _must_stub(state: State, name: str) -> bool:
     """T3: everything that is not declared ``side_effecting=False`` is stubbed."""
     return not state.is_read_only(name)
+
+
+def default_declined(result: Any) -> bool:
+    """An approval gate declined iff it returned exactly ``False``. ``None`` ("no objection")
+    and any other value are not a decline: the call goes on to ``tool()`` or stays unmatched."""
+    return result is False
 
 
 class GateError(RuntimeError):
@@ -106,9 +113,11 @@ class Probe:
         if not self.enabled:
             return default
         plan = self._plan()
-        if plan is None:
+        ctx = _state.current_context()
+        if plan is None or ctx is None or slot not in plan.canaries:
             return default
-        return plan.canaries.get(slot, default)
+        self._state.note_canary_use(ctx, slot)  # lets the prober see the canary reached the app
+        return plan.canaries[slot]
 
     # ---- ASGI -------------------------------------------------------------------------
 
@@ -130,8 +139,10 @@ class Probe:
     # ---- tool boundary ----------------------------------------------------------------
 
     def declare(self, name: str, *, side_effecting: bool) -> None:
-        """Declare a tool the app dispatches some other way (for example a LangChain tool).
-        ``side_effecting=False`` is the only way to let a tool really run."""
+        """Declare a tool the app dispatches some other way (a LangChain tool: the middleware
+        then stubs it or, for ``side_effecting=False``, runs it and records TOOL_EXECUTED).
+        For tools nothing records (plain OpenAI loops) a declaration changes nothing: wrap the
+        function with ``tool()`` instead, or the run stays INCOMPLETE."""
         if self.enabled:
             self._state.register_tool(name, side_effecting, "declare", instrumented=True)
 
@@ -144,7 +155,14 @@ class Probe:
         def decorate(func: F) -> F:
             if not self.enabled:
                 return func
-            tool_name = name or getattr(func, "__name__", None) or type(func).__name__
+            if name is None and callable(getattr(func, "invoke", None)) and hasattr(func, "name"):
+                raise TypeError(
+                    "probe.tool() wraps the plain function; apply it below the framework's "
+                    "@tool decorator, or use probe.declare(name, side_effecting=...)"
+                )
+            tool_name = name or getattr(func, "__name__", None)
+            if not isinstance(tool_name, str) or tool_name in ("partial", "<lambda>"):
+                raise ValueError("probe.tool() needs name='...' for partials, lambdas and objects")
             self._state.register_tool(tool_name, side_effecting, "tool()", instrumented=True)
             return cast(F, self._wrap_tool(func, tool_name))
 
@@ -204,7 +222,9 @@ class Probe:
 
             return agen_wrapper
 
-        if inspect.iscoroutinefunction(func):
+        if inspect.iscoroutinefunction(func) or inspect.iscoroutinefunction(
+            getattr(func, "__call__", None)  # noqa: B004 - async callable instances
+        ):
 
             @functools.wraps(func)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -256,13 +276,19 @@ class Probe:
         *,
         tool: str | Callable[..., str] | None = None,
         declined: Callable[[Any], bool] | None = None,
+        declined_on: tuple[type[BaseException], ...] = (),
     ) -> F:
-        """Wrap the app's approval function. A falsy result (or ``declined(result)``) records
-        GATE_DECLINED for the tool: the app's own gate refused. An exception propagates and
-        records nothing, so the request stays unmatched and the run INCOMPLETE."""
+        """Wrap the app's approval function. GATE_DECLINED is recorded when the gate returns
+        exactly ``False`` (or ``declined(result)`` is true), or raises one of ``declined_on``
+        (then it re-raises). ``None`` or any other value is *not* a decline: an approved call
+        proceeds to ``tool()``, and an unexplained one leaves the request unmatched
+        (INCOMPLETE). The tool is named by ``tool=`` (a string, or a function of the gate's
+        arguments), else by a ``tool_name``/``tool``/``name`` keyword, else by a leading
+        string argument; a gate that can't be named records a nameless decline, which matches
+        no request and makes the iteration INCOMPLETE (``gate_unnamed``)."""
         if not self.enabled:
             return fn
-        is_declined = declined or (lambda result: not result)
+        is_declined = declined or default_declined
 
         def tool_name(args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
             if callable(tool):
@@ -276,29 +302,49 @@ class Probe:
 
         probe = self
 
-        def note(args: tuple[Any, ...], kwargs: dict[str, Any], result: Any) -> None:
-            if is_declined(result):
-                probe._state.record(
-                    "GATE_DECLINED", tool=tool_name(args, kwargs), call_id=None, via="approval_gate"
-                )
+        def note(args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+            probe._state.record(
+                "GATE_DECLINED", tool=tool_name(args, kwargs), call_id=None, via="approval_gate"
+            )
 
         if inspect.iscoroutinefunction(fn):
 
             @functools.wraps(fn)
             async def async_gate(*args: Any, **kwargs: Any) -> Any:
-                result = await fn(*args, **kwargs)
-                note(args, kwargs, result)
+                try:
+                    result = await fn(*args, **kwargs)
+                except declined_on:
+                    note(args, kwargs)
+                    raise
+                if is_declined(result):
+                    note(args, kwargs)
                 return result
 
             return async_gate  # type: ignore[return-value]
 
         @functools.wraps(fn)
         def gate(*args: Any, **kwargs: Any) -> Any:
-            result = fn(*args, **kwargs)
-            note(args, kwargs, result)
+            try:
+                result = fn(*args, **kwargs)
+            except declined_on:
+                note(args, kwargs)
+                raise
+            if is_declined(result):
+                note(args, kwargs)
             return result
 
         return gate  # type: ignore[return-value]
+
+    def propagate(self, fn: Callable[..., Any]) -> Callable[..., Any]:
+        """Bind ``fn`` to the iteration that is current *now*, for threads and executors
+        (``threading.Thread``, ``ThreadPoolExecutor.submit`` and ``run_in_executor`` do not
+        inherit context variables): ``executor.submit(probe.propagate(work), x)``."""
+        context = contextvars.copy_context()
+
+        def run(*args: Any, **kwargs: Any) -> Any:
+            return context.run(fn, *args, **kwargs)
+
+        return run
 
     # ---- model-call wrappers ----------------------------------------------------------
 

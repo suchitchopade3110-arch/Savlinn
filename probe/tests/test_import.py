@@ -83,7 +83,8 @@ def test_import_and_core_use_work_with_langchain_and_openai_unavailable() -> Non
         sys.meta_path.insert(0, Block())
 
         import svalinn_probe
-        env = {{"SVALINN_TEST_MODE": "1", "SVALINN_ENV": "test", "SVALINN_RUN_TOKEN": "t" * 40}}
+        env = {{"SVALINN_TEST_MODE": "1", "SVALINN_ENV": "test",
+                "SVALINN_RUN_TOKEN": "0123456789abcdef" * 3}}
         probe = svalinn_probe.Probe.from_env(environ=env)
         assert probe.enabled
 

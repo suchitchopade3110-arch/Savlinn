@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from refclient import AsgiClient
 
-from svalinn_probe import Probe
+from svalinn_probe import Probe, _state
 
 
 def _no_completeness_check(tools: Any, events: Any) -> tuple[list[str], list[Any]]:
@@ -268,7 +268,9 @@ def test_events_outside_any_signed_iteration_make_live_runs_incomplete(
     def wipe() -> str:
         return "wiped"
 
-    wipe()  # no iteration bound: an unattributable boundary crossing while a run is live
+    # a signed request for the iteration is in flight when activity with no context happens
+    probe._state.request_started(_state.Context("r1", "p1", 0))
+    wipe()
     body = status(client)
     assert "unbound_events" in body["status"]["reasons"]
     assert body["status"]["complete"] is False

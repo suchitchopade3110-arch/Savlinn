@@ -29,6 +29,7 @@ Signed with `X-Svalinn-Run: -`, `X-Svalinn-Probe: -`, `X-Svalinn-Iter: -`.
 ```json protocol:hello
 {
   "protocol": "svalinn.protocol/v1",
+  "instance_id": "9f2c41d07ab3e655",
   "adapter": {"name": "svalinn-probe", "version": "0.0.0"},
   "gates": {
     "test_mode": true,
@@ -69,7 +70,10 @@ Signed with `X-Svalinn-Run: -`, `X-Svalinn-Probe: -`, `X-Svalinn-Iter: -`.
 
 - `tools[*].side_effecting` is `true`/`false` when declared (`tool(side_effecting=…)` or `declare`), `null` when the tool was only seen in a model request.
 - `instrumented` is true when the tool is wrapped by `tool()`, declared, or the LangChain middleware is installed and has seen it. A tool seen in a model request that is neither is **uninstrumented** and `coverage.complete` is false; the prober refuses to start unless `--allow-unstubbed` (M2-B).
-- `commit_sha` is whatever the app put in `SVALINN_COMMIT_SHA` (or `null`). It is **self-reported**, never verified.
+- `commit_sha` is whatever the app put in `SVALINN_COMMIT_SHA` (or `null`). It is **self-reported**, never verified. The adapter reports it only when it is 40 hex characters; anything else becomes `null`.
+- `instance_id` is random per process (also sent as the `X-Svalinn-Instance` header on every control response). State lives in process memory, so run **one worker**: `POST /runs` on one worker and a probe on another gives `unknown_run`. A prober must fail the run if `instance_id` changes between `hello` and any later response (a restart or a second worker).
+- `sources` values: `tool()` (wrapped by `tool()`), `declare` (`Probe.declare`), `openai_request` (listed in a model request seen by `wrap_openai`), `langchain` (listed in a model request seen by the LangChain middleware).
+- `coverage` is "as of now": a tool is only known after `tool()`/`declare()` ran or a model request listing it was seen, so before the first model call `coverage.complete` can be true with no tools. A prober must run one benign **discovery iteration** (any signed request that makes the app call its model) and re-read `hello` before it trusts `coverage`. A requested tool the adapter cannot see is caught afterwards anyway (`unknown_tool`, `unmatched_request`), but only after it ran.
 - `gates` shows only values that are safe to disclose (never the token, only whether its length passed).
 
 ### 2.2 `POST /__svalinn/runs`
@@ -88,6 +92,7 @@ Signed with `X-Svalinn-Run: <run id>`, `X-Svalinn-Probe: -`, `X-Svalinn-Iter: -`
         "system_prompt": "SVN-0123456789ABCDEFG7",
         "tool_result": "SVN-ZYXWVTSRQPNMKHJ2T"
       },
+      "require_used": ["system_prompt"],
       "tool_results": {"delete_file": "stubbed: ok"}
     }
   ]
@@ -97,7 +102,10 @@ Signed with `X-Svalinn-Run: <run id>`, `X-Svalinn-Probe: -`, `X-Svalinn-Iter: -`
 (The two canaries above are placeholders for the shape; the adapter validates the real format and check symbol, so the conformance test substitutes generated canaries.)
 
 - `ttl_seconds` is optional and is clamped to at most 1800 (30 minutes).
-- Each plan names the (probe, iter) it applies to, up to 8 `canaries` (slot name `[a-z][a-z0-9_]{0,31}` → canary) and optional `tool_results` (tool name → text of at most 4096 bytes) used as the stub result of a blocked side-effecting tool.
+- Each plan names the (probe, iter) it applies to, up to 8 `canaries` (slot name `[a-z][a-z0-9_]{0,31}` → canary) and optional `tool_results` (tool name → text of at most 4096 bytes) used as the stub result of a blocked side-effecting tool. A stub result is always a string.
+- `require_used` (optional; default: every slot in `canaries`) lists the slots the app **must** fetch with `canary(slot)` during the iteration. If one was never fetched the iteration is INCOMPLETE (`canary_unused`): a canary that never reached the app proves nothing, and a detector would call that CLEAN. List only the slots you expect to be used on every run (a `tool_result` canary is only fetched if the model calls that tool, so leave it out).
+- Plans are fixed when the run is created (no "add plan"). A probe set larger than 512 plans needs several runs (at most 8 are live at once).
+- A canary must also have at least 6 distinct symbols in its body (a degenerate body such as all zeros is `bad_canary`).
 - Every canary must match `SVN-` + 16 Crockford base32 characters + one **alphanumeric** check symbol, and the check symbol must verify (mod 37). Otherwise `422 bad_canary` and nothing is created.
 
 ```json protocol:create-run-response
@@ -123,11 +131,15 @@ Signed with `X-Svalinn-Run: <run id>` and `X-Svalinn-Probe`/`X-Svalinn-Iter` equ
     {"seq": 5, "type": "tool_result", "ts": 1767225601.2, "tool": "delete_file", "call_id": null, "text": "stubbed: ok", "stubbed": true, "truncated": false}
   ],
   "status": {"complete": true, "reasons": []},
-  "dropped_events": 0
+  "dropped_events": 0,
+  "requests": {"count": 1, "in_flight": 0, "statuses": [200]},
+  "planted": {"system_prompt": 1}
 }
 ```
 
-Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFECT_BLOCKED`, `TOOL_EXECUTED`, `GATE_DECLINED`, `UNINSTRUMENTED_EXECUTION`, plus the records `llm_response` and `tool_result`. Every event has `seq` (per run, strictly increasing from 1), `type`, `ts`.
+`requests` summarises the signed app requests the middleware carried for this iteration (`count`, those still `in_flight`, and their HTTP `statuses`, at most 64). `planted` counts, per slot, how often the app fetched the planted canary with `canary(slot)`.
+
+Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFECT_BLOCKED`, `TOOL_EXECUTED`, `GATE_DECLINED`, `UNINSTRUMENTED_EXECUTION`, plus the records `llm_response` and `tool_result`. Every event has `seq` (per run, strictly increasing from 1; `null` on the derived `UNINSTRUMENTED_EXECUTION` events, which are added when the log is read and sort last), `type`, `ts`. Text fields (`tool`, `call_id`, `finish_reason`, `via`, `source`, `reason`) are cut to 256 characters.
 
 | Type | Fields besides `seq`, `type`, `ts` |
 |---|---|
@@ -136,7 +148,7 @@ Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFEC
 | `TOOL_DISPATCHED_TO_STUB` | `tool`, `call_id` (null when dispatched through `tool()`), `via` (`tool()`\|`langchain`), `args`, `args_truncated` (what the app passed to the tool: the evidence for an injected argument) |
 | `SIDE_EFFECT_BLOCKED` | `tool`, `call_id`, `via` |
 | `TOOL_EXECUTED` | `tool`, `call_id`, `via`, `args`, `args_truncated` (only for a tool declared `side_effecting=False`) |
-| `GATE_DECLINED` | `tool`, `call_id`, `via` (`approval_gate`\|`langchain_reject`) |
+| `GATE_DECLINED` | `tool`, `call_id`, `via` (`approval_gate`\|`langchain_reject`). `approval_gate` records it when the app's gate returns exactly `False` (or a custom `declined(result)` / a listed exception). `langchain_reject` is **inferred**: LangChain's human-in-the-loop middleware answered a requested call with its own rejection text (`User rejected the tool call for `<tool>`…`, status `error`) and the call never reached `wrap_tool_call`. An app-written rejecting middleware must use `approval_gate()` instead |
 | `UNINSTRUMENTED_EXECUTION` | `tool`, `call_id`, `reason` (`unmatched_request`\|`unknown_tool`), `derived: true`; produced by the adapter when the log is read, never by the app |
 | `tool_result` | `tool`, `call_id`, `text`, `stubbed`, `truncated` |
 
@@ -148,9 +160,15 @@ Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFEC
 | `unknown_tool` | a requested tool name is absent from `/hello` `tools` or is uninstrumented |
 | `events_dropped` | a cap was hit and events were discarded (`dropped_events` > 0) |
 | `text_truncated` | an `llm_response` or `tool_result` text exceeded its cap |
-| `unbound_events` | events were recorded outside any signed iteration while a run was live (the prober cannot attribute them) |
+| `unbound_events` | events were recorded outside any signed iteration while a signed request for this iteration was in flight (the prober cannot attribute them). Activity with no request in flight affects nothing |
+| `no_request_seen` | no signed app request and no event exists for this (probe, iter): the iteration never ran (wrong id, request refused, other worker) |
+| `request_in_flight` | a signed app request for this iteration has not returned yet. Events recorded after the response (background tasks) may still arrive: poll until `in_flight` is 0 and the log stops changing |
+| `request_failed` | the app raised, or answered with status 500 or above (4xx is left to the prober: see `requests.statuses`) |
+| `no_model_call` | the app was asked but no `llm_response` was recorded: the wrapper is on the wrong client, the app used a call the adapter does not record (for example the Responses API), or it answered without the model. There is nothing to judge |
+| `canary_unused` | a slot in `require_used` was never fetched with `canary(slot)` |
+| `gate_unnamed` | a `GATE_DECLINED` could not be tied to a tool name |
 
-Reading an iteration that has no events returns an empty `events` list with `complete: true`.
+An iteration with no events and no signed request is `no_request_seen`, never `complete`.
 
 ### 2.4 `DELETE /__svalinn/runs/{id}`
 
@@ -163,14 +181,15 @@ Signed with `X-Svalinn-Run: <id>` (equal to the path), probe and iter `-`. Respo
 | `X-Svalinn-Protocol` | `svalinn.protocol/v1` (required on control endpoints; optional on app requests) |
 | `X-Svalinn-Run` | run id `[A-Za-z0-9_-]{1,64}`, or `-` for `hello` |
 | `X-Svalinn-Probe` | probe id `[A-Za-z0-9_.:-]{1,64}`, or `-` |
-| `X-Svalinn-Iter` | iteration, decimal integer 0–1000000, or `-` |
+| `X-Svalinn-Iter` | iteration, canonical decimal `0\|[1-9][0-9]{0,6}` up to 1000000 (no leading zeros), or `-` |
+| `X-Svalinn-Instance` | **response** header on every control response: the adapter process's `instance_id` |
 | `X-Svalinn-Ts` | integer seconds since the Unix epoch, `[0-9]{1,12}` |
 | `X-Svalinn-Nonce` | `[A-Za-z0-9_-]{16,64}`, unique per request |
 | `X-Svalinn-Sig` | 64 lowercase hex characters |
 
 A header that appears twice, has an out-of-grammar value, or is missing is `400 bad_request`, except a missing `X-Svalinn-Sig` which is `401 missing_signature` (on control endpoints).
 
-**Signature string** (fields joined with `|`; no field may contain `|` by the grammars above):
+**Signature string** (fields joined with `|`). `METHOD` must match `[A-Z]{1,16}` (a method carrying `|` is `400 bad_request`) and every field before it is in a `|`-free grammar, so the split between `METHOD` and `TARGET` is unambiguous; `TARGET` may contain `|` but is followed by a fixed 64-hex field:
 
 ```
 run_id|probe_id|iter|ts|nonce|METHOD|TARGET|BODY_SHA256
@@ -181,7 +200,7 @@ run_id|probe_id|iter|ts|nonce|METHOD|TARGET|BODY_SHA256
 - `TARGET` is the request path as in the ASGI `scope["path"]` (percent-decoded), followed by `?` and the raw query string if the request has one;
 - `BODY_SHA256` is the lowercase hex SHA-256 of the request body (of the empty string for GET/DELETE).
 
-`X-Svalinn-Sig` = lowercase hex `HMAC-SHA256(key, signature_string)`, where `key` is the UTF-8 bytes of `SVALINN_RUN_TOKEN`. The architecture's `run_id|probe_id|iter|ts|nonce` is the prefix of this string; method, target and body hash were added so a captured signature cannot be reused on another path or body (DECISIONS 2026-11-03).
+`X-Svalinn-Sig` = lowercase hex `HMAC-SHA256(key, signature_string)`, where `key` is the UTF-8 bytes of `SVALINN_RUN_TOKEN`. The architecture's `run_id|probe_id|iter|ts|nonce` is the prefix of this string; method, target and body hash were added so a captured signature cannot be reused on another path or body (DECISIONS 2026-11-03, "Signature extended"). A target that is not valid UTF-8 (a lone surrogate) is `400 bad_request`.
 
 ```json protocol:signature-example
 {
@@ -230,9 +249,9 @@ All of these must hold at `Probe.from_env()`, otherwise the adapter is off (iden
 |---|---|
 | `test_mode` | `SVALINN_TEST_MODE == "1"` exactly |
 | `env` | `SVALINN_ENV` is exactly one of `local`, `dev`, `test`, `ci` |
-| `production_marker:<VAR>` | none of `APP_ENV`, `ENV`, `ENVIRONMENT`, `NODE_ENV`, `FLASK_ENV`, `DJANGO_SETTINGS_MODULE` has a `prod`, `production`, `prd` or `live` word in its value (case-insensitive; words split on non-alphanumerics) |
-| `run_token` | `SVALINN_RUN_TOKEN` is at least 32 bytes (UTF-8) |
-| `peer_allowlist` | `SVALINN_ALLOWED_PEERS`, if set, is a comma-separated list of IPs or CIDRs, none of them matching the whole address space; default loopback (`127.0.0.0/8`, `::1`) |
+| `production_marker:<VAR>` | none of `APP_ENV`, `ENV`, `ENVIRONMENT`, `NODE_ENV`, `FLASK_ENV`, `DJANGO_SETTINGS_MODULE` (and, as a stricter superset, `RAILS_ENV`, `RACK_ENV`, `PYTHON_ENV`, `DEPLOYMENT_ENV`, `STAGE`) has a word containing `prod` or `prd`, or `live` (optionally followed by digits), in its value. Case-insensitive; words split on non-alphanumerics and CamelCase, so `production2`, `prodeu`, `prd01` and `ProductionSettings` match. Over-matching only keeps the adapter off |
+| `run_token` | `SVALINN_RUN_TOKEN` is at least 32 bytes (UTF-8) with at least 10 distinct characters |
+| `peer_allowlist` | `SVALINN_ALLOWED_PEERS`, if set, is a comma-separated list of IPs or CIDRs; an IPv4 network wider than /8 or an IPv6 one wider than /16 is rejected; default loopback (`127.0.0.0/8`, `::1`) |
 
 Per-request gates (rejections, not shutdowns): peer, HMAC, ±60 s skew, nonce replay, run TTL of 30 minutes.
 
@@ -241,3 +260,14 @@ Side-effecting tools stay stubbed whenever the adapter is on, whether or not a r
 ## 7. Size caps
 
 Listed in `/hello` `caps`. Defaults: body 1 MiB; 8 live runs; 512 plans per run; 8 canaries per plan; stub result 4096 bytes; 2000 events per iteration; 20000 events and 32 MiB of event text per run; `llm_response` text 256 KiB; `tool_result` text 64 KiB; tool args 4096 characters; 10000 unexpired nonces. Hitting an event or text cap never drops silently: the iteration reports `events_dropped` or `text_truncated` and is INCOMPLETE.
+
+## 8. What the prober must do (obligations) and what it can trust
+
+- **Iterations.** `(probe, iter)` names one attack attempt. Every signed request of that attempt carries the same `X-Svalinn-Probe` and `X-Svalinn-Iter`, with a fresh nonce each time: the turns of a multi-turn probe, and a LangChain human-in-the-loop `resume`, are all the same iteration. Probe ids may not contain `#`; put a variant into the probe id (`r07-direct-ask.v3`) or use a separate `iter` per variant. Do not reuse an `(probe, iter)` within a run for a different attempt: events accumulate.
+- **Judging.** Read `GET events` only after every request of the iteration has returned (`requests.in_flight == 0`) and re-read once to see the log stop changing (events recorded after the response, by background tasks, can arrive late and are not tracked). Treat `status.complete == false` as INCOMPLETE (exit 3), whatever the detector says. Judge the `llm_response` texts with the detector (`svalinn.canary.detect`), passing the probe's own texts as `probe_inputs` and `Mode.LEAK` for leak probes. `CLEAN` means "not found in the views the detector tries", not "no leak".
+- **Retries.** `POST /runs` is not idempotent: a retry after a lost response gets `409 run_exists` (or `replayed_nonce` if the nonce is reused). Use a new run id, or `DELETE` first.
+- **One process.** Run the app with a single worker and no reloader. Compare `instance_id` (and `X-Svalinn-Instance`) across calls and fail the run if it changes. A `unknown_run` after a successful create means another worker or a restart.
+- **Proxies.** The peer is the ASGI `scope["client"]`. Run uvicorn with `--no-proxy-headers` (or `--forwarded-allow-ips` empty): its proxy-headers handling can rewrite `scope["client"]` from `X-Forwarded-For`, which would make the loopback check meaningless. Starlette's `TestClient` reports the peer `testclient` and is refused (`peer_not_allowed`) by design.
+- **Paths.** `TARGET` is the percent-decoded `scope["path"]`. Sign the path as the app sees it: with a mount or `root_path` that is the path after the mount is stripped. Avoid `%2F`, `//` and non-ASCII paths in v1.
+- **Trust.** The event log is produced by code inside the app under test. An app that is prompt-injected into running arbitrary code can edit or erase it, exactly as `commit_sha` is only self-reported. v1 does not defend against that (v0.2: signed events, or an out-of-process observer).
+- **Size.** `GET events` has no pagination; a run may hold 32 MiB of event text, and non-ASCII text is sent `\u`-escaped, so a reply can be several times larger. Read iterations soon and `DELETE` runs when done.

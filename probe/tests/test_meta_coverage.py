@@ -15,6 +15,7 @@ SECURITY_FILES = [
     "test_replay.py",
     "test_stubbing.py",
     "test_uninstrumented.py",
+    "test_iteration_evidence.py",
 ]
 
 
