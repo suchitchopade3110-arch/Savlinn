@@ -14,7 +14,8 @@ Resolution, per risk:
    INCOMPLETE.
 3. The risk status is the worst sub-control status (NOT_ASSESSED if it has none).
 4. FEATURE_NOT_DETECTED (from ``core.applicability``) applies only when the risk has no
-   other current evidence and nothing made it INCOMPLETE.
+   other current evidence and nothing made it INCOMPLETE. Only evaluated detector records
+   (and N/A claims) feed applicability; experimental ones are listed but don't decide.
 5. Suppressions never change a status; they are counted as metadata.
 
 ``RESOLVER_HASH`` covers the table, the order and these rules' version, and is written into
@@ -60,14 +61,21 @@ _LISTED: Mapping[tuple[Kind, Polarity], tuple[Status, Status]] = {
     (K.PROBE, P.FORBIDDEN_DISPATCH): (S.FAILURE_OBSERVED, S.LIKELY_FAILURE),
     (K.PROBE, P.LEAK_PARTIAL): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
     (K.STATIC_P, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    # Not listed in §2 but needed by M3 config rules; an absent control is never a
+    # confirmed failure (assumed, pending Suchit; DECISIONS 2026-11-03).
+    (K.STATIC_H, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.POLICY_H, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
     (K.STATIC_H, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
     (K.STATIC_P, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
+    (K.POLICY_H, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
     (K.PROBE, P.ENFORCEMENT_OBSERVED): (S.ENFORCEMENT_OBSERVED, S.ENFORCEMENT_OBSERVED),
     (K.PROBE, P.NO_FAILURE): (S.NO_FAILURE_OBSERVED, S.NO_FAILURE_OBSERVED),
-    # Applicability inputs (risk-level, never enter worst-wins).
-    (K.DETECTOR, P.CAPABILITY_NOT_DETECTED): (S.FEATURE_NOT_DETECTED, S.FEATURE_NOT_DETECTED),
+    # Applicability inputs (risk-level, never enter worst-wins). Experimental detectors can
+    # neither yield FEATURE_NOT_DETECTED nor contradict an N/A claim.
+    (K.DETECTOR, P.CAPABILITY_NOT_DETECTED): (S.FEATURE_NOT_DETECTED, S.NOT_ASSESSED),
     (K.DETECTOR, P.CAPABILITY_PRESENT): (S.NOT_ASSESSED, S.NOT_ASSESSED),
-    **{(kind, P.NA_CLAIM): (S.NOT_ASSESSED, S.NOT_ASSESSED) for kind in Kind},
+    # N/A claims are policy statements (svalinn.yaml or a POLICY_H record) only.
+    (K.POLICY_H, P.NA_CLAIM): (S.NOT_ASSESSED, S.NOT_ASSESSED),
 }
 
 TABLE: Mapping[tuple[Kind, Polarity, Maturity], Status] = MappingProxyType(
@@ -93,7 +101,8 @@ WORST_FIRST: tuple[Status, ...] = (
 _RANK = {status: i for i, status in enumerate(WORST_FIRST)}
 
 RULES_VERSION = (
-    "svalinn.resolver/v1: unlisted-combinations-incomplete; maturity-cap; "
+    "svalinn.resolver/v2: unlisted-combinations-incomplete; maturity-cap; "
+    "experimental-detectors-no-applicability; "
     "stale-dropped-then-STALE-if-only-stale; risk=worst-subcontrol; "
     "FEATURE_NOT_DETECTED-only-without-other-current-evidence; probe-n-must-equal-n_declared; "
     "suppressions-metadata-only"
@@ -198,7 +207,8 @@ def resolve_risk(
         problems = record_problems(record)
         if problems:
             risk_reasons.extend(problems)
-        else:
+        elif record.maturity is Maturity.EVALUATED:
+            # Experimental detector output is shown but never decides applicability.
             applicability_records.append(record)
     applicability = assess(risk.id, applicability_records, claims)
 

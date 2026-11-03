@@ -2,11 +2,14 @@
 
 A fingerprint survives line shifts: SHA-256 over (tool name, rule or probe id, risk id,
 sub-control id, repo-relative path, whitespace-normalised matched snippet), never the line
-number. A baseline (``svalinn.baseline/v1``) is the set of finding fingerprints from an
-earlier report plus the resolver hash and tool versions it was produced with.
+number. A baseline (``svalinn.baseline/v1``) holds only the fingerprints of *gating*
+findings (verified error FAILURE_OBSERVED) from an earlier report, plus the resolver hash,
+register digest and tool versions it was produced with. Storing only gating findings means a
+finding that was a LIKELY_FAILURE or a warning in the baseline still fails the gate once it
+becomes a verified error (a partial leak turning into a full leak, say).
 
-``svalinn diff`` refuses to compare (INCOMPLETE, exit 3) when the resolver hash differs, or
-when a tool present in both runs has a different version or ruleset hash.
+``svalinn diff`` refuses to compare (INCOMPLETE, exit 3) when the resolver hash or register
+digest differs, or when a tool present in both runs has a different version or ruleset hash.
 """
 
 from __future__ import annotations
@@ -62,6 +65,7 @@ class Baseline(BaseModel):
 
     schema_: Literal["svalinn.baseline/v1"] = Field(alias="schema", default="svalinn.baseline/v1")
     resolver_hash: Hex64
+    register_digest: Hex64
     tools: Annotated[tuple[ToolRef, ...], Field(max_length=256)]
     fingerprints: Annotated[tuple[Hex64, ...], Field(max_length=MAX_FINGERPRINTS)]
     source_stamp: Hex64 | None = None
@@ -86,10 +90,15 @@ class Baseline(BaseModel):
 
 
 def make_baseline(
-    resolver_hash: str, tools: tuple[ToolRef, ...], fingerprints: set[str], source_stamp: str
+    resolver_hash: str,
+    register_digest: str,
+    tools: tuple[ToolRef, ...],
+    fingerprints: set[str],
+    source_stamp: str,
 ) -> Baseline:
     return Baseline(
         resolver_hash=resolver_hash,
+        register_digest=register_digest,
         tools=tuple(sorted(tools, key=lambda t: t.name)),
         fingerprints=tuple(sorted(fingerprints)),
         source_stamp=source_stamp,
@@ -114,12 +123,14 @@ def parse_baseline_bytes(raw: bytes, what: str = "baseline") -> Baseline:
 
 
 def comparability_problems(
-    baseline: Baseline, resolver_hash: str, tools: tuple[ToolRef, ...]
+    baseline: Baseline, resolver_hash: str, register_digest: str, tools: tuple[ToolRef, ...]
 ) -> list[str]:
     """Reasons the current run can't be compared with ``baseline`` (empty = comparable)."""
     problems = []
     if baseline.resolver_hash != resolver_hash:
         problems.append("resolver hash differs from the baseline's")
+    if baseline.register_digest != register_digest:
+        problems.append("risk register differs from the baseline's")
     old = {t.name: t for t in baseline.tools}
     for tool in tools:
         prev = old.get(tool.name)

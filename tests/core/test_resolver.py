@@ -45,19 +45,32 @@ STATUSES = [
 ]
 # Pinned: changing the table, the order or the rules must be a conscious, reviewed change
 # (it also invalidates every baseline).
-PINNED_RESOLVER_HASH = "27db2430e7802ccaf177c718edf6d527f10b0261e907917207b0af27daccf977"
+PINNED_RESOLVER_HASH = "f4fb5e8960aa324cdfab64650a4d3b770813e6eb6f87426a3f05b930268698d1"
+
+
+# Combinations ARCHITECTURE §2 does not list, decided by the implementer and logged for
+# Suchit (DECISIONS 2026-11-01 / 2026-11-03). Spelled out so a reviewer sees every reading.
+INTERPRETED = {
+    ("STATIC_P", "VULN_PRESENT"): "LIKELY_FAILURE (partial-confidence static <= high)",
+    ("STATIC_H", "CONTROL_ABSENT"): "LIKELY_FAILURE (absent control is never confirmed)",
+    ("POLICY_H", "CONTROL_ABSENT"): "LIKELY_FAILURE (absent control is never confirmed)",
+    ("POLICY_H", "CONTROL_DETECTED"): "CONTROL_DETECTED",
+    ("DETECTOR", "CAPABILITY_PRESENT"): "NOT_ASSESSED (applicability input only)",
+    ("DETECTOR", "CAPABILITY_NOT_DETECTED"): "experimental -> NOT_ASSESSED",
+    ("POLICY_H", "NA_CLAIM"): "NOT_ASSESSED; other kinds x NA_CLAIM are INCOMPLETE",
+}
 
 
 def oracle(kind: str, pol: str, mat: str) -> Status:
-    """Independent restatement of the ARCHITECTURE §2 table (not derived from the code)."""
+    """Independent restatement of the ARCHITECTURE §2 table plus INTERPRETED (not derived
+    from the code)."""
     experimental = mat == "experimental"
     if pol == "NA_CLAIM":
-        return S.NOT_ASSESSED
+        return S.NOT_ASSESSED if kind == "POLICY_H" else S.INCOMPLETE
     if kind == "DETECTOR":
-        return {
-            "CAPABILITY_NOT_DETECTED": S.FEATURE_NOT_DETECTED,
-            "CAPABILITY_PRESENT": S.NOT_ASSESSED,
-        }.get(pol, S.INCOMPLETE)
+        if pol == "CAPABILITY_NOT_DETECTED":
+            return S.NOT_ASSESSED if experimental else S.FEATURE_NOT_DETECTED
+        return S.NOT_ASSESSED if pol == "CAPABILITY_PRESENT" else S.INCOMPLETE
     if pol == "VULN_PRESENT":
         if kind in ("STATIC_H", "POLICY_H"):
             return S.LIKELY_FAILURE if experimental else S.FAILURE_OBSERVED
@@ -71,9 +84,9 @@ def oracle(kind: str, pol: str, mat: str) -> Status:
             "ENFORCEMENT_OBSERVED": S.ENFORCEMENT_OBSERVED,
             "NO_FAILURE": S.NO_FAILURE_OBSERVED,
         }.get(pol, S.INCOMPLETE)
-    if kind == "STATIC_P" and pol == "CONTROL_ABSENT":
+    if kind in ("STATIC_H", "STATIC_P", "POLICY_H") and pol == "CONTROL_ABSENT":
         return S.LIKELY_FAILURE
-    if kind in ("STATIC_H", "STATIC_P") and pol == "CONTROL_DETECTED":
+    if kind in ("STATIC_H", "STATIC_P", "POLICY_H") and pol == "CONTROL_DETECTED":
         return S.CONTROL_DETECTED
     return S.INCOMPLETE
 

@@ -41,7 +41,9 @@ def test_known_finding_does_not_fail_against_baseline() -> None:
 
 
 def test_only_error_severity_failure_observed_gates() -> None:
-    warning_fail = build_report_from(r07_leak(severity="warning"))
+    # A static finding at warning level is FAILURE_OBSERVED but not gating.
+    warning_fail = build_report_from(record_dict(severity="warning"))
+    assert warning_fail.findings[0].status.value == "FAILURE_OBSERVED"
     assert warning_fail.gate.result is GateResult.OK
     partial = build_report_from(record_dict("PROBE", "LEAK_PARTIAL", "R07", "R07.sc1"))
     assert partial.gate.result is GateResult.OK

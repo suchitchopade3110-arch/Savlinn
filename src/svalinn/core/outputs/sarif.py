@@ -16,6 +16,7 @@ from urllib.parse import quote
 from svalinn import __version__
 from svalinn.core import escape as _escape
 from svalinn.core import redact as _redact
+from svalinn.core.canonical import digest
 from svalinn.core.evidence import Severity, Status
 from svalinn.core.gate import GateResult
 from svalinn.core.report import Report
@@ -24,6 +25,7 @@ from svalinn.core.resolver import record_status
 SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 INFORMATION_URI = "https://github.com/suchitchopade3110-arch/savlinn"
 MAX_RESULTS = 1000
+SARIF_IDENTITY_VERSION = "svalinn.sarif-identity/v1"
 MAX_LOCATIONS_PER_RESULT = 10
 MAX_MESSAGES_PER_RESULT = 5
 
@@ -104,8 +106,14 @@ def render(
                     }
                 },
             }
-            if failing:
-                result["partialFingerprints"] = {"svalinnFinding/v1": failing[0].fingerprint}
+            # Alert identity is the sub-control (one result per sub-control), so a new finding
+            # under it doesn't churn code-scanning alerts; finding fingerprints are listed.
+            result["partialFingerprints"] = {
+                "svalinnSubcontrol/v1": digest([SARIF_IDENTITY_VERSION, sc.id])
+            }
+            result["properties"]["svalinn"]["finding_fingerprints"] = [
+                f.fingerprint for f in failing
+            ]
             if locations:
                 result["locations"] = locations
             results.append(result)

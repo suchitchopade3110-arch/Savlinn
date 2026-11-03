@@ -33,6 +33,7 @@ from svalinn.core.evidence import (
     ImageDigest,
     IncompleteMarker,
     Kind,
+    Maturity,
     Polarity,
     RedactedStr,
     RiskId,
@@ -42,7 +43,7 @@ from svalinn.core.evidence import (
     SubcontrolId,
     describe_validation_error,
 )
-from svalinn.core.gate import Decision, GateResult, decide
+from svalinn.core.gate import Decision, GateResult, ReasonCode, decide, gating
 from svalinn.core.register import Register
 from svalinn.core.resolver import (
     RESOLVER_HASH,
@@ -131,6 +132,7 @@ class Summary(_Frozen):
     channels_observed: tuple[str, ...]
     contradictions: tuple[RiskId, ...]
     stale_evidence: tuple[Hex64, ...]
+    stale_markers: int
     suppressions: int
 
 
@@ -139,9 +141,18 @@ class BaselineRef(_Frozen):
     resolver_hash: Hex64
 
 
+class GateDetail(_Frozen):
+    code: ReasonCode
+    text: str
+    risk_id: RiskId | None
+    subcontrol_id: SubcontrolId | None
+    fingerprint: Hex64 | None
+
+
 class Gate(_Frozen):
     result: GateResult
     reasons: tuple[str, ...]
+    details: tuple[GateDetail, ...]
     new_findings: tuple[Hex64, ...]
     baseline: BaselineRef | None
 
@@ -220,7 +231,13 @@ def _merge(files: Sequence[EvidenceFile]) -> tuple[list[Evidence], list[Incomple
     markers: dict[str, IncompleteMarker] = {}
     for f in files:
         for record in f.records:
-            records[record.id] = record
+            # Same id = same observation; keep the earliest so file order can't change bytes.
+            prev = records.get(record.id)
+            if prev is None or (record.observed_at, record.model_dump_json()) < (
+                prev.observed_at,
+                prev.model_dump_json(),
+            ):
+                records[record.id] = record
         for marker in f.incomplete:
             markers[digest(marker.model_dump(mode="json"))] = marker
     return (
@@ -251,9 +268,14 @@ def _check_ids(
 
 
 def _target_commit(
-    records: list[Evidence], commit: str | None, allow_sha_mismatch: bool
+    records: list[Evidence],
+    markers: list[IncompleteMarker],
+    commit: str | None,
+    allow_sha_mismatch: bool,
 ) -> str | None:
-    shas = sorted({r.subject.commit_sha for r in records})
+    shas = sorted(
+        {r.subject.commit_sha for r in records} | {m.commit_sha for m in markers if m.commit_sha}
+    )
     if commit is not None:
         if any(s != commit for s in shas) and not allow_sha_mismatch:
             raise UsageError(
@@ -344,7 +366,11 @@ def _capability_profile(current: list[Evidence]) -> dict[Capability, CapabilityS
     rank = {"present": 0, "withheld": 1, "not_detected": 2}
     profile: dict[Capability, CapabilityState] = {}
     for record in current:
-        if record.kind is not Kind.DETECTOR or record.coverage is None:
+        if (
+            record.kind is not Kind.DETECTOR
+            or record.coverage is None
+            or record.maturity is not Maturity.EVALUATED
+        ):
             continue
         state: CapabilityState
         if record.polarity is Polarity.CAPABILITY_PRESENT:
@@ -359,7 +385,9 @@ def _capability_profile(current: list[Evidence]) -> dict[Capability, CapabilityS
     return dict(sorted(profile.items()))
 
 
-def _summary(rows: tuple[Row, ...], current: list[Evidence], stale: list[Evidence]) -> Summary:
+def _summary(
+    rows: tuple[Row, ...], current: list[Evidence], stale: list[Evidence], stale_markers: int
+) -> Summary:
     counts = {status: 0 for status in Status}
     for row in rows:
         counts[row.status] += 1
@@ -380,6 +408,7 @@ def _summary(rows: tuple[Row, ...], current: list[Evidence], stale: list[Evidenc
         channels_observed=tuple(sorted({c for r in rows for c in r.channels_observed})),
         contradictions=tuple(r.risk_id for r in rows if r.flags.contradicted),
         stale_evidence=tuple(sorted(r.id for r in stale)),
+        stale_markers=stale_markers,
         suppressions=sum(r.suppressions for r in rows),
     )
 
@@ -415,19 +444,21 @@ def build_report(
     for claim in claims:
         if claim.risk_id not in {r.id for r in register.risks}:
             raise IncompleteError(f"svalinn.yaml: unknown risk id {claim.risk_id}")
-    target = _target_commit(records, commit, allow_sha_mismatch)
+    target = _target_commit(records, markers, commit, allow_sha_mismatch)
     current = [r for r in records if target is None or r.subject.commit_sha == target]
     stale = [r for r in records if target is not None and r.subject.commit_sha != target]
+    live_markers = [m for m in markers if m.commit_sha is None or m.commit_sha == target]
+    image = _image_digest(current, image_digest)
 
-    results = [resolve_risk(risk, current, stale, markers, claims) for risk in register.risks]
+    results = [resolve_risk(risk, current, stale, live_markers, claims) for risk in register.risks]
     rows = tuple(_row(register, res) for res in results)
     findings = _findings(current)
     tools = tools_of(current)
     if baseline is not None:
-        problems = comparability_problems(baseline, RESOLVER_HASH, tools)
+        problems = comparability_problems(baseline, RESOLVER_HASH, register.digest, tools)
         if problems:
             raise IncompleteError("refusing to compare with the baseline: " + "; ".join(problems))
-    run_reasons = [f"{m.tool}: {m.reason.value}" for m in markers if m.risk_id is None]
+    run_reasons = run_incomplete_reasons(live_markers, current)
     decision = decide(
         rows, run_reasons, findings, frozenset(baseline.fingerprints) if baseline else None
     )
@@ -437,7 +468,7 @@ def build_report(
         "generated_at": timestamp or generated_at(),
         "subject": Subject(
             commit_sha=target,
-            image_digest=image_digest,
+            image_digest=image,
             config_hash=config.digest if config is not None else None,
             register_digest=register.digest,
             rule_pack_digest=digest([t.model_dump(mode="json") for t in tools]),
@@ -446,13 +477,43 @@ def build_report(
         "resolver_hash": RESOLVER_HASH,
         "rows": [r.model_dump(mode="json") for r in rows],
         "findings": [f.model_dump(mode="json") for f in findings],
-        "summary": _summary(rows, current, stale).model_dump(mode="json"),
+        "summary": _summary(rows, current, stale, len(markers) - len(live_markers)).model_dump(
+            mode="json"
+        ),
         "gate": _gate_section(decision, baseline).model_dump(mode="json"),
-        "incomplete": [m.model_dump(mode="json") for m in markers],
+        "incomplete": [m.model_dump(mode="json") for m in live_markers],
         "evidence": [r.to_json_dict() for r in records],
     }
     body["stamp"] = _stamp.stamp_for(body)
     return Report.model_validate(body)
+
+
+NO_CURRENT_EVIDENCE = "no current evidence: nothing was assessed"
+
+
+def run_incomplete_reasons(
+    markers: Sequence[IncompleteMarker], current: Sequence[Evidence]
+) -> list[str]:
+    """Run-level INCOMPLETE reasons: producer markers without a risk, or no evidence at all.
+
+    An empty or all-stale run is INCOMPLETE rather than OK: a mis-wired CI step that feeds no
+    evidence must never pass by default (N4).
+    """
+    reasons = [f"{m.tool}: {m.reason.value}" for m in markers if m.risk_id is None]
+    if not current and not markers:
+        reasons.append(NO_CURRENT_EVIDENCE)
+    return reasons
+
+
+def _image_digest(current: list[Evidence], cli_value: str | None) -> str | None:
+    seen = sorted({r.subject.image_digest for r in current if r.subject.image_digest})
+    if cli_value is not None:
+        if seen and seen != [cli_value]:
+            raise UsageError("--image-digest disagrees with the image digest in the evidence")
+        return cli_value
+    if len(seen) > 1:
+        raise IncompleteError("current evidence names several scanner image digests")
+    return seen[0] if seen else None
 
 
 def _gate_section(decision: Decision, baseline: Baseline | None) -> Gate:
@@ -465,6 +526,16 @@ def _gate_section(decision: Decision, baseline: Baseline | None) -> Gate:
     return Gate(
         result=decision.result,
         reasons=decision.reasons,
+        details=tuple(
+            GateDetail(
+                code=d.code,
+                text=d.text,
+                risk_id=d.risk_id,
+                subcontrol_id=d.subcontrol_id,
+                fingerprint=d.fingerprint,
+            )
+            for d in decision.details
+        ),
         new_findings=decision.new_findings,
         baseline=ref,
     )
@@ -486,18 +557,22 @@ def report_to_baseline(report: Report) -> Baseline:
 
     return make_baseline(
         report.resolver_hash,
+        report.subject.register_digest,
         report.subject.tools,
-        {f.fingerprint for f in report.findings},
+        {f.fingerprint for f in report.findings if gating(f)},
         report.stamp.digest,
     )
 
 
 def diff(baseline: Baseline, report: Report) -> Decision:
     """Re-decide ``report``'s gate against ``baseline`` (refuses if not comparable)."""
-    problems = comparability_problems(baseline, report.resolver_hash, report.subject.tools)
+    problems = comparability_problems(
+        baseline, report.resolver_hash, report.subject.register_digest, report.subject.tools
+    )
     if report.resolver_hash != RESOLVER_HASH:
         problems.append("report was produced by a different resolver than this svalinn")
     if problems:
         raise IncompleteError("refusing to compare with the baseline: " + "; ".join(problems))
-    run_reasons = [f"{m.tool}: {m.reason.value}" for m in report.incomplete if m.risk_id is None]
+    current = [e for e in report.evidence if e.id not in set(report.summary.stale_evidence)]
+    run_reasons = run_incomplete_reasons(report.incomplete, current)
     return decide(report.rows, run_reasons, report.findings, frozenset(baseline.fingerprints))

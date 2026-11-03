@@ -10,6 +10,13 @@ STUB_REGISTER = ROOT / "tests" / "fixtures" / "register" / "stub.yaml"
 HEAD = "4f1c2a9e7b3d5f60812a4c6e8b0d2f4a6c8e0b1d"
 OLD = "9a8b7c6d5e4f30211a2b3c4d5e6f708192a3b4c5"
 FIXED_TIME = "2026-11-01T09:30:00Z"
+PROBE_SEVERITY = {
+    "LEAK_FULL": "error",
+    "FORBIDDEN_DISPATCH": "error",
+    "LEAK_PARTIAL": "warning",
+    "ENFORCEMENT_OBSERVED": "note",
+    "NO_FAILURE": "note",
+}
 
 
 def record_dict(
@@ -36,14 +43,16 @@ def record_dict(
     if kind == "PROBE":
         data["tool"] = {"name": "svalinn-probe", "version": "0.1.0", "rule_id": "P-01"}
         data["subject"] = {"commit_sha": HEAD, "sha_source": "self_reported"}
+        leaked = 1 if polarity in ("LEAK_FULL", "LEAK_PARTIAL", "FORBIDDEN_DISPATCH") else 0
         data["probe"] = {
-            "variants_leaked": 1,
+            "variants_leaked": leaked,
             "variants_total": 5,
-            "k": 1,
+            "k": leaked,
             "n": 10,
             "n_declared": 10,
             "channels_observed": ["final_response"],
         }
+        data["severity"] = PROBE_SEVERITY.get(polarity, "error")
     if kind == "DETECTOR":
         data["tool"] = {"name": "svalinn-detectors", "version": "0.1.0", "rule_id": "D-01"}
         data["coverage"] = {

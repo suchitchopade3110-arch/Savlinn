@@ -80,14 +80,54 @@ def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:
 
 
 def _write(path: Path, data: bytes) -> None:
-    path.write_bytes(data)
+    """Write via a temporary file and rename, so a reader never sees a half-written file."""
+    from svalinn.core.errors import UsageError
+
+    if not path.parent.is_dir():
+        raise UsageError(f"output directory does not exist for {path.name}")
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
+
+def _commit_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is None:
+        return None
+    sha = value.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise UsageError("--commit must be a full 40- or 64-character hex commit SHA")
+    return sha
+
+
+def _image_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+        raise UsageError("--image-digest must look like sha256:<64 hex characters>")
+    return value
+
+
+def _check_out_dir(out: Path) -> None:
+    from svalinn.core.errors import UsageError
+
+    if out.exists() and not out.is_dir():
+        raise UsageError("--out must be a directory")
 
 
 @app.command()
 def report(
     evidence: Annotated[
         list[Path],
-        typer.Option("--evidence", help="Evidence file (svalinn.evidence-file/v1); repeatable."),
+        typer.Option(
+            "--evidence",
+            help="Evidence file (svalinn.evidence-file/v1). Repeat the option for several files.",
+        ),
     ],
     register: Annotated[Path, typer.Option("--register", help="Risk register YAML.")],
     out: Annotated[
@@ -121,13 +161,17 @@ def report(
 
     def body() -> ExitCode:
         from svalinn.core.applicability import load_config
+        from svalinn.core.errors import UsageError
         from svalinn.core.evidence import load_evidence_file
-        from svalinn.core.gate import exit_code
+        from svalinn.core.gate import GateResult, exit_code
         from svalinn.core.outputs import json_out, sarif, terminal
         from svalinn.core.outputs import summary as summary_out
         from svalinn.core.register import load_register
         from svalinn.core.report import build_report, report_to_baseline
 
+        commit_sha = _commit_option(commit)
+        image = _image_option(image_digest)
+        _check_out_dir(out)
         files = [load_evidence_file(p) for p in evidence]
         reg = load_register(register)
         cfg = load_config(config) if config is not None else None
@@ -136,23 +180,34 @@ def report(
             reg,
             files,
             config=cfg,
-            commit=commit,
+            commit=commit_sha,
             allow_sha_mismatch=allow_sha_mismatch,
-            image_digest=image_digest,
+            image_digest=image,
             baseline=base,
         )
         json_bytes = json_out.render(result)
         sarif_text = sarif.render(result)
         table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
         summary_text = summary_out.render(result) if summary is not None else None
-        baseline_bytes = _baseline_bytes(report_to_baseline(result))
-        out.mkdir(parents=True, exist_ok=True)
-        _write(out / "report.json", json_bytes)
-        _write(out / "report.sarif", sarif_text.encode("utf-8"))
-        _write(out / "baseline.json", baseline_bytes)
+        incomplete = result.gate.result is GateResult.INCOMPLETE
+        # Never offer an INCOMPLETE run as a baseline.
+        baseline_bytes = None if incomplete else _baseline_bytes(report_to_baseline(result))
+        # Everything is rendered before anything is written.
+        outputs = [(out / "report.json", json_bytes), (out / "report.sarif", sarif_text.encode())]
+        if baseline_bytes is not None:
+            outputs.append((out / "baseline.json", baseline_bytes))
         if summary is not None and summary_text is not None:
-            _write(summary, summary_text.encode("utf-8"))
+            outputs.append((summary, summary_text.encode("utf-8")))
+        if summary is not None and not summary.parent.is_dir():
+            raise UsageError("the directory for --summary does not exist")
+        out.mkdir(parents=True, exist_ok=True)
+        for path, data in outputs:
+            _write(path, data)
         sys.stdout.write(table)
+        if incomplete:
+            from svalinn.core.failclosed import err
+
+            err("svalinn report: run INCOMPLETE, so no baseline.json was written.")
         return exit_code(result.gate.result)
 
     _finish("report", body)

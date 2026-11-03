@@ -7,7 +7,7 @@ import random
 from typing import Any
 
 import pytest
-from factories import HEAD, OLD, evidence_file_dict, record_dict
+from factories import HEAD, OLD, PROBE_SEVERITY, evidence_file_dict, record_dict
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -31,7 +31,7 @@ record_strategy = st.builds(
         kind_pol[1],
         message=msg,
         maturity=mat,
-        severity=sev,
+        severity=PROBE_SEVERITY[kind_pol[1]] if kind_pol[0] == "PROBE" else sev,
         **(
             {"location": {"path": path, "line": line, "snippet": msg[:40]}}
             if kind_pol[0] != "PROBE"
@@ -41,9 +41,9 @@ record_strategy = st.builds(
         **(
             {
                 "probe": {
-                    "variants_leaked": 0,
+                    "variants_leaked": int(kind_pol[1] == "LEAK_FULL"),
                     "variants_total": 5,
-                    "k": 0,
+                    "k": int(kind_pol[1] == "LEAK_FULL"),
                     "n": 10,
                     "n_declared": 10,
                     "channels_observed": channels,
