@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-01.
+Last updated: 2026-11-03.
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -9,12 +9,15 @@ Last updated: 2026-11-01.
 - M0.6 labelling plan (single-labeller fallback, recorded during planning).
 - M0.4 tool facts (PR #1, gate at 66b10d6): `make facts` harness, F1–F8 checked. Facts Confirmed 2 / Different 6 / Could not check 0 (sub-checks 40 / 14 / 0). Results: `facts/M0.4-results.md`.
 
+- M1 core engine, pass 1 (draft PR #2, branch `peakskill/m1-core-engine`): evidence schema and hashing, stub register, resolver, applicability, report, JSON/SARIF/terminal/summary outputs, stamp and `verify`, redaction, baseline/`diff`/gate, fail-closed CLI, security meta-tests and CI job `meta`, hand-written example. B1-B12 recorded in TASKS (11 Verified, B4 Partially verified: GitHub UI rendering not checked).
+
 ## In progress
+- M1 gate: independent design/interface review and independent security review (B13). PR stays draft until they are done and every blocker/major is fixed.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. **M1 core engine** on a stub register: goal `goals/M1-core-engine.md`, handed over via `HANDOVER.md` (branch `peakskill/m1-core-engine`).
-2. Suchit: confirm or override the two status placements assumed in the M1 goal (STALE rank; FEATURE_NOT_DETECTED only without other evidence).
+1. Finish the M1 gate (reviews, fixes), mark PR #2 ready.
+2. Suchit: answer the M1 questions under Blockers before M2 starts.
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).
 
@@ -29,6 +32,11 @@ Last updated: 2026-11-01.
 
 ## Blockers
 - M0.3: workbook export not in the repo.
+- Questions for Suchit from M1 (each assumed and logged in DECISIONS, "M1 core engine"; none blocks merging M1, all should be settled before M2 emits evidence):
+  1. STALE ranks between LIKELY_FAILURE and NOT_ASSESSED, and FEATURE_NOT_DETECTED applies only when a risk has no other current evidence (goal item 2). *Recommendation: accept.*
+  2. Evidence sub-fields added beyond ARCHITECTURE §2 (`tool.rule_id`, `message`, `excerpt`, `location`, `coverage`, `suppression`, `subject.dirty`) and the evidence-file wrapper with `incomplete` markers. *Recommendation: accept; M2/M3 need them.*
+  3. The maturity cap lowers only FAILURE_OBSERVED (as the plan says). Should experimental evidence also be barred from the "good" statuses (CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED, FEATURE_NOT_DETECTED)? *Recommendation: yes, cap them to NOT_ASSESSED in M2 before any experimental probe exists; changes the resolver hash.*
+  4. Known redaction gaps (lowercase-only random keys, tokens with fewer than 2 digits or 2 capitals, 40/64-hex secrets). *Recommendation: accept for v0.1; revisit with M2.7's raw store.*
 - M0.5: waiting on the course's answer.
 
 ## Follow-ups for Suchit (repo settings, not code)
@@ -44,4 +52,7 @@ Last updated: 2026-11-01.
 | M0.4 A1–A6 | Verified (TASKS acceptance checklist) |
 | M0.4 F7.1–F7.3 GitHub UI rendering / real fork PR | Checked against docs source only; runtime check owned by M1.4, M5.2 |
 | M0.2 NOTICE sources | Untested (not written yet; F8 licence table ready) |
-| Everything from M1 on | Untested |
+| M1 B1-B3, B5-B12 | Verified (TASKS acceptance checklist) |
+| M1 B4 | Partially verified (schema-valid and escaped; GitHub UI rendering not checked) |
+| M1 B13 reviews | In progress |
+| Everything from M2 on | Untested |

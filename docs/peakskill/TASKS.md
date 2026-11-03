@@ -1,10 +1,11 @@
 # Svalinn v0.1 — Tasks (rev 4: trust boundary first)
 
 ## Status block
-- Phase: 5 (implementation). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M0** · Pass: 1 · Attempts: none failing · Last verified commit: see Gate table
-- M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1, 2026-11-01; 1 pass, no failing check left open) · M0.2 Partially verified (licence files in place; NOTICE sources pending M0.3/M0.5; F8 licence table ready for it) · M0.6 done (planning) · M0.3, M0.5 not started
-- Next task: **M1 core engine** on a stub register, handed to an autonomous builder via `HANDOVER.md` → `goals/M1-core-engine.md` (branch `peakskill/m1-core-engine`). M0.3 (workbook export) and M0.5 (course answer) stay open and can land any time; M1.8 workbook mode waits on M0.5.
+- Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
+- Current milestone: **M1 core engine** (`goals/M1-core-engine.md`, branch `peakskill/m1-core-engine`, draft PR #2) · Pass: 1 of 5 · Attempts: none failing (two lint/test fixes during the pass, none on a failing criterion) · Last verified commit: see Gate table
+- M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
+- M1 progress: M1.1-M1.7 and M1.9 implemented with tests (B1-B12, acceptance checklist below); M1.8 Not started (blocked on M0.5); B13 independent reviews in progress.
+- Next task: finish the M1 gate (independent design + security reviews, fix blockers/majors), then **M2 probe harness**. Before M2 starts, Suchit decides the STALE and FEATURE_NOT_DETECTED placements and the other "assumed, pending Suchit" items (PROGRESS, Blockers / questions).
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -32,7 +33,7 @@ Gate: own review (mechanical, disclosed as not independent).
 | M1.5 | Stamp + `svalinn verify` + exit codes (0 / 1 gate / 3 incomplete) | Identical bytes ×3; one-byte edit fails verify | `pytest tests/core/test_stamp.py` |
 | M1.6 | Redaction at capture + report excerpts/hashes | Planted `sk-`/`gsk_`/`AKIA`/URL creds absent from every sink; canaries preserved; verdict recompute from stored evidence identical | `pytest tests/security/test_redaction.py` |
 | M1.7 | Baseline + diff + gate | Gate fires only on new verified error findings, incl. an R07 (weight 1) leak; experimental evidence never fails it | `pytest tests/core/test_diff.py tests/core/test_gate.py` |
-| M1.8 | Workbook mode (only if M0.5 = yes) | Golden 52.1 / 19.0 and sub-scores | `pytest tests/core/test_workbook.py` |
+| M1.8 | Workbook mode (only if M0.5 = yes) — **Not started (blocked on M0.5)** | Golden 52.1 / 19.0 and sub-scores | `pytest tests/core/test_workbook.py` |
 | M1.9 | Security meta-tests | Each security test also runs with its control monkeypatched off and must fail; CI lists any that stay green | `pytest tests/security --meta` |
 Gate: independent review (data model + public interfaces).
 
@@ -105,6 +106,19 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.4 A4 every Different reflected in the plan and DECISIONS; product-direction changes raised | 7 plan changes in ARCHITECTURE §4/§5.1, REQUIREMENTS F6, SECURITY-REVIEW T8/T9/T12/T14, TASKS M1.4/M2.3/M2.10/M3.1/M3.4/M3.5/M3.7; DECISIONS "M0.4 tool facts"; none changes product direction | Verified |
 | M0.4 A5 SECURITY-REVIEW "Not checked" cleared or owned | all 6 items checked (4 by running, 2 against GitHub's docs source); runtime follow-ups owned by M1.4, M5.2, M3.7, v0.2 | Verified |
 | M0.4 A6 `make check` passes; `src/`, `probe/src/` unchanged | `make check` exit 0 (ruff, mypy 11 files, 53 passed); `git diff --stat main -- src probe/src` empty; CI run 41316566194 green (4 jobs) | Verified |
+| M1 B1 evidence round-trips; id stable under field reordering and whitespace (property-tested) | `pytest tests/core/test_evidence.py`: 24 passed (hypothesis `ci` profile, derandomized, 200 examples per property: round-trip, reorder + whitespace, capture idempotence; supplied-id mismatch, 15 malformed-record cases, caps) | Verified |
+| M1 B2 exhaustive kind x polarity x maturity table; no PASS in `src/`; maturity cap; worst-wins order | `pytest tests/core/test_resolver.py`: 148 passed (132 combinations generated from the enums vs an independent oracle; frozen vocabularies; pinned resolver hash `27db2430…`; PASS grep over `src/`; experimental/Bandit never FAILURE_OBSERVED; pairwise order incl. STALE) | Verified |
+| M1 B3 N/A claim can't yield FEATURE_NOT_DETECTED (typed); importlib / `__import__` / entry-point fixtures withhold it; contradiction fails gate | `pytest tests/core/test_applicability.py`: 16 passed (mypy `--strict` rejects passing `ClaimedNotApplicable`; runtime guards; 7 withholding fixtures; contradiction via config and via NA_CLAIM record → gate failed) | Verified |
+| M1 B4 SARIF validates against 2.1.0; untrusted text only in `message.text`, Markdown stripped, `[` `]` escaped; result cap | `pytest tests/core/test_outputs.py tests/security/test_sarif.py`: 7 + 3 passed (Draft-4 validation against the pinned OASIS schema, SHA-256 `c3b4bb2d…`; hostile title/message/snippet/excerpt/path; cap with truncation note). GitHub UI rendering not checked (needs code-scanning upload) | Partially verified |
+| M1 B5 terminal and job summary escape ANSI/control chars and rich markup; summary escapes Markdown and `::` | `pytest tests/security/test_terminal_escape.py tests/security/test_summary_escape.py`: 3 passed (CSI, OSC 8, C1, bidi, BEL/CR; `[bold]`, `[link=…]` literal; `::error::`, HTML, links, table pipes) | Verified |
+| M1 B6 byte-identical JSON x3; one-byte edit anywhere → verify non-zero | `pytest tests/core/test_stamp.py`: 8 passed (x3 with `SOURCE_DATE_EPOCH`, x3 without: identical apart from timestamp fields; sampled flip/insert/delete). Exhaustive run, once: all 26,201 single-bit flips of the example report detected | Verified |
+| M1 B7 planted secrets absent from every sink; canaries preserved; verdicts recompute identically | `pytest tests/security/test_redaction.py tests/core/test_redact.py`: 4 + 25 passed (7 secret shapes in message, excerpt, snippet, path, suppression, marker, N/A reason, field name; JSON, SARIF, baseline, summary, terminal, stderr; canary kept; recompute from stored evidence gives same rows, findings and ids) | Verified |
+| M1 B8 gate only on new verified error findings incl. R07 weight 1; experimental/Bandit never fail; INCOMPLETE → 3 over gate failure; diff refuses on ruleset/resolver change | `pytest tests/core/test_diff.py tests/core/test_gate.py`: 5 + 6 passed | Verified |
+| M1 B9 malformed evidence, unknown schema, unknown risk id, oversized input, internal exception → INCOMPLETE exit 3 | `pytest tests/core/test_failclosed.py`: 21 passed (13 bad inputs, oversize, injected internal and renderer exceptions with no partial output, exit-code mapping) | Verified |
+| M1 B10 every security test declares its control; `--meta` disables each and the test fails; CI job | `pytest tests/security --meta`: all 19 security tests failed with their control disabled (each failure type printed; none stayed green); collection refuses an unmarked security test; CI job `meta` green in run 41321210402 | Verified |
+| M1 B11 CLI end to end; README commands; `scan`/`probe` still 3 | `pytest tests/cli`: 8 passed; `test_examples.py` runs all 10 command lines of `examples/m1/README.md` verbatim in bash and checks each exit code and the outputs | Verified |
+| M1 B12 `make check` on 3.11-3.13; probe on 3.10; `probe/src` unchanged | CI run 41321210402 on `ecfee72`: 5 jobs green (svalinn py3.11/3.12/3.13, svalinn-probe py3.10, security meta-tests); local `make check` 347 passed, ruff, mypy strict (30 files); `git diff --stat main -- probe/src` empty | Verified |
+| M1 B13 independent design review + independent security review | in progress | Untested |
 
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
@@ -112,7 +126,8 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.1 | c46128c (was db83f78; CI confirmed on the 035962c tree) | own pass, not independent | Passed |
 | M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M0.4 | 66b10d6 (CI 41316566194 ci + 41316566007 facts-docker green) | own pass, not independent (investigation, mechanical); security checklist own, not independent | Passed (pass 1; fixes during the run were to the check scripts, none to a failing criterion) |
-| M1–M5 | — | — | — |
+| M1 | pending (gate not yet passed; code at `ecfee72`, CI 41321210402 green) | independent design + security review in progress | — |
+| M2–M5 | — | — | — |
 
 ## Parallelisable
 Single builder: sequential. M4.1 pre-registration can start during M3. Owned paths (src layout, see DECISIONS 2026-11-01): M2 → `probe/`, `src/svalinn/canary`, `src/svalinn/prober`, `bench/`; M3 → `src/svalinn/walker`, `src/svalinn/detectors`, `src/svalinn/rules`; `src/svalinn/core` owned by lead.
