@@ -101,3 +101,24 @@ Cleared by M0.4 (2026-11-01, evidence in `docs/peakskill/facts/M0.4-results.md`)
 | Date | Milestone | Scope | Method | Result |
 |---|---|---|---|---|
 | 2026-11-01 | M0.1 / M0.7 | Repo CI workflow and Dependabot config only (the code has no security-relevant behaviour yet) | Own checklist, **not independent**: `pull_request` + `push` to `main` only (no `pull_request_target`); `permissions: contents: read`; `persist-credentials: false`; actions pinned by commit SHA; no secrets referenced; no `${{ github.event.* }}` in `run:` steps; Dependabot updates for actions and pip | No known confirmed Critical or High findings in the reviewed scope. Penetration testing not performed. |
+| 2026-11-03 | M1 core engine (`peakskill/m1-core-engine`, reviewed at `7155940`/`bf88e17`, fixes at `f5d530a`) | T5 redaction (capture, sinks, logs), T9 fail-closed and output hygiene, T13 terminal escaping, T14 SARIF/Markdown escaping and caps, T21 stamp/verify/baseline, N9 meta-tests, input parsing (JSON, YAML, paths) | **Independent** fresh-context security-engineer agent: static inspection, running tests and `--meta`, mutation of controls, crafted local inputs through the CLI and API (restamped/forged reports and baselines, ANSI-split secrets, encoded secrets, hostile Unicode, ReDoS strings, YAML duplicates, symlinks), 200k-case redaction fuzz; Python 3.11 only. Penetration testing beyond local crafted inputs not performed; no external service contacted. | Findings: 1 High (S1, **open**, needs Suchit's acceptance; owner M5.2 + v0.2 signing), 7 Medium (S2, S3, S4, S5, S7, S8, S9 Low-Med: fixed at `f5d530a` with regression tests), 6 Low (S6, S10, S11, S12, S14 fixed; S13 kept by design, see DECISIONS), 1 Info (S15 fixed). Re-check of the fixes by the same reviewer: see below. **Not passed while S1 is open.** |
+
+### M1 findings register (independent security review, 2026-11-03)
+
+| ID | Sev | Threat | Finding | Status |
+|---|---|---|---|---|
+| S1 | High | T21 / gate | Baseline digest and report stamp are unkeyed: whoever can write the baseline (or rewrite evidence and re-stamp a report) can make the gate pass | **Open**: needs Suchit's acceptance as M1 residual risk; control owned by M5.2 (baseline only from a trusted ref, never the PR tree) and v0.2 (signing) |
+| S2 | Medium | T21 | Edited-and-restamped report (results changed, evidence kept) verified; a stamped non-report verified | Fixed `f5d530a`: `verify`/`diff` validate the schema and re-derive rows, findings, summary, tools and gate (`test_restamped_report_with_hidden_failure_is_rejected`, `test_s2_restamped_non_report_does_not_verify`) |
+| S3 | Medium | T5 → gate | Entropy rule corrupted ordinary paths/URLs and collapsed fingerprints | Fixed: provider patterns only on paths; `/`-token rule (`test_s3_*`) |
+| S4 | Medium | T9 (DoS) | Quadratic backtracking in the AWS-secret pattern | Fixed: bounded gaps; timing tests (`test_s4_*`) |
+| S5 | Medium | T5 / N9 | Renderer backstops untested; escapers asserted before stripping; summary backstop blind to escaped punctuation | Fixed: assert after strip; named backstops with security tests; summary backstop unescapes (`test_sink_backstops.py`) |
+| S6 | Low | T5 (logs) | Logs redacted before stripping | Fixed (`test_log_secret_split_by_escape_codes_is_redacted`) |
+| S7 | Medium | T5 | Missing secret shapes (hf_, Slack, Google, GitLab, Stripe, npm, token@host, encoded credentials) | Fixed for those shapes (`test_s7_*`); remaining gaps accepted, listed in DECISIONS |
+| S8 | Medium | T9 | Stale outputs from an earlier run survived a failed/INCOMPLETE run | Fixed: own outputs cleared at start (`test_failed_run_leaves_no_stale_outputs`) |
+| S9 | Low-Med | other | Predictable temp name followed a planted symlink | Fixed: `mkstemp` + `os.replace` (`test_planted_symlinks_are_never_followed`) |
+| S10 | Low | N9 | Meta mode counted any exception or a skip as guarded | Fixed: assertion-style failures only; skip fails |
+| S11 | Low | input | YAML duplicate keys last-wins | Fixed (`test_yaml_duplicate_keys_are_rejected`) |
+| S12 | Low | T13/T14 | Invisible format/tag characters survived | Fixed (`test_invisible_format_and_tag_characters_are_removed`) |
+| S13 | Low | gate | Probe fingerprint has no excerpt, so a different leak by the same probe is "known" | Not changed by design (DECISIONS 2026-11-03) |
+| S14 | Low | T5/T9 | Redaction not idempotent on contrived input | Fixed: fixed-point iteration (`test_s14_*`) |
+| S15 | Info | T9 | Huge JSON integers raised a bare ValueError | Fixed (`test_s15_*`) |

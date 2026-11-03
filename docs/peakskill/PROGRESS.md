@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-03.
+Last updated: 2026-11-03 (after the independent reviews).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -12,12 +12,12 @@ Last updated: 2026-11-03.
 - M1 core engine, pass 1 (draft PR #2, branch `peakskill/m1-core-engine`): evidence schema and hashing, stub register, resolver, applicability, report, JSON/SARIF/terminal/summary outputs, stamp and `verify`, redaction, baseline/`diff`/gate, fail-closed CLI, security meta-tests and CI job `meta`, hand-written example. B1-B12 recorded in TASKS (11 Verified, B4 Partially verified: GitHub UI rendering not checked).
 
 ## In progress
-- M1 gate: independent design/interface review and independent security review (B13). PR stays draft until they are done and every blocker/major is fixed.
+- M1 gate: both independent reviews done (B13). Design review: blocker D1 (baseline could hide a newly verified finding) and majors D2-D5 fixed at `bf88e17`. Security review: S2-S12, S14, S15 fixed at `f5d530a`; S13 kept by design; **S1 High open**. PR #2 was merged at `ecfee72`, before the reviews, so `main` still has D1 and the S-findings; the fixes need a follow-up PR.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. Finish the M1 gate (reviews, fixes), mark PR #2 ready.
-2. Suchit: answer the M1 questions under Blockers before M2 starts.
+1. Suchit: decide S1 and the follow-up PR (Blockers, items 5-6); then close the M1 gate.
+2. Suchit: answer the other M1 questions under Blockers before M2 starts.
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).
 
@@ -36,7 +36,10 @@ Last updated: 2026-11-03.
   1. STALE ranks between LIKELY_FAILURE and NOT_ASSESSED, and FEATURE_NOT_DETECTED applies only when a risk has no other current evidence (goal item 2). *Recommendation: accept.*
   2. Evidence sub-fields added beyond ARCHITECTURE §2 (`tool.rule_id`, `message`, `excerpt`, `location`, `coverage`, `suppression`, `subject.dirty`) and the evidence-file wrapper with `incomplete` markers. *Recommendation: accept; M2/M3 need them.*
   3. The maturity cap lowers only FAILURE_OBSERVED (as the plan says). Should experimental evidence also be barred from the "good" statuses (CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED, FEATURE_NOT_DETECTED)? *Recommendation: yes, cap them to NOT_ASSESSED in M2 before any experimental probe exists; changes the resolver hash.*
-  4. Known redaction gaps (lowercase-only random keys, tokens with fewer than 2 digits or 2 capitals, 40/64-hex secrets). *Recommendation: accept for v0.1; revisit with M2.7's raw store.*
+  4. Known redaction gaps after the review fixes (random tokens with fewer than 2 digits or 2 capitals and no provider prefix, 40/64-hex secrets, unlisted formats). *Recommendation: accept for v0.1; revisit with M2.7's raw store.*
+  5. **S1 (High): baselines and reports are integrity-checked, not authenticated** (unkeyed digest and stamp; goal item 8 makes local reports unsigned). Whoever can write the baseline can make the gate pass. *Recommendation: accept as M1 residual risk, with M5.2 taking the baseline only from a trusted ref (never the PR tree) and v0.2 signing it.* Only you can accept a High; until then the M1 gate stays open.
+  6. **Follow-up PR.** PR #2 was merged at `ecfee72` before the reviews; `main` lacks the blocker fix (D1) and the security fixes. HANDOVER allows one PR per assignment. *Recommendation: allow one follow-up PR from `peakskill/m1-core-engine` (7 commits, `6683e87`..`f5d530a`) so CI runs on the fixes.*
+  7. Resolver v2 readings (D4, D6, D7): `STATIC_H`/`POLICY_H × CONTROL_ABSENT` → LIKELY_FAILURE, `POLICY_H × CONTROL_DETECTED` → CONTROL_DETECTED, NA_CLAIM only from POLICY_H, experimental detectors don't decide applicability; all interpreted combinations listed in `INTERPRETED` in `tests/core/test_resolver.py`. *Recommendation: accept.*
 - M0.5: waiting on the course's answer.
 
 ## Follow-ups for Suchit (repo settings, not code)
@@ -54,5 +57,5 @@ Last updated: 2026-11-03.
 | M0.2 NOTICE sources | Untested (not written yet; F8 licence table ready) |
 | M1 B1-B3, B5-B12 | Verified (TASKS acceptance checklist) |
 | M1 B4 | Partially verified (schema-valid and escaped; GitHub UI rendering not checked) |
-| M1 B13 reviews | In progress |
+| M1 B13 reviews | Partially verified (both done; S1 High open) |
 | Everything from M2 on | Untested |
