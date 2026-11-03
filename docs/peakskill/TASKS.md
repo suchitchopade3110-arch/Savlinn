@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M1 core engine** (`goals/M1-core-engine.md`, branch `peakskill/m1-core-engine`) · Pass: 3 of 5 (1 build, 2 review fixes, 3 re-check fixes) · Attempts: D1 blocker 1; S2 2 (N1); others 1 each; none failing · Last verified commit: `79d2a2c` (`make check` 422 passed, `make meta` 36/36; CI on PR #3); see Gate table
+- Current milestone: **M1 core engine** (`goals/M1-core-engine.md`, branch `peakskill/m1-core-engine`) · Pass: 3 of 5 (1 build, 2 review fixes, 3 re-check fixes) · Attempts: D1 blocker 1; S2 2 (N1); others 1 each; none failing · Last verified commit: `79d2a2c` (`make check` 422 passed, `make meta` 36/36; CI run 41621716437 green); see Gate table
 - **PR #2 was merged by Suchit on 2026-11-02 at `ecfee72` (pass 1, before the independent reviews).** The review fixes and state commits after it are in follow-up PR #3 (allowed by Suchit 2026-11-03).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1-M1.7 and M1.9 implemented with tests (B1-B12, acceptance checklist below); M1.8 Not started (blocked on M0.5); B13 both independent reviews done: design review 1 blocker + 4 majors fixed, security review 7 Medium fixed and **1 High (S1) open, needs Suchit**.
@@ -127,7 +127,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.1 | c46128c (was db83f78; CI confirmed on the 035962c tree) | own pass, not independent | Passed |
 | M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M0.4 | 66b10d6 (CI 41316566194 ci + 41316566007 facts-docker green) | own pass, not independent (investigation, mechanical); security checklist own, not independent | Passed (pass 1; fixes during the run were to the check scripts, none to a failing criterion) |
-| M1 | `79d2a2c` (pass 1 `ecfee72` merged as PR #2, CI 41321210402 green; fixes in PR #3) | independent design review + independent security review + independent re-check of the security fixes | Passed at `79d2a2c` (PR #3, CI 41620600996 at `3793ec5` green; re-run on `79d2a2c` in PR #3); S1 accepted as residual risk |
+| M1 | `79d2a2c` (pass 1 `ecfee72` merged as PR #2, CI 41321210402 green; fixes in PR #3) | independent design review + independent security review + independent re-check of the security fixes | Passed at `79d2a2c` (PR #3; CI run 41621716437 at `0d163ed`, which contains it: 5 jobs green); S1 accepted as residual risk |
 | M2–M5 | — | — | — |
 
 ## Parallelisable
