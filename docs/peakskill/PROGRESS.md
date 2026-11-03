@@ -12,11 +12,11 @@ Last updated: 2026-11-03 (after the independent reviews).
 - M1 core engine, pass 1 (draft PR #2, branch `peakskill/m1-core-engine`): evidence schema and hashing, stub register, resolver, applicability, report, JSON/SARIF/terminal/summary outputs, stamp and `verify`, redaction, baseline/`diff`/gate, fail-closed CLI, security meta-tests and CI job `meta`, hand-written example. B1-B12 recorded in TASKS (11 Verified, B4 Partially verified: GitHub UI rendering not checked).
 
 ## In progress
-- M1 gate: both independent reviews done (B13). Design review: blocker D1 (baseline could hide a newly verified finding) and majors D2-D5 fixed at `bf88e17`. Security review: S2-S12, S14, S15 fixed at `f5d530a`; S13 kept by design; **S1 High open**. PR #2 was merged at `ecfee72`, before the reviews, so `main` still has D1 and the S-findings; the fixes need a follow-up PR.
+- M1 gate passed at `79d2a2c` (PR #3, awaiting Suchit's merge). Design review: blocker D1 and majors D2-D5 fixed. Security review: Mediums and Lows fixed, S13 kept by design, S1 High accepted by Suchit as residual risk (M5.2 + v0.2). Re-check of the fixes found N1-N3, fixed with tests. PR #2 (pass 1) was merged before the reviews, so `main` lacks these fixes until PR #3 is merged.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. Follow-up PR #3 (allowed by Suchit) with the review fixes; CI and the security re-check; then close the M1 gate.
+1. Suchit merges PR #3 (review fixes).
 2. Suchit: answer the other M1 questions under Blockers before M2 starts.
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).
@@ -57,5 +57,5 @@ Last updated: 2026-11-03 (after the independent reviews).
 | M0.2 NOTICE sources | Untested (not written yet; F8 licence table ready) |
 | M1 B1-B3, B5-B12 | Verified (TASKS acceptance checklist) |
 | M1 B4 | Partially verified (schema-valid and escaped; GitHub UI rendering not checked) |
-| M1 B13 reviews | Partially verified (both done; S1 High open) |
+| M1 B13 reviews | Verified (both independent reviews and a re-check done; S1 accepted residual; N1-N3 fixes verified by own tests only) |
 | Everything from M2 on | Untested |
