@@ -122,8 +122,8 @@ WORST_FIRST: tuple[Status, ...] = (
 _RANK = {status: i for i, status in enumerate(WORST_FIRST)}
 
 RULES_VERSION = (
-    "svalinn.resolver/v3: unlisted-combinations-incomplete; maturity-cap; "
-    "experimental-and-external-never-good-statuses; "
+    "svalinn.resolver/v4: unlisted-combinations-incomplete; maturity-cap; "
+    "experimental-and-external-never-good-statuses; capped-evidence-contributes-nothing; "
     "experimental-detectors-no-applicability; "
     "stale-dropped-then-STALE-if-only-stale; risk=worst-subcontrol; "
     "FEATURE_NOT_DETECTED-only-without-other-current-evidence; probe-n-must-equal-n_declared; "
@@ -161,6 +161,15 @@ def worst(statuses: Iterable[Status]) -> Status:
         if status not in _RANK:
             raise ValueError(f"{status} is not a sub-control status")
     return min(ranked, key=_RANK.__getitem__)
+
+
+def is_capped(record: Evidence) -> bool:
+    """True when the maturity cap turned this record's good status into NOT_ASSESSED."""
+    if record.maturity is not Maturity.EXPERIMENTAL and record.kind is not Kind.EXTERNAL_TOOL:
+        return False
+    evaluated, experimental = _LISTED.get((record.kind, record.polarity), (S.INCOMPLETE,) * 2)
+    uncapped = evaluated if record.maturity is Maturity.EVALUATED else experimental
+    return uncapped in GOOD_STATUSES
 
 
 def record_status(record: Evidence) -> Status:
@@ -242,8 +251,15 @@ def resolve_risk(
         sc_old = [r for r in old if r.subcontrol_id == sc.id]
         statuses: list[Status] = []
         reasons: list[str] = []
+        capped_seen = False
         for record in sc_cur:
             problems = record_problems(record)
+            if not problems and is_capped(record):
+                # Heuristic evidence that found "nothing" proves nothing: it must not lower a
+                # good status that evaluated evidence earned (worst-wins would let NOT_ASSESSED
+                # win), so it contributes no status at all.
+                capped_seen = True
+                continue
             statuses.append(S.INCOMPLETE if problems else record_status(record))
             reasons.extend(problems)
         for marker in mine:
@@ -252,6 +268,8 @@ def resolve_risk(
                 reasons.append(marker_text(marker))
         if statuses:
             status = worst(statuses)
+        elif capped_seen:
+            status = S.NOT_ASSESSED
         elif sc_old:
             status = S.STALE
         else:

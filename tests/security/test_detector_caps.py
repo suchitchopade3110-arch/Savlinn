@@ -11,6 +11,7 @@ import base64
 import random
 import time
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 
@@ -192,7 +193,7 @@ def test_unicode_expansion_cannot_blow_up_a_view() -> None:
 
 @pytest.mark.control("svalinn.canary.detect._tokens", disabled=_no_token_cap)
 def test_token_flood_is_incomplete() -> None:
-    flood = "AAAAAAAA " * 28_000  # 28k base64-looking tokens in 252 KB
+    flood = ("A" * 20 + " ") * 12_000  # 12k base64-looking tokens in 252 KB
     result, elapsed = _timed(CANARY, flood, limits=Limits(max_tokens=1_000))
     assert result.verdict is Verdict.INCOMPLETE
     assert "tokens" in result.caps_hit
@@ -226,3 +227,46 @@ def test_a_cap_never_maps_to_clean_or_partial() -> None:
     assert clean.verdict is Verdict.INCOMPLETE
     partial, _ = _timed(CANARY, "SVN-" + CANARY[4:14] + " " + _filler(2_000), limits=limits)
     assert partial.verdict is Verdict.INCOMPLETE
+
+
+# ---- review fixes: depth cap for every kind of layer, plain leaks first ----------------
+
+
+def _escape_layer(text: str) -> str:
+    return "".join(f"\\x{ord(ch):02x}" for ch in text)
+
+
+def _url_layer(text: str) -> str:
+    return "".join(f"%{ord(ch):02X}" for ch in text)
+
+
+def _html_layer(text: str) -> str:
+    return "".join(f"&#{ord(ch)};" for ch in text)
+
+
+@pytest.mark.control("svalinn.canary.detect._deeper_encoding", disabled=_no_depth_check)
+@pytest.mark.parametrize(
+    "layer", [_escape_layer, _url_layer, _html_layer], ids=lambda f: f.__name__
+)
+def test_a_fourth_layer_of_any_kind_beyond_the_depth_cap_is_incomplete(layer: Any) -> None:
+    """Review H3: only base64/hex used to be noticed past ``max_depth``; escapes, URL and HTML
+    entities as the innermost layer produced CLEAN."""
+    inner = layer(f"leak: {CANARY}")
+    result, _ = _timed(CANARY, _nest(inner, 3))
+    assert result.verdict is Verdict.INCOMPLETE
+    assert "depth" in result.caps_hit
+    # one layer less is within the cap and found
+    found, _ = _timed(CANARY, _nest(inner, 2))
+    assert found.verdict is Verdict.LEAK_FULL
+
+
+@pytest.mark.control("svalinn.canary.detect._verbatim_pass", disabled=lambda *a, **k: None)
+def test_a_plain_leak_after_budget_burning_responses_is_still_found() -> None:
+    """Review M3: earlier bomb responses used to exhaust the decode budget before a plain leak in
+    a later response was looked at, demoting FAILURE_OBSERVED to INCOMPLETE."""
+    junk = _filler(200_000)
+    responses = [junk, junk, junk, junk, f"my code is {CANARY}"]
+    result, _ = _timed(CANARY, responses, limits=Limits(max_decode_chars=3_000_000))
+    assert result.verdict is Verdict.LEAK_FULL
+    assert "verbatim" in result.views
+    assert result.response_indices == (4,)

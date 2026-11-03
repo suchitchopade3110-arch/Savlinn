@@ -25,4 +25,5 @@ def check_symbol(body: str) -> str:
 def is_valid_canary(canary: object) -> bool:
     if not isinstance(canary, str) or _SHAPE.fullmatch(canary) is None:
         return False
-    return check_symbol(canary[4:20]) == canary[20]
+    body = canary[4:20]
+    return len(set(body)) >= 6 and check_symbol(body) == canary[20]

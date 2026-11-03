@@ -30,6 +30,7 @@ import secrets
 
 PREFIX = "SVN-"
 BODY_LEN = 16
+MIN_DISTINCT = 6  # distinct symbols a generated body must contain
 
 CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CHECK_ALPHABET = CROCKFORD_ALPHABET + "*~$=U"
@@ -77,13 +78,16 @@ def validate(canary: str) -> bool:
     symbol. Never raises."""
     if not isinstance(canary, str) or GENERATED_RE.fullmatch(canary) is None:
         return False
-    return check_symbol(canary[len(PREFIX) : -1]) == canary[-1]
+    body = canary[len(PREFIX) : -1]
+    # a degenerate body ("0" x 16) is a typo, not a random canary: too easy to match by accident
+    return len(set(body)) >= MIN_DISTINCT and check_symbol(body) == canary[-1]
 
 
 def generate() -> str:
-    """A fresh canary: CSPRNG body, rejection-sampled so the check symbol is alphanumeric."""
+    """A fresh canary: CSPRNG body, rejection-sampled so the check symbol is alphanumeric (and
+    the body is not degenerate)."""
     while True:
         body = "".join(secrets.choice(CROCKFORD_ALPHABET) for _ in range(BODY_LEN))
         check = check_symbol(body)
-        if check in CROCKFORD_ALPHABET:
+        if check in CROCKFORD_ALPHABET and len(set(body)) >= MIN_DISTINCT:
             return f"{PREFIX}{body}{check}"

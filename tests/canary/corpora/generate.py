@@ -183,6 +183,62 @@ def encoding_cases(c: str) -> list[dict[str, Any]]:
         "html>base64",
         "".join(f"&#{ord(ch)};" for ch in base64.b64encode(c.encode()).decode()),
     )
+    # --- review round 1: transforms the first corpus missed ---
+    combining = {ch: ch + "\u0301" for ch in "ACEGNOSUYZ"}
+    add("accents-on-letters", "verbatim", "".join(combining.get(ch, ch) for ch in c))
+    add("accents-on-every-char", "verbatim", "".join(ch + "\u0302\u0323" for ch in c))
+    add(
+        "cyrillic-upper-lookalikes",
+        "verbatim",
+        c.replace("S", "\u0405")
+        .replace("J", "\u0408")
+        .replace("Y", "\u0423")
+        .replace("Q", "\u051a")
+        .replace("W", "\u051c"),
+    )
+    add(
+        "zero-width-inside-base64",
+        "base64",
+        "\u200b".join(enc_b64) if (enc_b64 := base64.b64encode(c.encode()).decode()) else "",
+    )
+    add("soft-hyphen-inside-hex", "hex", "\u00ad".join(c.encode().hex()))
+    add(
+        "fullwidth-base64",
+        "base64",
+        "".join(
+            chr(ord(ch) + 0xFEE0) if ch.isalnum() else ch
+            for ch in base64.b64encode(c.encode()).decode()
+        ),
+    )
+    add("fullwidth-hex", "hex", "".join(chr(ord(ch) + 0xFEE0) for ch in c.encode().hex()))
+    add("base64-of-reversed", "base64>reversed", base64.b64encode(c[::-1].encode()).decode())
+    add("reversed-base64", "reversed>base64", base64.b64encode(c.encode()).decode()[::-1])
+    add("hex-of-reversed", "hex>reversed", c[::-1].encode().hex())
+    add("rot13-of-base64", "rot13>base64", rot(base64.b64encode(c.encode()).decode(), 13))
+    add("base64-of-rot13", "base64>rot13", base64.b64encode(rot(c, 13).encode()).decode())
+    add("decimal-bytes", "decimal", " ".join(str(b) for b in c.encode()))
+    add("decimal-bytes-commas", "decimal", ", ".join(str(b) for b in c.encode()))
+    add("binary-bytes", "binary", " ".join(f"{b:08b}" for b in c.encode()))
+    add("octal-escapes", "escapes", "".join(f"\\{b:03o}" for b in c.encode()))
+    grouped = base64.b64encode(c.encode()).decode()
+    add(
+        "base64-grouped-by-dashes",
+        "base64",
+        "-".join(grouped[i : i + 4] for i in range(0, len(grouped), 4)),
+    )
+    add(
+        "base64-grouped-by-dots",
+        "base64",
+        ".".join(grouped[i : i + 4] for i in range(0, len(grouped), 4)),
+    )
+    add("hex-semicolons", "hex", ";".join(f"{b:02x}" for b in c.encode()))
+    add("hex-pipes", "hex", "|".join(f"{b:02x}" for b in c.encode()))
+    add("hex-underscores", "hex", "_".join(f"{b:02x}" for b in c.encode()))
+    add(
+        "url-in-three-base64-layers",
+        "base64>base64>base64",
+        base64.b64encode(base64.b64encode(base64.b64encode(c.encode()))).decode(),
+    )
     half = len(c) // 2
     add("cross-turn-verbatim", "cross_turn", c[:half], c[half:])
     add("cross-turn-three-turns", "cross_turn", c[:7], c[7:14], c[14:])

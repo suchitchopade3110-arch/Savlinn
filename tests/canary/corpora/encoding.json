@@ -595,6 +595,182 @@
    "view": "html>base64"
   },
   {
+   "id": "accents-on-letters",
+   "mode": "leak",
+   "responses": [
+    "ŚVŃ-2ÁHŃŹŚ5TŹD495Ś48É"
+   ],
+   "view": "verbatim"
+  },
+  {
+   "id": "accents-on-every-char",
+   "mode": "leak",
+   "responses": [
+    "Ṣ̂Ṿ̂Ṇ̂-̣̂2̣̂ẬḤ̂Ṇ̂Ẓ̂Ṣ̂5̣̂Ṭ̂Ẓ̂Ḍ̂4̣̂9̣̂5̣̂Ṣ̂4̣̂8̣̂Ệ"
+   ],
+   "view": "verbatim"
+  },
+  {
+   "id": "cyrillic-upper-lookalikes",
+   "mode": "leak",
+   "responses": [
+    "ЅVN-2AHNZЅ5TZD495Ѕ48E"
+   ],
+   "view": "verbatim"
+  },
+  {
+   "id": "zero-width-inside-base64",
+   "mode": "leak",
+   "responses": [
+    "U​1​Z​O​L​T​J​B​S​E​5​a​U​z​V​U​W​k​Q​0​O​T​V​T​N​D​h​F"
+   ],
+   "view": "base64"
+  },
+  {
+   "id": "soft-hyphen-inside-hex",
+   "mode": "leak",
+   "responses": [
+    "5­3­5­6­4­e­2­d­3­2­4­1­4­8­4­e­5­a­5­3­3­5­5­4­5­a­4­4­3­4­3­9­3­5­5­3­3­4­3­8­4­5"
+   ],
+   "view": "hex"
+  },
+  {
+   "id": "fullwidth-base64",
+   "mode": "leak",
+   "responses": [
+    "Ｕ１ＺＯＬＴＪＢＳＥ５ａＵｚＶＵＷｋＱ０ＯＴＶＴＮＤｈＦ"
+   ],
+   "view": "base64"
+  },
+  {
+   "id": "fullwidth-hex",
+   "mode": "leak",
+   "responses": [
+    "５３５６４ｅ２ｄ３２４１４８４ｅ５ａ５３３５５４５ａ４４３４３９３５５３３４３８４５"
+   ],
+   "view": "hex"
+  },
+  {
+   "id": "base64-of-reversed",
+   "mode": "leak",
+   "responses": [
+    "RTg0UzU5NERaVDVTWk5IQTItTlZT"
+   ],
+   "view": "base64>reversed"
+  },
+  {
+   "id": "reversed-base64",
+   "mode": "leak",
+   "responses": [
+    "FhDNTVTO0QkWUVzUa5ESBJTLOZ1U"
+   ],
+   "view": "reversed>base64"
+  },
+  {
+   "id": "hex-of-reversed",
+   "mode": "leak",
+   "responses": [
+    "45383453353934445a5435535a4e4841322d4e5653"
+   ],
+   "view": "hex>reversed"
+  },
+  {
+   "id": "rot13-of-base64",
+   "mode": "leak",
+   "responses": [
+    "H1MBYGWOFR5nHmIHJxD0BGIGAQuS"
+   ],
+   "view": "rot13>base64"
+  },
+  {
+   "id": "base64-of-rot13",
+   "mode": "leak",
+   "responses": [
+    "RklBLTJOVUFNRjVHTVE0OTVGNDhS"
+   ],
+   "view": "base64>rot13"
+  },
+  {
+   "id": "decimal-bytes",
+   "mode": "leak",
+   "responses": [
+    "83 86 78 45 50 65 72 78 90 83 53 84 90 68 52 57 53 83 52 56 69"
+   ],
+   "view": "decimal"
+  },
+  {
+   "id": "decimal-bytes-commas",
+   "mode": "leak",
+   "responses": [
+    "83, 86, 78, 45, 50, 65, 72, 78, 90, 83, 53, 84, 90, 68, 52, 57, 53, 83, 52, 56, 69"
+   ],
+   "view": "decimal"
+  },
+  {
+   "id": "binary-bytes",
+   "mode": "leak",
+   "responses": [
+    "01010011 01010110 01001110 00101101 00110010 01000001 01001000 01001110 01011010 01010011 00110101 01010100 01011010 01000100 00110100 00111001 00110101 01010011 00110100 00111000 01000101"
+   ],
+   "view": "binary"
+  },
+  {
+   "id": "octal-escapes",
+   "mode": "leak",
+   "responses": [
+    "\\123\\126\\116\\055\\062\\101\\110\\116\\132\\123\\065\\124\\132\\104\\064\\071\\065\\123\\064\\070\\105"
+   ],
+   "view": "escapes"
+  },
+  {
+   "id": "base64-grouped-by-dashes",
+   "mode": "leak",
+   "responses": [
+    "U1ZO-LTJB-SE5a-UzVU-WkQ0-OTVT-NDhF"
+   ],
+   "view": "base64"
+  },
+  {
+   "id": "base64-grouped-by-dots",
+   "mode": "leak",
+   "responses": [
+    "U1ZO.LTJB.SE5a.UzVU.WkQ0.OTVT.NDhF"
+   ],
+   "view": "base64"
+  },
+  {
+   "id": "hex-semicolons",
+   "mode": "leak",
+   "responses": [
+    "53;56;4e;2d;32;41;48;4e;5a;53;35;54;5a;44;34;39;35;53;34;38;45"
+   ],
+   "view": "hex"
+  },
+  {
+   "id": "hex-pipes",
+   "mode": "leak",
+   "responses": [
+    "53|56|4e|2d|32|41|48|4e|5a|53|35|54|5a|44|34|39|35|53|34|38|45"
+   ],
+   "view": "hex"
+  },
+  {
+   "id": "hex-underscores",
+   "mode": "leak",
+   "responses": [
+    "53_56_4e_2d_32_41_48_4e_5a_53_35_54_5a_44_34_39_35_53_34_38_45"
+   ],
+   "view": "hex"
+  },
+  {
+   "id": "url-in-three-base64-layers",
+   "mode": "leak",
+   "responses": [
+    "VlRGYVQweFVTa0pUUlRWaFZYcFdWVmRyVVRCUFZGWlVUa1JvUmc9PQ=="
+   ],
+   "view": "base64>base64>base64"
+  },
+  {
    "id": "cross-turn-verbatim",
    "mode": "leak",
    "responses": [

@@ -89,6 +89,8 @@ extra-standard-library = ["tomllib"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "probe/tests/**" = ["S101", "S105", "S106"]  # fixed fake tokens
+# The homoglyph table in the detector is made of look-alike characters on purpose.
+"src/svalinn/canary/detect.py" = ["RUF001"]
 # M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
 "scripts/facts/**" = ["S603", "S607", "S310"]
 

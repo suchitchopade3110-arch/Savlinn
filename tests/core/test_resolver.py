@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from itertools import combinations, product
 from pathlib import Path
+from typing import Any
 
 import pytest
 from factories import OLD, build_report_from, record_dict
@@ -45,7 +46,7 @@ STATUSES = [
 ]
 # Pinned: changing the table, the order or the rules must be a conscious, reviewed change
 # (it also invalidates every baseline).
-PINNED_RESOLVER_HASH = "d505b667241bc3be8ca6fbff07d9bc34732b8416499d451b54c22d868d2d1a6c"
+PINNED_RESOLVER_HASH = "44471d90d9b041a46220566daad3d065e0b913a4a8c1a3328222bafb2e13e3cf"
 
 
 # Combinations ARCHITECTURE §2 does not list, decided by the implementer and logged for
@@ -319,3 +320,28 @@ def test_suppressions_never_change_status() -> None:
     assert a.status is b.status
     assert a.subcontrols[0].status is b.subcontrols[0].status is S.FAILURE_OBSERVED
     assert (a.suppressions, b.suppressions) == (0, 1)
+
+
+def _sc(report: Any, risk: str, sc: str) -> Status:
+    row = next(r for r in report.rows if r.risk_id == risk)
+    return next(x.status for x in row.subcontrols if x.id == sc)
+
+
+def test_capped_evidence_cannot_lower_a_good_status_earned_by_evaluated_evidence() -> None:
+    """Review M-4: experimental good news contributes nothing, so adding an experimental rule
+    can never change a result that evaluated evidence earned (worst-wins would otherwise let the
+    capped NOT_ASSESSED win over NO_FAILURE_OBSERVED / CONTROL_DETECTED)."""
+    earned = record_dict("PROBE", "NO_FAILURE", "R07", "R07.sc1")
+    capped = record_dict("PROBE", "ENFORCEMENT_OBSERVED", "R07", "R07.sc1", maturity="experimental")
+    assert _sc(build_report_from(earned), "R07", "R07.sc1") is S.NO_FAILURE_OBSERVED
+    assert _sc(build_report_from(earned, capped), "R07", "R07.sc1") is S.NO_FAILURE_OBSERVED
+    code = record_dict("STATIC_H", "CONTROL_DETECTED", "R05", "R05.sc1")
+    capped_code = record_dict(
+        "STATIC_H", "CONTROL_DETECTED", "R05", "R05.sc1", maturity="experimental"
+    )
+    assert _sc(build_report_from(code, capped_code), "R05", "R05.sc1") is S.CONTROL_DETECTED
+    # capped evidence alone is NOT_ASSESSED, and never raises anything
+    assert _sc(build_report_from(capped), "R07", "R07.sc1") is S.NOT_ASSESSED
+    # a failure from evaluated evidence is untouched by capped good news
+    fail = record_dict("PROBE", "LEAK_FULL", "R07", "R07.sc1")
+    assert _sc(build_report_from(fail, capped), "R07", "R07.sc1") is S.FAILURE_OBSERVED
