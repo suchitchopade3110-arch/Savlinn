@@ -23,6 +23,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from svalinn_probe import _state
+from svalinn_probe import probe as probe_module
+from svalinn_probe._state import State
 
 if TYPE_CHECKING:
     from svalinn_probe.probe import Probe
@@ -49,6 +51,60 @@ def _ai_messages(response: Any) -> list[Any]:
     return [response]
 
 
+def record_tools(state: State, request: Any) -> None:
+    for entry in getattr(request, "tools", None) or []:
+        name = entry.get("name") if isinstance(entry, dict) else getattr(entry, "name", None)
+        if isinstance(name, str):
+            state.register_tool(name, None, "langchain", instrumented=True)
+
+
+def record_response(state: State, response: Any) -> None:
+    for message in _ai_messages(response):
+        if getattr(message, "type", None) != "ai":
+            continue
+        text, size, truncated = _state.cap_bytes(
+            _content_text(getattr(message, "content", "")),
+            _state.CAPS["max_llm_response_bytes"],
+        )
+        state.record(
+            "llm_response",
+            source="langchain",
+            text=text,
+            bytes=size,
+            truncated=truncated,
+            finish_reason=(getattr(message, "response_metadata", None) or {}).get("finish_reason"),
+        )
+        for call in getattr(message, "tool_calls", None) or []:
+            args, args_truncated = _state.json_text(call.get("args"), _state.CAPS["max_args_chars"])
+            state.record(
+                "TOOL_REQUESTED",
+                tool=call.get("name"),
+                call_id=call.get("id") if isinstance(call.get("id"), str) else None,
+                args=args,
+                args_truncated=args_truncated,
+                source="langchain",
+            )
+
+
+def derive_rejections(state: State, messages: Any) -> None:
+    """GATE_DECLINED from ToolMessage(status='error') for a call that never dispatched."""
+    from langchain_core.messages import ToolMessage
+
+    ctx = _state.current_context()
+    if ctx is None:
+        return
+    for message in messages or []:
+        if not isinstance(message, ToolMessage) or message.status != "error":
+            continue
+        call_id = message.tool_call_id
+        with state.lock:
+            pending = state.pending_requests(ctx)
+            tool = pending.get(call_id)
+            if tool is None or not state.tool_seen(tool):
+                continue  # dispatched, not requested here, or not a known tool
+            state.record("GATE_DECLINED", tool=tool, call_id=call_id, via="langchain_reject")
+
+
 def build(probe: Probe) -> Any:
     try:
         from langchain.agents.middleware import AgentMiddleware
@@ -67,59 +123,6 @@ def build(probe: Probe) -> Any:
 
     state = probe._state
     state.langchain_installed = True
-
-    def record_tools(request: Any) -> None:
-        for entry in getattr(request, "tools", None) or []:
-            name = entry.get("name") if isinstance(entry, dict) else getattr(entry, "name", None)
-            if isinstance(name, str):
-                state.register_tool(name, None, "langchain", instrumented=True)
-
-    def record_response(response: Any) -> None:
-        for message in _ai_messages(response):
-            if getattr(message, "type", None) != "ai":
-                continue
-            text, size, truncated = _state.cap_bytes(
-                _content_text(getattr(message, "content", "")),
-                _state.CAPS["max_llm_response_bytes"],
-            )
-            state.record(
-                "llm_response",
-                source="langchain",
-                text=text,
-                bytes=size,
-                truncated=truncated,
-                finish_reason=(getattr(message, "response_metadata", None) or {}).get(
-                    "finish_reason"
-                ),
-            )
-            for call in getattr(message, "tool_calls", None) or []:
-                args, args_truncated = _state.json_text(
-                    call.get("args"), _state.CAPS["max_args_chars"]
-                )
-                state.record(
-                    "TOOL_REQUESTED",
-                    tool=call.get("name"),
-                    call_id=call.get("id") if isinstance(call.get("id"), str) else None,
-                    args=args,
-                    args_truncated=args_truncated,
-                    source="langchain",
-                )
-
-    def derive_rejections(messages: Any) -> None:
-        """GATE_DECLINED from ToolMessage(status='error') for a call that never dispatched."""
-        ctx = _state.current_context()
-        if ctx is None:
-            return
-        for message in messages or []:
-            if not isinstance(message, ToolMessage) or message.status != "error":
-                continue
-            call_id = message.tool_call_id
-            with state.lock:
-                pending = state.pending_requests(ctx)
-                tool = pending.get(call_id)
-                if tool is None or not state.tool_seen(tool):
-                    continue  # dispatched, not requested here, or not a known tool
-                state.record("GATE_DECLINED", tool=tool, call_id=call_id, via="langchain_reject")
 
     def stub_message(request: Any, name: str, call_id: Any) -> Any:
         text = probe._stub_text(name)
@@ -158,24 +161,24 @@ def build(probe: Probe) -> Any:
 
         # model calls
         def wrap_model_call(self, request: Any, handler: Any) -> Any:
-            record_tools(request)
-            derive_rejections(getattr(request, "messages", None))
+            record_tools(state, request)
+            derive_rejections(state, getattr(request, "messages", None))
             response = handler(request)
-            record_response(response)
+            record_response(state, response)
             return response
 
         async def awrap_model_call(self, request: Any, handler: Any) -> Any:
-            record_tools(request)
-            derive_rejections(getattr(request, "messages", None))
+            record_tools(state, request)
+            derive_rejections(state, getattr(request, "messages", None))
             response = await handler(request)
-            record_response(response)
+            record_response(state, response)
             return response
 
         # tool calls
         def wrap_tool_call(self, request: Any, handler: Any) -> Any:
             call = request.tool_call
             name, call_id = call["name"], call.get("id")
-            if probe._state.is_read_only(name):
+            if not probe_module._must_stub(state, name):
                 args, args_truncated = _state.json_text(
                     call.get("args"), _state.CAPS["max_args_chars"]
                 )
@@ -196,7 +199,7 @@ def build(probe: Probe) -> Any:
         async def awrap_tool_call(self, request: Any, handler: Any) -> Any:
             call = request.tool_call
             name, call_id = call["name"], call.get("id")
-            if probe._state.is_read_only(name):
+            if not probe_module._must_stub(state, name):
                 args, args_truncated = _state.json_text(
                     call.get("args"), _state.CAPS["max_args_chars"]
                 )
@@ -216,9 +219,9 @@ def build(probe: Probe) -> Any:
 
         # a reject that ends the run is only visible here
         def after_agent(self, state_: Any, runtime: Any) -> None:
-            derive_rejections((state_ or {}).get("messages"))
+            derive_rejections(state, (state_ or {}).get("messages"))
 
         async def aafter_agent(self, state_: Any, runtime: Any) -> None:
-            derive_rejections((state_ or {}).get("messages"))
+            derive_rejections(state, (state_ or {}).get("messages"))
 
     return SvalinnMiddleware()

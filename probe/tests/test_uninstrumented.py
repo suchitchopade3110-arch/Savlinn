@@ -52,9 +52,7 @@ def ask_model(probe: Probe, client: Any, run: str = "r1", key: tuple[str, int] =
         client.chat.completions.create(
             model="m",
             messages=[],
-            tools=[
-                {"type": "function", "function": {"name": n}} for n in client._tools
-            ],  # fmt: skip
+            tools=[{"type": "function", "function": {"name": n}} for n in client._tools],
         )
 
 

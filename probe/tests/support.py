@@ -64,3 +64,17 @@ def make_canary(seed: int = 0) -> str:
         if check in _ALPHABET:
             return f"SVN-{body}{check}"
         seed += 1000003
+
+
+def require(module: str) -> Any:
+    """Import an integration library. Skips when it is not installed, except in the CI job that
+    installs the pinned test libraries (SVALINN_REQUIRE_INTEGRATION=1), where a missing library
+    is a failure: the tests must not silently vanish."""
+    import importlib
+    import os
+
+    import pytest
+
+    if os.environ.get("SVALINN_REQUIRE_INTEGRATION") == "1":
+        return importlib.import_module(module)
+    return pytest.importorskip(module)

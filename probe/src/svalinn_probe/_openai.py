@@ -13,6 +13,7 @@ the iteration is INCOMPLETE rather than silently clean.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import inspect
 from typing import TYPE_CHECKING, Any
@@ -121,32 +122,52 @@ def record_response(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
             )
 
 
+def rebind_raw(completions: Any) -> None:
+    """F5.3: ``with_raw_response`` is a cached_property built around the *original* create.
+    Dropping the cached object makes the SDK rebuild it around the wrapper."""
+    completions.__dict__.pop("with_raw_response", None)
+
+
+def record_safely(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
+    """Recording must never break the app, and a failure must not read as a clean run: it is
+    recorded as a truncated response, which makes the iteration INCOMPLETE."""
+    try:
+        record_response(probe, kwargs, result)
+    except Exception:
+        with contextlib.suppress(Exception):
+            probe._state.record(
+                "llm_response",
+                source="openai",
+                text="",
+                bytes=0,
+                truncated=True,
+                finish_reason=None,
+            )
+
+
 def wrap(probe: Probe, client: Any) -> Any:
     completions = client.chat.completions
     original = completions.create
     if getattr(original, MARK, False):
         return client  # already wrapped: do not record twice
 
-    if inspect.iscoroutinefunction(original):
+    @functools.wraps(original)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        # Sync and async clients alike: the SDK's async ``create`` is wrapped by decorators, so
+        # ``iscoroutinefunction`` can't tell them apart; an awaitable result can.
+        result = original(*args, **kwargs)
+        if inspect.isawaitable(result):
 
-        @functools.wraps(original)
-        async def acreate(*args: Any, **kwargs: Any) -> Any:
-            result = await original(*args, **kwargs)
-            record_response(probe, kwargs, result)
-            return result
+            async def finish() -> Any:
+                answer = await result
+                record_safely(probe, kwargs, answer)
+                return answer
 
-        wrapper: Any = acreate
-    else:
+            return finish()
+        record_safely(probe, kwargs, result)
+        return result
 
-        @functools.wraps(original)
-        def create(*args: Any, **kwargs: Any) -> Any:
-            result = original(*args, **kwargs)
-            record_response(probe, kwargs, result)
-            return result
-
-        wrapper = create
     setattr(wrapper, MARK, True)
     completions.create = wrapper
-    # F5.3: ``with_raw_response`` is a cached_property built around the *original* create.
-    completions.__dict__.pop("with_raw_response", None)
+    rebind_raw(completions)
     return client

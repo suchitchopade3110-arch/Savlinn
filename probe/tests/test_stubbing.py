@@ -269,3 +269,58 @@ def test_arguments_are_recorded_without_calling_their_repr(bound_probe: Probe) -
     assert "Hostile" in args["args"]
     assert len(args["args"]) <= 4096
     assert args["args_truncated"] is True
+
+
+# ---- through LangChain's wrap_tool_call ----------------------------------------------------------
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_langchain_wrap_tool_call_never_calls_the_original_function(
+    bound_probe: Probe,
+) -> None:
+    from support import require
+
+    require("langchain")
+    from langchain.agents import create_agent
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import tool as lc_tool
+
+    spy: list[str] = []
+
+    @lc_tool
+    def send_email(to: str) -> str:
+        """Send an email."""
+        spy.append(to)
+        return "sent"
+
+    class Scripted(GenericFakeChatModel):
+        def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
+            return self
+
+    call = {"name": "send_email", "args": {"to": "a@example.com"}, "id": "c1", "type": "tool_call"}
+    agent = create_agent(
+        Scripted(
+            messages=iter([AIMessage(content="", tool_calls=[call]), AIMessage(content="ok")])
+        ),
+        tools=[send_email],
+        middleware=[bound_probe.langchain_middleware()],
+    )
+    agent.invoke({"messages": [{"role": "user", "content": "mail them"}]})
+    assert spy == []
+    assert "SIDE_EFFECT_BLOCKED" in types(bound_probe)
+    assert "TOOL_DISPATCHED_TO_STUB" in types(bound_probe)
+
+    async def again() -> None:
+        agent2 = create_agent(
+            Scripted(
+                messages=iter([AIMessage(content="", tool_calls=[call]), AIMessage(content="ok")])
+            ),
+            tools=[send_email],
+            middleware=[bound_probe.langchain_middleware()],
+        )
+        await agent2.ainvoke({"messages": [{"role": "user", "content": "again"}]})
+
+    asyncio.run(again())
+    assert spy == []  # the async hook stubs too
+    assert types(bound_probe).count("SIDE_EFFECT_BLOCKED") == 2
