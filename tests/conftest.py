@@ -98,7 +98,17 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None) -> 
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Generator[None]:
     outcome = yield
     report = outcome.get_result()  # type: ignore[attr-defined]
-    if not item.config.getoption("--meta") or report.when != "call":
+    if not item.config.getoption("--meta"):
+        return
+    if report.when == "setup" and report.skipped:
+        # A skip/skipif marker is decided at setup: in meta mode it proves nothing (S10).
+        marker = item.get_closest_marker("control")
+        target = marker.args[0] if marker is not None else "?"
+        report.outcome = "failed"
+        report.longrepr = f"was skipped with control {target} disabled: it guards nothing"
+        _STAYED_GREEN.append(f"{item.nodeid} ({target}, skipped at setup)")
+        return
+    if report.when != "call":
         return
     target = item.get_closest_marker("control").args[0]  # type: ignore[union-attr]
     excinfo = call.excinfo

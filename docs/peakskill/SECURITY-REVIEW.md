@@ -82,6 +82,7 @@ Note on T16 for v0.1: SARIF upload happens only on `push` to the default branch;
 2. T5 — redaction on every sink; raw store perms (M1, M2).
 3. T6 + T7 + T8 + T9 — walker, parser caps, fail-closed (M3, M1).
 4. T16 + T17 + T12 — safe CI pattern, no probes on PRs, base-branch config, suppression handling (M5, M3).
+5. M1 S1 (accepted M1 residual risk) — the Action takes the baseline only from a trusted ref, never from the PR tree, until v0.2 signing (M5.2).
 Each needs its regression test green and its meta-test red-when-disabled before release.
 
 ## Not checked
@@ -122,3 +123,17 @@ Cleared by M0.4 (2026-11-01, evidence in `docs/peakskill/facts/M0.4-results.md`)
 | S13 | Low | gate | Probe fingerprint has no excerpt, so a different leak by the same probe is "known" | Not changed by design (DECISIONS 2026-11-03) |
 | S14 | Low | T5/T9 | Redaction not idempotent on contrived input | Fixed: fixed-point iteration (`test_s14_*`) |
 | S15 | Info | T9 | Huge JSON integers raised a bare ValueError | Fixed (`test_s15_*`) |
+
+### Re-check of the M1 security fixes (same independent reviewer, at `f5d530a`, 2026-11-03)
+
+Fixed: S3, S4, S5, S6, S8, S9, S11, S14, S15. Partially fixed: S2 (bypass N1), S7 (remaining Low gaps: no-context AWS secret with one digit, `/` in a URL password, 40-hex encodings), S10 (setup-time skip markers), S12 (reviewer reported U+00AD surviving; **not reproduced**: `terminal_text` removes it, output `abcDE`). New problems introduced by the fixes, fixed afterwards by the implementer with regression + meta tests (`tests/security/test_recheck_findings.py`), **verified by the implementer's own tests, not re-checked independently**:
+
+| ID | Sev | Problem | Resolution |
+|---|---|---|---|
+| N1 | Medium | With a baseline set, `verify` accepted a gate made `ok` by dropping its new-finding reason (subset check) | Reports now embed `gate.baseline.known_findings`; the gate is re-derived exactly; listing a finding as known is only refutable with the real baseline, so `verify --baseline` checks it and `verify` says when it can't (part of the accepted S1 residual) |
+| N2 | Medium-Low | Clearing old outputs before loading inputs deleted a `--baseline` kept in `--out` | Inputs are read into memory first; old outputs are cleared afterwards, also when loading fails |
+| N3 | Low-Medium | Paths captured with provider-only rules tripped the full-rule JSON/SARIF backstops (random-looking file names made every run INCOMPLETE) | JSON and SARIF backstops apply the capture rules field by field (`assert_redacted_tree`) |
+| S7 rest | Low | `/` in a URL password | Fixed; other gaps accepted (DECISIONS) |
+| S10 rest | Low | Setup-time skip markers kept meta green | Setup skips now fail in meta mode |
+
+Reviewer's stances: agrees S1 can't be fixed inside M1 and asked that it be an M5 release blocker (done, item 5 above) and documented for users (README, `--baseline` help); agrees with S13 provided the excerpt hash and channels stay in the evidence (they do).

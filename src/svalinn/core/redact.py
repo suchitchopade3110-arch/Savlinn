@@ -53,7 +53,7 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "url-credentials",
         re.compile(
-            r"\b[A-Za-z][A-Za-z0-9+.\-]{0,31}://(?P<secret>[^\s/@:\[\]]{1,256}:[^\s/@]{1,256})@"
+            r"\b[A-Za-z][A-Za-z0-9+.\-]{0,31}://(?P<secret>[^\s/@:\[\]]{1,256}:[^\s@]{1,256})@"
         ),
     ),
     (
@@ -219,6 +219,27 @@ def redact(text: str, *, high_entropy: bool = True) -> str:
             return out
         text = out
     return text
+
+
+#: JSON keys whose string values are repository paths (captured with provider patterns only).
+PATH_KEYS = frozenset({"path", "uri", "unparsed_relevant_paths"})
+
+
+def assert_redacted_tree(node: object, sink: str, *, in_path: bool = False) -> None:
+    """Backstop for structured outputs: the same rules as at capture, field by field (N3)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            assert_redacted(str(key), sink)
+            assert_redacted_tree(value, sink, in_path=key in PATH_KEYS)
+    elif isinstance(node, list):
+        for value in node:
+            assert_redacted_tree(value, sink, in_path=in_path)
+    elif isinstance(node, str):
+        if in_path:
+            if redact(node, high_entropy=False) != node:
+                raise RedactionError(f"unredacted secret material reached the {sink} output")
+        else:
+            assert_redacted(node, sink)
 
 
 def assert_redacted(text: str, sink: str) -> None:

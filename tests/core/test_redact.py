@@ -160,3 +160,10 @@ def test_s15_huge_json_integer_is_a_clean_failure() -> None:
 
     with pytest.raises(InputTooLargeError):
         strict_loads(b'{"a":' + b"1" * 5000 + b"}")
+
+
+def test_password_with_slash_in_url_is_redacted() -> None:
+    assert (
+        redact("postgres://app:pa/ss0rdXYZ123@db/x") == "postgres://[REDACTED:url-credentials]@db/x"
+    )
+    assert redact("https://example.com/a/b:c@d") == "https://example.com/a/b:c@d"

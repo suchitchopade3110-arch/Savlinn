@@ -34,8 +34,9 @@ _SEVERITY_RANK = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.NOTE: 2}
 
 
 def backstop(text: str) -> None:
-    """Last check before the SARIF sink (defence in depth behind escaping and capture)."""
-    _redact.assert_redacted(text, "SARIF")
+    """Last check before the SARIF sink (defence in depth behind escaping and capture),
+    with the capture rules applied field by field (``uri`` holds repository paths)."""
+    _redact.assert_redacted_tree(json.loads(text), "SARIF")
 
 
 def cap_results(results: list[dict[str, Any]], limit: int) -> tuple[list[dict[str, Any]], int]:

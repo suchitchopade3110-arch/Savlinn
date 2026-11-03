@@ -96,6 +96,8 @@ svalinn diff --baseline main/report.json out/report.json                      # 
 
 What works today (M1, from a source checkout after `make install`): `report`, `verify` and `diff` on hand-written evidence files and the stub register. [`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code.
 
+Reports and baselines are **integrity-checked, not signed** (signing is planned for v0.2): `svalinn verify` catches edits, but someone who can rewrite a report's evidence or a baseline can re-stamp it. Take baselines only from a trusted ref, never from the change under review.
+
 Target metric: **under 10 minutes from `pipx install` to the first verified finding** on the public demo app.
 
 ## Roadmap

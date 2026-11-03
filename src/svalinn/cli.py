@@ -170,7 +170,13 @@ def report(
     ] = None,
     baseline: Annotated[
         Path | None,
-        typer.Option("--baseline", help="Baseline or earlier report: gate only on new findings."),
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline or earlier report: gate only on new findings. Its digest is not tamper "
+                "protection: take it only from a trusted ref, never from the change under review."
+            ),
+        ),
     ] = None,
     summary: Annotated[
         Path | None, typer.Option("--summary", help="Also write a Markdown job summary here.")
@@ -194,11 +200,15 @@ def report(
         commit_sha = _commit_option(commit)
         image = _image_option(image_digest)
         _check_out_dir(out)
-        _clear_previous_outputs(out)
-        files = [load_evidence_file(p) for p in evidence]
-        reg = load_register(register)
-        cfg = load_config(config) if config is not None else None
-        base = _load_baseline(baseline) if baseline is not None else None
+        # Read every input into memory first (a --baseline may live in --out), then clear our
+        # own previous outputs whatever happened, so no stale file survives (S8, N2).
+        try:
+            files = [load_evidence_file(p) for p in evidence]
+            reg = load_register(register)
+            cfg = load_config(config) if config is not None else None
+            base = _load_baseline(baseline) if baseline is not None else None
+        finally:
+            _clear_previous_outputs(out)
         result = build_report(
             reg,
             files,
@@ -264,7 +274,14 @@ def _load_baseline(path: Path) -> Baseline:
 def diff(
     new: Annotated[Path, typer.Argument(help="Current report.json.")],
     baseline: Annotated[
-        Path, typer.Option("--baseline", help="Baseline file or earlier report.json.")
+        Path,
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline file or earlier report.json. Not tamper-protected: take it only from "
+                "a trusted ref, never from the change under review."
+            ),
+        ),
     ],
     summary: Annotated[
         Path | None, typer.Option("--summary", help="Write the decision as Markdown here.")
@@ -299,6 +316,13 @@ def diff(
 @app.command()
 def verify(
     report_path: Annotated[Path, typer.Argument(metavar="REPORT", help="report.json to check.")],
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help="Also check that the report's gate was decided against this baseline.",
+        ),
+    ] = None,
 ) -> None:
     """Check a report's stamp, canonical form and consistency. Exit 0 / 1 tampered / 3."""
 
@@ -310,6 +334,18 @@ def verify(
 
         raw = read_capped(report_path, _stamp.MAX_REPORT_BYTES, "report")
         problems = verify_report(raw)
+        if not problems:
+            from svalinn.core.canonical import strict_loads
+            from svalinn.core.report import Report, baseline_problems
+
+            parsed = Report.model_validate(strict_loads(raw))
+            if baseline is not None:
+                problems = baseline_problems(parsed, _load_baseline(baseline))
+            elif parsed.gate.baseline is not None:
+                err(
+                    "svalinn verify: note: the gate was decided against baseline "
+                    f"{parsed.gate.baseline.digest[:12]}; pass --baseline to check it."
+                )
         if problems:
             for problem in problems:
                 err(f"svalinn verify: {problem}")

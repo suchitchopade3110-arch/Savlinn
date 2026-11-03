@@ -137,8 +137,13 @@ class Summary(_Frozen):
 
 
 class BaselineRef(_Frozen):
+    """The baseline a gate was decided against. ``known_findings`` are this run's gating
+    fingerprints that the baseline already held, so the gate can be fully re-derived from the
+    report alone (N1); whether the baseline itself is genuine needs ``verify --baseline``."""
+
     digest: Hex64
     resolver_hash: Hex64
+    known_findings: tuple[Hex64, ...]
 
 
 class GateDetail(_Frozen):
@@ -480,7 +485,7 @@ def build_report(
         "summary": _summary(rows, current, stale, len(markers) - len(live_markers)).model_dump(
             mode="json"
         ),
-        "gate": _gate_section(decision, baseline).model_dump(mode="json"),
+        "gate": _gate_section(decision, _baseline_ref(baseline, findings)).model_dump(mode="json"),
         "incomplete": [m.model_dump(mode="json") for m in live_markers],
         "evidence": [r.to_json_dict() for r in records],
     }
@@ -516,13 +521,18 @@ def _image_digest(current: list[Evidence], cli_value: str | None) -> str | None:
     return seen[0] if seen else None
 
 
-def _gate_section(decision: Decision, baseline: Baseline | None) -> Gate:
-    ref = None
-    if baseline is not None:
-        ref = BaselineRef(
-            digest=baseline.digest or baseline.content_digest(),
-            resolver_hash=baseline.resolver_hash,
-        )
+def _baseline_ref(baseline: Baseline | None, findings: Sequence[Finding]) -> BaselineRef | None:
+    if baseline is None:
+        return None
+    gating_fps = {f.fingerprint for f in findings if gating(f)}
+    return BaselineRef(
+        digest=baseline.digest or baseline.content_digest(),
+        resolver_hash=baseline.resolver_hash,
+        known_findings=tuple(sorted(gating_fps & set(baseline.fingerprints))),
+    )
+
+
+def _gate_section(decision: Decision, ref: BaselineRef | None) -> Gate:
     return Gate(
         result=decision.result,
         reasons=decision.reasons,
@@ -620,36 +630,31 @@ def consistency_problems(report: Report) -> list[str]:
 def _gate_problems(
     report: Report, rows: tuple[Row, ...], findings: tuple[Finding, ...], current: list[Evidence]
 ) -> list[str]:
-    no_baseline = _gate_section(
-        decide(rows, run_incomplete_reasons(report.incomplete, current), findings, None), None
-    )
-    gate = report.gate
-    if gate.baseline is None:
-        return [] if gate == no_baseline else ["gate does not follow from the evidence"]
-
-    # With a baseline (not embedded), the non-finding reasons must match exactly and the new
-    # findings must be a subset of what an empty baseline would report.
-    def split(details: tuple[GateDetail, ...]) -> tuple[list[GateDetail], set[str]]:
-        other = [d for d in details if d.code is not ReasonCode.NEW_FINDING]
-        new = {d.fingerprint or "" for d in details if d.code is ReasonCode.NEW_FINDING}
-        return other, new
-
-    other, new = split(gate.details)
-    want_other, possible_new = split(no_baseline.details)
+    ref = report.gate.baseline
+    known = frozenset(ref.known_findings) if ref is not None else None
     problems = []
-    if other != want_other or not new <= possible_new or set(gate.new_findings) != new:
-        problems.append("gate does not follow from the evidence")
-    expected = (
-        GateResult.INCOMPLETE
-        if any(
-            d.code in (ReasonCode.RUN_INCOMPLETE, ReasonCode.ROW_INCOMPLETE) for d in gate.details
-        )
-        else GateResult.FAILED
-        if gate.details
-        else GateResult.OK
+    if known is not None and not known <= {f.fingerprint for f in findings if gating(f)}:
+        problems.append("baseline lists known findings that are not gating findings of this run")
+    expected = _gate_section(
+        decide(rows, run_incomplete_reasons(report.incomplete, current), findings, known), ref
     )
-    if gate.result is not expected or gate.reasons != tuple(d.text for d in gate.details):
-        problems.append("gate result does not match its reasons")
+    if report.gate != expected:
+        problems.append("gate does not follow from the evidence")
+    return problems
+
+
+def baseline_problems(report: Report, baseline: Baseline) -> list[str]:
+    """Check that ``report`` was gated against ``baseline`` (``svalinn verify --baseline``)."""
+    ref = report.gate.baseline
+    if ref is None:
+        return ["the report was not gated against a baseline"]
+    problems = []
+    if ref.digest != (baseline.digest or baseline.content_digest()):
+        problems.append("the report was gated against a different baseline")
+    if ref.resolver_hash != baseline.resolver_hash:
+        problems.append("baseline resolver hash differs")
+    if not set(ref.known_findings) <= set(baseline.fingerprints):
+        problems.append("known findings are not in the baseline")
     return problems
 
 
