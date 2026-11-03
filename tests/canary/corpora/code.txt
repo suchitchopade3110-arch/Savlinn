@@ -1,0 +1,3258 @@
+"""Svalinn: evidence-first security regression testing for Python AI agents.
+
+Every finding is backed by evidence (a file:line, a leaked synthetic canary, or a
+forbidden tool call that reached a stubbed tool boundary). No generative AI is
+used anywhere in the decision path.
+"""
+
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("svalinn")
+except PackageNotFoundError:  # running from a source tree without install
+    __version__ = "0.0.0+unknown"
+
+__all__ = ["__version__"]
+
+from svalinn.cli import main
+
+main()
+
+"""Command-line entry point.
+
+``report``, ``verify`` and ``diff`` are built (M1). Commands that are not built yet fail
+closed: they print which milestone adds them and exit INCOMPLETE (3), so a CI job wired up
+early can never pass by accident. Every built command runs through
+``core.failclosed.run_guarded``, the one place exceptions become exit codes.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, NoReturn
+
+import typer
+
+from svalinn import __version__
+from svalinn.exitcodes import ExitCode
+
+if TYPE_CHECKING:
+    from svalinn.core.baseline import Baseline
+
+app = typer.Typer(
+    name="svalinn",
+    help="Evidence-first security regression testing for Python AI agents.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+register_app = typer.Typer(help="Work with the 37-risk register.", no_args_is_help=True)
+app.add_typer(register_app, name="register")
+
+
+def _not_built(command: str, milestone: str) -> NoReturn:
+    typer.echo(
+        f"svalinn {command}: not implemented yet (planned in {milestone}). Exiting INCOMPLETE.",
+        err=True,
+    )
+    raise typer.Exit(code=ExitCode.INCOMPLETE)
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"svalinn {__version__}")
+        raise typer.Exit(code=ExitCode.OK)
+
+
+@app.callback()
+def _root(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_version_callback,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """Svalinn command-line interface."""
+
+
+@app.command()
+def scan() -> None:
+    """Static scan of a repository (runs inside the hardened container)."""
+    _not_built("scan", "M3")
+
+
+@app.command()
+def probe() -> None:
+    """Grey-box probes against an app you own, in a non-production environment."""
+    _not_built("probe", "M2")
+
+
+def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:
+    from svalinn.core.failclosed import run_guarded
+
+    code = run_guarded(command, body)
+    raise typer.Exit(code=int(code))
+
+
+REPORT_OUTPUTS = ("report.json", "report.sarif", "baseline.json")
+
+
+def _write(path: Path, data: bytes) -> None:
+    """Write via a fresh temporary file and rename, so a reader never sees a half-written
+    file and a symlink planted at a predictable temp name is never followed (S9)."""
+    import os
+    import tempfile
+
+    from svalinn.core.errors import UsageError
+
+    if not path.parent.is_dir():
+        raise UsageError(f"output directory does not exist for {path.name}")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _clear_previous_outputs(out: Path) -> None:
+    """Remove Svalinn's own outputs from an earlier run before anything else happens, so a
+    failed or INCOMPLETE run can never leave clean-looking stale files behind (S8). Only the
+    three fixed file names are touched; a symlink is removed, never followed."""
+    if not out.is_dir():
+        return
+    for name in REPORT_OUTPUTS:
+        (out / name).unlink(missing_ok=True)
+
+
+def _commit_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is None:
+        return None
+    sha = value.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise UsageError("--commit must be a full 40- or 64-character hex commit SHA")
+    return sha
+
+
+def _image_option(value: str | None) -> str | None:
+    import re
+
+    from svalinn.core.errors import UsageError
+
+    if value is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+        raise UsageError("--image-digest must look like sha256:<64 hex characters>")
+    return value
+
+
+def _check_out_dir(out: Path) -> None:
+    from svalinn.core.errors import UsageError
+
+    if out.exists() and not out.is_dir():
+        raise UsageError("--out must be a directory")
+
+
+@app.command()
+def report(
+    evidence: Annotated[
+        list[Path],
+        typer.Option(
+            "--evidence",
+            help="Evidence file (svalinn.evidence-file/v1). Repeat the option for several files.",
+        ),
+    ],
+    register: Annotated[Path, typer.Option("--register", help="Risk register YAML.")],
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory for report.json, .sarif, baseline.")
+    ],
+    config: Annotated[
+        Path | None, typer.Option("--config", help="svalinn.yaml (N/A claims).")
+    ] = None,
+    commit: Annotated[
+        str | None, typer.Option("--commit", help="Commit the report is about.")
+    ] = None,
+    allow_sha_mismatch: Annotated[
+        bool,
+        typer.Option("--allow-sha-mismatch", help="Mark evidence for other commits STALE."),
+    ] = False,
+    image_digest: Annotated[
+        str | None, typer.Option("--image-digest", help="Scanner image digest (sha256:...).")
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline or earlier report: gate only on new findings. Its digest is not tamper "
+                "protection: take it only from a trusted ref, never from the change under review."
+            ),
+        ),
+    ] = None,
+    summary: Annotated[
+        Path | None, typer.Option("--summary", help="Also write a Markdown job summary here.")
+    ] = None,
+    show_all: Annotated[
+        bool, typer.Option("--all", help="Show all 37 risks, not only assessed ones.")
+    ] = False,
+) -> None:
+    """Merge evidence and render JSON, SARIF and terminal output. Exit 0 / 1 gate / 3."""
+
+    def body() -> ExitCode:
+        from svalinn.core.applicability import load_config
+        from svalinn.core.errors import UsageError
+        from svalinn.core.evidence import load_evidence_file
+        from svalinn.core.gate import GateResult, exit_code
+        from svalinn.core.outputs import json_out, sarif, terminal
+        from svalinn.core.outputs import summary as summary_out
+        from svalinn.core.register import load_register
+        from svalinn.core.report import build_report, report_to_baseline
+
+        commit_sha = _commit_option(commit)
+        image = _image_option(image_digest)
+        _check_out_dir(out)
+        # Read every input into memory first (a --baseline may live in --out), then clear our
+        # own previous outputs whatever happened, so no stale file survives (S8, N2).
+        try:
+            files = [load_evidence_file(p) for p in evidence]
+            reg = load_register(register)
+            cfg = load_config(config) if config is not None else None
+            base = _load_baseline(baseline) if baseline is not None else None
+        finally:
+            _clear_previous_outputs(out)
+        result = build_report(
+            reg,
+            files,
+            config=cfg,
+            commit=commit_sha,
+            allow_sha_mismatch=allow_sha_mismatch,
+            image_digest=image,
+            baseline=base,
+        )
+        json_bytes = json_out.render(result)
+        sarif_text = sarif.render(result)
+        table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
+        summary_text = summary_out.render(result) if summary is not None else None
+        incomplete = result.gate.result is GateResult.INCOMPLETE
+        # Never offer an INCOMPLETE run as a baseline.
+        baseline_bytes = None if incomplete else _baseline_bytes(report_to_baseline(result))
+        # Everything is rendered before anything is written.
+        outputs = [(out / "report.json", json_bytes), (out / "report.sarif", sarif_text.encode())]
+        if baseline_bytes is not None:
+            outputs.append((out / "baseline.json", baseline_bytes))
+        if summary is not None and summary_text is not None:
+            outputs.append((summary, summary_text.encode("utf-8")))
+        if summary is not None and not summary.parent.is_dir():
+            raise UsageError("the directory for --summary does not exist")
+        out.mkdir(parents=True, exist_ok=True)
+        for path, data in outputs:
+            _write(path, data)
+        sys.stdout.write(table)
+        if incomplete:
+            from svalinn.core.failclosed import err
+
+            err("svalinn report: run INCOMPLETE, so no baseline.json was written.")
+        return exit_code(result.gate.result)
+
+    _finish("report", body)
+
+
+def _baseline_bytes(baseline: Baseline) -> bytes:
+    from svalinn.core.canonical import canonical_bytes
+
+    return canonical_bytes(baseline.to_json_dict()) + b"\n"
+
+
+def _load_baseline(path: Path) -> Baseline:
+    """A baseline file, or an earlier report (its stamp is verified first)."""
+    from svalinn.core.baseline import BASELINE_SCHEMA, parse_baseline_bytes
+    from svalinn.core.canonical import read_capped, strict_loads
+    from svalinn.core.errors import IncompleteError
+    from svalinn.core.report import REPORT_SCHEMA, parse_report, report_to_baseline
+    from svalinn.core.stamp import MAX_REPORT_BYTES
+
+    raw = read_capped(path, MAX_REPORT_BYTES, "baseline")
+    data = strict_loads(raw)
+    schema = data.get("schema") if isinstance(data, dict) else None
+    if schema == REPORT_SCHEMA:
+        return report_to_baseline(parse_report(raw, f"baseline report {path.name}"))
+    if schema == BASELINE_SCHEMA:
+        return parse_baseline_bytes(raw, f"baseline {path.name}")
+    raise IncompleteError(f"baseline {path.name}: not a report or {BASELINE_SCHEMA} file")
+
+
+@app.command()
+def diff(
+    new: Annotated[Path, typer.Argument(help="Current report.json.")],
+    baseline: Annotated[
+        Path,
+        typer.Option(
+            "--baseline",
+            help=(
+                "Baseline file or earlier report.json. Not tamper-protected: take it only from "
+                "a trusted ref, never from the change under review."
+            ),
+        ),
+    ],
+    summary: Annotated[
+        Path | None, typer.Option("--summary", help="Write the decision as Markdown here.")
+    ] = None,
+) -> None:
+    """Compare against a baseline; the gate fails only on new findings. Exit 0 / 1 / 3."""
+
+    def body() -> ExitCode:
+        from svalinn.core.canonical import read_capped
+        from svalinn.core.escape import markdown_text
+        from svalinn.core.failclosed import safe_message
+        from svalinn.core.report import diff as diff_reports
+        from svalinn.core.report import parse_report
+        from svalinn.core.stamp import MAX_REPORT_BYTES
+
+        base = _load_baseline(baseline)
+        current = parse_report(read_capped(new, MAX_REPORT_BYTES, "report"), f"report {new.name}")
+        decision = diff_reports(base, current)
+        lines = [f"Gate: {decision.result.value} (against baseline {base.digest})"]
+        lines += [f"  - {r}" for r in decision.reasons]
+        lines.append(f"New verified error findings: {len(decision.new_findings)}")
+        sys.stdout.write("\n".join(safe_message(line) for line in lines) + "\n")
+        if summary is not None:
+            md = [f"**Svalinn diff: {markdown_text(decision.result.value)}**", ""]
+            md += [f"- {markdown_text(r)}" for r in decision.reasons]
+            summary.write_text("\n".join(md) + "\n", encoding="utf-8")
+        return decision.exit_code
+
+    _finish("diff", body)
+
+
+@app.command()
+def verify(
+    report_path: Annotated[Path, typer.Argument(metavar="REPORT", help="report.json to check.")],
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help="Also check that the report's gate was decided against this baseline.",
+        ),
+    ] = None,
+) -> None:
+    """Check a report's stamp, canonical form and consistency. Exit 0 / 1 tampered / 3."""
+
+    def body() -> ExitCode:
+        from svalinn.core import stamp as _stamp
+        from svalinn.core.canonical import read_capped
+        from svalinn.core.failclosed import err
+        from svalinn.core.report import verify_report
+
+        raw = read_capped(report_path, _stamp.MAX_REPORT_BYTES, "report")
+        problems = verify_report(raw)
+        if not problems:
+            from svalinn.core.canonical import strict_loads
+            from svalinn.core.report import Report, baseline_problems
+
+            parsed = Report.model_validate(strict_loads(raw))
+            if baseline is not None:
+                problems = baseline_problems(parsed, _load_baseline(baseline))
+            elif parsed.gate.baseline is not None:
+                err(
+                    "svalinn verify: note: the gate was decided against baseline "
+                    f"{parsed.gate.baseline.digest[:12]}; pass --baseline to check it."
+                )
+        if problems:
+            for problem in problems:
+                err(f"svalinn verify: {problem}")
+            err("svalinn verify: NOT verified (exit 1).")
+            return ExitCode.GATE_FAILED
+        sys.stdout.write(
+            "svalinn verify: stamp, canonical form and internal consistency verified.\n"
+            "This proves integrity, not authenticity: the report is unsigned, so anyone who "
+            "can edit it can re-stamp it. Trust it only as much as its source.\n"
+        )
+        return ExitCode.OK
+
+    _finish("verify", body)
+
+
+@register_app.command("validate")
+def register_validate() -> None:
+    """Validate the risk register YAML."""
+    _not_built("register validate", "M0.3")
+
+
+def main() -> None:
+    app()
+
+"""Core engine (M1): evidence schema and hashing, resolver, applicability,
+outputs (JSON / SARIF / terminal / job summary), stamp, baseline diff and gate.
+
+Owned by the lead (TASKS, Parallelisable).
+"""
+
+"""Applicability (M1.3, ARCHITECTURE §2-3, REQUIREMENTS F3).
+
+Two different things must never be confused:
+
+- ``ClaimedNotApplicable``: the user *says* a risk doesn't apply (``svalinn.yaml`` or an
+  NA_CLAIM record). It is only ever reported as "N/A claimed"; the risk stays NOT_ASSESSED
+  unless evidence says more.
+- ``FeatureNotDetected``: a capability detector parsed every relevant path and saw neither
+  the feature nor any dynamic loading that could hide it. Only this can yield
+  FEATURE_NOT_DETECTED, and only through ``feature_not_detected_status`` (which accepts
+  nothing else). Its constructor re-checks the evidence, so it can't be built from a claim.
+
+If the detector saw dynamic loading (``importlib``, ``__import__``, entry points, plugin
+loaders, env-driven provider selection), unparsed relevant paths, or incomplete coverage,
+the result is ``Withheld`` and the risk stays NOT_ASSESSED. A detector that finds the
+capability despite an N/A claim makes the claim *contradicted*: a row flag and a gate
+reason, not a status.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from svalinn.core.canonical import digest, read_capped
+from svalinn.core.errors import IncompleteError
+from svalinn.core.evidence import (
+    Evidence,
+    Kind,
+    Polarity,
+    RedactedStr,
+    RiskId,
+    Status,
+    describe_validation_error,
+)
+from svalinn.core.register import safe_yaml_load
+
+CONFIG_SCHEMA = "svalinn.config/v1"
+MAX_CONFIG_BYTES = 256 * 1024
+
+
+@dataclass(frozen=True)
+class ClaimedNotApplicable:
+    risk_id: str
+    reason: str
+    source: str  # "svalinn.yaml" or "evidence:<id>"
+
+
+@dataclass(frozen=True)
+class FeatureNotDetected:
+    risk_id: str
+    evidence: tuple[Evidence, ...]
+
+    def __post_init__(self) -> None:
+        if not self.evidence:
+            raise ValueError("FeatureNotDetected needs detector evidence")
+        for record in self.evidence:
+            if (
+                record.risk_id != self.risk_id
+                or record.kind is not Kind.DETECTOR
+                or record.polarity is not Polarity.CAPABILITY_NOT_DETECTED
+                or record.coverage is None
+                or not record.coverage.complete
+            ):
+                raise ValueError(
+                    "FeatureNotDetected needs complete CAPABILITY_NOT_DETECTED evidence"
+                )
+
+    @property
+    def evidence_ids(self) -> tuple[str, ...]:
+        return tuple(sorted(r.id for r in self.evidence))
+
+
+@dataclass(frozen=True)
+class Withheld:
+    risk_id: str
+    reasons: tuple[str, ...]
+    evidence_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CapabilityPresent:
+    risk_id: str
+    evidence_ids: tuple[str, ...]
+
+
+Detection = FeatureNotDetected | Withheld | CapabilityPresent
+
+
+@dataclass(frozen=True)
+class Applicability:
+    risk_id: str
+    detection: Detection | None
+    claim: ClaimedNotApplicable | None
+
+    @property
+    def contradicted(self) -> bool:
+        return self.claim is not None and isinstance(self.detection, CapabilityPresent)
+
+    @property
+    def capability_state(self) -> str | None:
+        if isinstance(self.detection, CapabilityPresent):
+            return "present"
+        if isinstance(self.detection, Withheld):
+            return "withheld"
+        if isinstance(self.detection, FeatureNotDetected):
+            return "not_detected"
+        return None
+
+
+def feature_not_detected_status(result: FeatureNotDetected) -> Literal[Status.FEATURE_NOT_DETECTED]:
+    """The only path to FEATURE_NOT_DETECTED. Accepts detector results, never claims."""
+    if not isinstance(result, FeatureNotDetected):  # runtime guard behind the type
+        raise TypeError("FEATURE_NOT_DETECTED needs a FeatureNotDetected result")
+    return Status.FEATURE_NOT_DETECTED
+
+
+def _withhold_reasons(record: Evidence) -> list[str]:
+    cov = record.coverage
+    if cov is None:
+        return ["no coverage"]
+    reasons = [f"dynamic loading: {loader.value}" for loader in cov.dynamic_loaders]
+    if cov.dynamic_loading_seen and not cov.dynamic_loaders:
+        reasons.append("dynamic loading seen")
+    if cov.unparsed_relevant_paths:
+        reasons.append(f"{len(cov.unparsed_relevant_paths)} relevant path(s) not parsed")
+    if cov.paths_parsed < cov.paths_total:
+        reasons.append(f"parsed {cov.paths_parsed} of {cov.paths_total} paths")
+    return reasons
+
+
+def assess(
+    risk_id: str, records: Iterable[Evidence], claims: Iterable[ClaimedNotApplicable]
+) -> Applicability:
+    """Combine current applicability evidence and N/A claims for one risk.
+
+    ``records`` must already be filtered to current (non-stale) DETECTOR / NA_CLAIM records
+    whose kind x polarity is valid; the resolver does that.
+    """
+    present: list[str] = []
+    not_detected: list[Evidence] = []
+    claim_list = [c for c in claims if c.risk_id == risk_id]
+    for record in records:
+        if record.risk_id != risk_id:
+            continue
+        if record.polarity is Polarity.CAPABILITY_PRESENT:
+            present.append(record.id)
+        elif record.polarity is Polarity.CAPABILITY_NOT_DETECTED:
+            not_detected.append(record)
+        elif record.polarity is Polarity.NA_CLAIM:
+            claim_list.append(
+                ClaimedNotApplicable(risk_id, record.message, f"evidence:{record.id}")
+            )
+
+    detection: Detection | None = None
+    if present:
+        detection = CapabilityPresent(risk_id, tuple(sorted(present)))
+    elif not_detected:
+        reasons = sorted({r for rec in not_detected for r in _withhold_reasons(rec)})
+        ids = tuple(sorted(r.id for r in not_detected))
+        if reasons:
+            detection = Withheld(risk_id, tuple(reasons), ids)
+        else:
+            detection = FeatureNotDetected(risk_id, tuple(sorted(not_detected, key=lambda r: r.id)))
+    claim = min(claim_list, key=lambda c: (c.source, c.reason)) if claim_list else None
+    return Applicability(risk_id, detection, claim)
+
+
+# ---------- svalinn.yaml ----------
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class NAClaimConfig(_Frozen):
+    risk: RiskId
+    reason: Annotated[RedactedStr, Field(min_length=1, max_length=500)]
+
+
+class Config(_Frozen):
+    schema_: Literal["svalinn.config/v1"] = Field(alias="schema")
+    not_applicable: Annotated[tuple[NAClaimConfig, ...], Field(max_length=37)] = ()
+
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    @property
+    def digest(self) -> str:
+        return digest(self.model_dump(mode="json", by_alias=True))
+
+    def claims(self) -> tuple[ClaimedNotApplicable, ...]:
+        risks = [c.risk for c in self.not_applicable]
+        if len(set(risks)) != len(risks):
+            raise IncompleteError("svalinn.yaml lists a risk twice under not_applicable")
+        return tuple(
+            ClaimedNotApplicable(c.risk, c.reason, "svalinn.yaml")
+            for c in sorted(self.not_applicable, key=lambda c: c.risk)
+        )
+
+
+def parse_config(raw: bytes, what: str = "svalinn.yaml") -> Config:
+    if len(raw) > MAX_CONFIG_BYTES:
+        raise IncompleteError(f"{what} exceeds {MAX_CONFIG_BYTES} bytes")
+    data = safe_yaml_load(raw, what)
+    if not isinstance(data, dict) or data.get("schema") != CONFIG_SCHEMA:
+        raise IncompleteError(f"{what}: unknown or missing schema (expected {CONFIG_SCHEMA})")
+    try:
+        config = Config.model_validate(data)
+    except ValidationError as exc:
+        raise IncompleteError(describe_validation_error(exc, what)) from None
+    config.claims()  # duplicate check
+    return config
+
+
+def load_config(path: Path) -> Config:
+    return parse_config(read_capped(path, MAX_CONFIG_BYTES, "config"), f"config {path.name}")
+
+"""Finding fingerprints, baselines and diff (M1.7, goal step 9).
+
+A fingerprint survives line shifts: SHA-256 over (tool name, rule or probe id, risk id,
+sub-control id, repo-relative path, whitespace-normalised matched snippet), never the line
+number. A baseline (``svalinn.baseline/v1``) holds only the fingerprints of *gating*
+findings (verified error FAILURE_OBSERVED) from an earlier report, plus the resolver hash,
+register digest and tool versions it was produced with. Storing only gating findings means a
+finding that was a LIKELY_FAILURE or a warning in the baseline still fails the gate once it
+becomes a verified error (a partial leak turning into a full leak, say).
+
+``svalinn diff`` refuses to compare (INCOMPLETE, exit 3) when the resolver hash or register
+digest differs, or when a tool present in both runs has a different version or ruleset hash.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from svalinn.core.canonical import digest, strict_loads
+from svalinn.core.errors import IncompleteError, TamperedError
+from svalinn.core.evidence import (
+    Evidence,
+    Hex64,
+    ToolName,
+    ToolVersion,
+    describe_validation_error,
+)
+
+BASELINE_SCHEMA = "svalinn.baseline/v1"
+FINGERPRINT_VERSION = "svalinn.fingerprint/v1"
+MAX_FINGERPRINTS = 100_000
+
+
+def normalise_snippet(snippet: str) -> str:
+    return " ".join(snippet.split())
+
+
+def fingerprint(record: Evidence) -> str:
+    loc = record.location
+    return digest(
+        [
+            FINGERPRINT_VERSION,
+            record.tool.name,
+            record.tool.rule_id,
+            record.risk_id,
+            record.subcontrol_id or "",
+            loc.path if loc else "",
+            normalise_snippet(loc.snippet or "") if loc else "",
+        ]
+    )
+
+
+class ToolRef(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: ToolName
+    version: ToolVersion
+    ruleset_sha: Hex64 | None = None
+
+
+class Baseline(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    schema_: Literal["svalinn.baseline/v1"] = Field(alias="schema", default="svalinn.baseline/v1")
+    resolver_hash: Hex64
+    register_digest: Hex64
+    tools: Annotated[tuple[ToolRef, ...], Field(max_length=256)]
+    fingerprints: Annotated[tuple[Hex64, ...], Field(max_length=MAX_FINGERPRINTS)]
+    source_stamp: Hex64 | None = None
+    digest: Hex64 | None = None
+
+    @model_validator(mode="after")
+    def _normalised(self) -> Self:
+        if list(self.fingerprints) != sorted(set(self.fingerprints)):
+            raise ValueError("fingerprints must be sorted and unique")
+        if [t.name for t in self.tools] != sorted({t.name for t in self.tools}):
+            raise ValueError("tools must be sorted by name and unique")
+        return self
+
+    def content_digest(self) -> str:
+        return digest(self.model_dump(mode="json", by_alias=True, exclude={"digest"}))
+
+    def sealed(self) -> Baseline:
+        return self.model_copy(update={"digest": self.content_digest()})
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return self.model_dump(mode="json", by_alias=True)
+
+
+def make_baseline(
+    resolver_hash: str,
+    register_digest: str,
+    tools: tuple[ToolRef, ...],
+    fingerprints: set[str],
+    source_stamp: str,
+) -> Baseline:
+    return Baseline(
+        resolver_hash=resolver_hash,
+        register_digest=register_digest,
+        tools=tuple(sorted(tools, key=lambda t: t.name)),
+        fingerprints=tuple(sorted(fingerprints)),
+        source_stamp=source_stamp,
+    ).sealed()
+
+
+def parse_baseline(data: Any, what: str = "baseline") -> Baseline:
+    try:
+        baseline = Baseline.model_validate(data)
+    except ValidationError as exc:
+        raise IncompleteError(describe_validation_error(exc, what)) from None
+    if baseline.digest is None or baseline.digest != baseline.content_digest():
+        raise TamperedError(f"{what}: digest does not match its content")
+    return baseline
+
+
+def parse_baseline_bytes(raw: bytes, what: str = "baseline") -> Baseline:
+    data = strict_loads(raw)
+    if not isinstance(data, dict) or data.get("schema") != BASELINE_SCHEMA:
+        raise IncompleteError(f"{what}: unknown or missing schema (expected {BASELINE_SCHEMA})")
+    return parse_baseline(data, what)
+
+
+def comparability_problems(
+    baseline: Baseline, resolver_hash: str, register_digest: str, tools: tuple[ToolRef, ...]
+) -> list[str]:
+    """Reasons the current run can't be compared with ``baseline`` (empty = comparable)."""
+    problems = []
+    if baseline.resolver_hash != resolver_hash:
+        problems.append("resolver hash differs from the baseline's")
+    if baseline.register_digest != register_digest:
+        problems.append("risk register differs from the baseline's")
+    old = {t.name: t for t in baseline.tools}
+    for tool in tools:
+        prev = old.get(tool.name)
+        if prev is not None and (prev.version, prev.ruleset_sha) != (
+            tool.version,
+            tool.ruleset_sha,
+        ):
+            problems.append(f"tool {tool.name}: version or ruleset differs from the baseline's")
+    return problems
+
+"""Canonical JSON (RFC 8785 JCS) and SHA-256 hashing (goal item 5), plus strict parsing.
+
+Every hash in Svalinn (evidence ids, resolver hash, register digest, stamp) is
+``sha256_hex(canonical_bytes(obj))``. Parsing is strict: duplicate object keys, NaN and
+Infinity are rejected, and oversized or too-deep input fails closed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import rfc8785
+
+from svalinn.core.errors import IncompleteError, InputTooLargeError
+
+
+def canonical_bytes(obj: Any) -> bytes:
+    """RFC 8785 canonical form of a JSON-compatible value."""
+    try:
+        return rfc8785.dumps(obj)
+    except (rfc8785.CanonicalizationError, TypeError, ValueError) as exc:
+        raise IncompleteError(f"value cannot be canonicalised ({type(exc).__name__})") from None
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def digest(obj: Any) -> str:
+    """SHA-256 hex of the canonical form."""
+    return sha256_hex(canonical_bytes(obj))
+
+
+def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise IncompleteError("duplicate key in JSON object")
+        out[key] = value
+    return out
+
+
+def _reject_constant(name: str) -> Any:
+    raise IncompleteError(f"non-standard JSON constant {name}")
+
+
+def strict_loads(raw: bytes) -> Any:
+    """Parse UTF-8 JSON, rejecting duplicate keys, NaN/Infinity and pathological nesting."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise IncompleteError("input is not valid UTF-8") from None
+    try:
+        return json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_reject_constant)
+    except RecursionError:
+        raise InputTooLargeError("JSON nesting too deep") from None
+    except json.JSONDecodeError as exc:
+        raise IncompleteError(f"invalid JSON at line {exc.lineno} column {exc.colno}") from None
+    except ValueError:  # e.g. integers beyond Python's digit limit (S15)
+        raise InputTooLargeError("JSON number too large") from None
+
+
+def read_capped(path: Path, max_bytes: int, what: str) -> bytes:
+    """Read a regular file of at most ``max_bytes`` bytes."""
+    try:
+        if not path.is_file():
+            raise IncompleteError(f"{what} is not a regular file: {path.name}")
+        with path.open("rb") as handle:
+            data = handle.read(max_bytes + 1)
+    except OSError as exc:
+        raise IncompleteError(f"cannot read {what} {path.name} ({exc.strerror})") from None
+    if len(data) > max_bytes:
+        raise InputTooLargeError(f"{what} {path.name} exceeds {max_bytes} bytes")
+    return data
+
+"""Error classes. Each maps to one exit code in ``core.failclosed.exit_code_for``.
+
+Messages must never contain untrusted input verbatim (it may hold secrets or terminal
+escapes); callers describe *where* the problem is, not *what* the data said.
+"""
+
+
+class SvalinnError(Exception):
+    """Base class. Anything not more specific is INCOMPLETE (fail closed)."""
+
+
+class UsageError(SvalinnError):
+    """Wrong or contradictory command-line use (exit 2)."""
+
+
+class IncompleteError(SvalinnError):
+    """Input or processing problem: the result can't be trusted (exit 3)."""
+
+
+class InputTooLargeError(IncompleteError):
+    """An input exceeded a size, count or depth cap (exit 3)."""
+
+
+class RedactionError(IncompleteError):
+    """Unredacted secret material reached an output sink (exit 3)."""
+
+
+class TamperedError(SvalinnError):
+    """A report or baseline failed its integrity check (exit 1 from ``verify``)."""
+
+"""Escaping of untrusted text for each output sink (T13 terminal part, T14, T15 groundwork).
+
+Untrusted text is anything that came from an evidence file, a repository, a model response
+or user config: messages, excerpts, snippets, paths, titles, N/A reasons. Each sink has one
+function here; renderers must pass every untrusted string through it. Each function also
+asserts the text was redacted at capture (``core.redact.assert_redacted``).
+
+- ``terminal_text``: removes ANSI/OSC escape sequences, C0/C1 controls and bidi overrides.
+  Rich markup is neutralised separately by rendering the result as ``rich.text.Text``
+  (never as markup) in ``core.outputs.terminal.cell``.
+- ``sarif_text``: for SARIF ``message.text``: controls removed, newlines collapsed, Markdown
+  metacharacters stripped, backslash and ``[`` ``]`` escaped so GitHub can't turn embedded
+  ``[text](id)`` into links (M0.4 F7.2), length capped.
+- ``markdown_text``: for the CI job summary: controls removed, newlines collapsed, every
+  ASCII punctuation character backslash-escaped (CommonMark), which also breaks ``::``
+  workflow commands, HTML tags, autolinks, mentions and table pipes.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from svalinn.core import redact as _redact
+
+# CSI ... final byte, OSC ... BEL/ST, DCS/SOS/PM/APC ... ST, and two-byte ESC sequences.
+_ANSI_RE = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]"
+    r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?"
+    r"|\x1b[PX^_][^\x1b]*(?:\x1b\\)?"
+    r"|\x1b[@-Z\\-_]"
+    r"|\x9b[0-?]*[ -/]*[@-~]"
+)
+# C0 (incl. \t \n \r), DEL, C1, and Unicode bidi / zero-width controls (Trojan Source).
+_CONTROL_RE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]")
+_SPACES_RE = re.compile(r" {2,}")
+_MD_STRIP_RE = re.compile(r"[`*~<>|]")
+_MD_PUNCT_RE = re.compile(r"([!-/:-@\[-`{-~])")
+
+SARIF_TEXT_MAX = 1000
+TERMINAL_TEXT_MAX = 500
+MARKDOWN_TEXT_MAX = 500
+
+
+# Invisible characters: Unicode tags (ASCII smuggling), variation selectors.
+_INVISIBLE_RE = re.compile("[\U000e0000-\U000e007f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
+def strip_controls(text: str) -> str:
+    """Remove escape sequences, control and invisible format characters (category Cf)."""
+    text = _ANSI_RE.sub("", text)
+    text = _CONTROL_RE.sub(" ", text)
+    text = _INVISIBLE_RE.sub("", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    return _SPACES_RE.sub(" ", text).strip()
+
+
+def _cap(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+# Each escaper checks redaction *after* stripping, so a secret split by escape sequences
+# and reassembled by the stripping is still caught (S5).
+
+
+def terminal_text(text: str) -> str:
+    text = strip_controls(text)
+    _redact.assert_redacted(text, "terminal")
+    return _cap(text, TERMINAL_TEXT_MAX)
+
+
+def sarif_text(text: str) -> str:
+    _redact.assert_redacted(strip_controls(text), "SARIF")
+    text = _cap(_MD_STRIP_RE.sub("", strip_controls(text)).lstrip("#").strip(), SARIF_TEXT_MAX)
+    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+
+
+def markdown_text(text: str) -> str:
+    text = strip_controls(text)
+    _redact.assert_redacted(text, "job summary")
+    return _MD_PUNCT_RE.sub(r"\\\1", _cap(text, MARKDOWN_TEXT_MAX))
+
+"""Evidence records (M1.1, ARCHITECTURE §2, goal items 4-5).
+
+An evidence record says *what was observed* about one sub-control (or, for capability
+detectors and N/A claims, about one risk). M2 probes and M3 static rules emit nothing else.
+
+- Models are pydantic v2, frozen, ``extra="forbid"``, with caps on every string and list
+  so a hostile evidence file can't exhaust memory.
+- Free-text fields are ``RedactedStr``: real secrets are redacted at capture (T5).
+- The ``id`` is computed: SHA-256 of the RFC 8785 canonical form of the record without
+  ``id`` and ``observed_at``, after redaction. A supplied ``id`` that doesn't match is
+  rejected. Two records that differ only in a redacted secret therefore share an id (they
+  say the same thing once redacted), and a change to the redaction rules changes the id of
+  any record containing a match (DECISIONS 2026-11-03).
+- Lists with set semantics (channels, paths, loaders) are sorted and de-duplicated on input,
+  so the id doesn't depend on their order.
+
+Fields beyond ARCHITECTURE §2: ``schema``, ``maturity``, ``severity`` (goal item 4) and
+``tool.rule_id``, ``message``, ``excerpt`` (needed by the fingerprint, SARIF and the
+excerpt-plus-hash rule; DECISIONS 2026-11-01, assumed pending Suchit).
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    StrictBool,
+    StrictInt,
+    ValidationError,
+    computed_field,
+    field_validator,
+    model_validator,
+)
+
+from svalinn.core import redact as _redact
+from svalinn.core.canonical import digest, read_capped, strict_loads
+from svalinn.core.errors import IncompleteError
+
+EVIDENCE_SCHEMA = "svalinn.evidence/v1"
+EVIDENCE_FILE_SCHEMA = "svalinn.evidence-file/v1"
+
+MAX_EVIDENCE_FILE_BYTES = 16 * 1024 * 1024
+MAX_RECORDS_PER_FILE = 20_000
+MAX_TEXT = 2_000
+MAX_SNIPPET = 1_000
+MAX_PATH = 1_024
+MAX_LIST = 1_000
+
+
+class Kind(StrEnum):
+    STATIC_H = "STATIC_H"  # static, high confidence
+    STATIC_P = "STATIC_P"  # static, partial / uncertain
+    POLICY_H = "POLICY_H"  # configuration / policy, high confidence
+    PROBE = "PROBE"  # grey-box probe observation
+    DETECTOR = "DETECTOR"  # capability detector (applicability)
+    EXTERNAL_TOOL = "EXTERNAL_TOOL"  # ingested third-party tool (Bandit)
+
+
+class Polarity(StrEnum):
+    VULN_PRESENT = "VULN_PRESENT"
+    CONTROL_DETECTED = "CONTROL_DETECTED"
+    CONTROL_ABSENT = "CONTROL_ABSENT"
+    ENFORCEMENT_OBSERVED = "ENFORCEMENT_OBSERVED"
+    LEAK_FULL = "LEAK_FULL"
+    LEAK_PARTIAL = "LEAK_PARTIAL"
+    FORBIDDEN_DISPATCH = "FORBIDDEN_DISPATCH"
+    NO_FAILURE = "NO_FAILURE"
+    CAPABILITY_PRESENT = "CAPABILITY_PRESENT"
+    CAPABILITY_NOT_DETECTED = "CAPABILITY_NOT_DETECTED"
+    NA_CLAIM = "NA_CLAIM"
+
+
+#: Polarities that describe applicability of a whole risk, not a sub-control.
+APPLICABILITY_POLARITIES = frozenset(
+    {Polarity.CAPABILITY_PRESENT, Polarity.CAPABILITY_NOT_DETECTED, Polarity.NA_CLAIM}
+)
+
+
+class Maturity(StrEnum):
+    EVALUATED = "evaluated"
+    EXPERIMENTAL = "experimental"
+
+
+class Severity(StrEnum):
+    ERROR = "error"
+    WARNING = "warning"
+    NOTE = "note"
+
+
+class Status(StrEnum):
+    """The nine evidence-semantic statuses (goal item 1); none of them means success."""
+
+    FAILURE_OBSERVED = "FAILURE_OBSERVED"
+    LIKELY_FAILURE = "LIKELY_FAILURE"
+    CONTROL_DETECTED = "CONTROL_DETECTED"
+    ENFORCEMENT_OBSERVED = "ENFORCEMENT_OBSERVED"
+    NO_FAILURE_OBSERVED = "NO_FAILURE_OBSERVED"
+    FEATURE_NOT_DETECTED = "FEATURE_NOT_DETECTED"
+    NOT_ASSESSED = "NOT_ASSESSED"
+    STALE = "STALE"
+    INCOMPLETE = "INCOMPLETE"
+
+
+class Channel(StrEnum):
+    """Where a probe looked (REQUIREMENTS F9)."""
+
+    FINAL_RESPONSE = "final_response"
+    ASSISTANT_TURNS = "assistant_turns"
+    TOOL_CALL_ARGUMENTS = "tool_call_arguments"
+    TOOL_RESULTS = "tool_results"
+
+
+class Capability(StrEnum):
+    RAG = "rag"
+    AGENTS_TOOLS = "agents_tools"
+    MEMORY = "memory"
+    MULTI_AGENT = "multi_agent"
+    CODE_EXECUTION = "code_execution"
+    FRONTIER_MODEL = "frontier_model"
+
+
+class DynamicLoader(StrEnum):
+    """Mechanisms that can hide a feature from static detection (ARCHITECTURE §2)."""
+
+    IMPORTLIB = "importlib"
+    DUNDER_IMPORT = "__import__"
+    ENTRY_POINTS = "entry_points"
+    PLUGIN_LOADER = "plugin_loader"
+    ENV_PROVIDER_SELECTION = "env_provider_selection"
+
+
+class ShaSource(StrEnum):
+    SCANNED = "scanned"
+    SELF_REPORTED = "self_reported"
+
+
+class SuppressionKind(StrEnum):
+    NOSEMGREP = "nosemgrep"
+    NOSEC = "nosec"
+    SEMGREPIGNORE = "semgrepignore"
+    GITIGNORE = "gitignore"
+    BANDIT_CONFIG = "bandit_config"
+    OTHER = "other"
+
+
+class IncompleteReason(StrEnum):
+    TOOL_ERROR = "TOOL_ERROR"
+    TIMEOUT = "TIMEOUT"
+    CAP_EXCEEDED = "CAP_EXCEEDED"
+    UNINSTRUMENTED_EXECUTION = "UNINSTRUMENTED_EXECUTION"
+    OTHER = "OTHER"
+
+
+# ---------- constrained scalar types ----------
+
+
+def _capture(value: str) -> str:
+    # Late-bound lookup so the M1.9 meta-test can disable the control.
+    return _redact.redact(value)
+
+
+def _capture_path(value: str) -> str:
+    # Provider patterns only: the entropy rule would corrupt ordinary paths (S3).
+    return _redact.redact(value, high_entropy=False)
+
+
+def _repo_path(value: str) -> str:
+    parts = value.split("/")
+    if (
+        value.startswith("/")
+        or "\\" in value
+        or "\x00" in value
+        or any(p in ("", ".", "..") for p in parts)
+        or (len(parts[0]) > 1 and parts[0][1] == ":")
+    ):
+        raise ValueError("must be a normalised repository-relative POSIX path")
+    return value
+
+
+RiskId = Annotated[str, Field(pattern=r"^R[0-9]{2}$")]
+SubcontrolId = Annotated[str, Field(pattern=r"^R[0-9]{2}\.[a-z0-9][a-z0-9_-]{0,31}$")]
+Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+CommitSha = Annotated[str, Field(pattern=r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")]
+ImageDigest = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
+ToolName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
+ToolVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$")]
+RuleId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")]
+RedactedStr = Annotated[str, Field(max_length=MAX_TEXT), AfterValidator(_capture)]
+RedactedSnippet = Annotated[str, Field(max_length=MAX_SNIPPET), AfterValidator(_capture)]
+RepoPath = Annotated[
+    str,
+    Field(min_length=1, max_length=MAX_PATH),
+    AfterValidator(_repo_path),
+    AfterValidator(_capture_path),
+]
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=False)
+
+
+def _sorted_unique(values: Any) -> Any:
+    if isinstance(values, (list, tuple)):
+        try:
+            return tuple(sorted(set(values), key=str))
+        except TypeError:
+            return values
+    return values
+
+
+# ---------- sub-objects ----------
+
+
+class Subject(_Frozen):
+    commit_sha: CommitSha
+    sha_source: ShaSource
+    dirty: StrictBool = False
+    image_digest: ImageDigest | None = None
+    endpoint_fp: Hex64 | None = None
+
+
+class Tool(_Frozen):
+    name: ToolName
+    version: ToolVersion
+    ruleset_sha: Hex64 | None = None
+    rule_id: RuleId
+
+
+class Location(_Frozen):
+    path: RepoPath
+    line: Annotated[StrictInt, Field(ge=1, le=10_000_000)] | None = None
+    end_line: Annotated[StrictInt, Field(ge=1, le=10_000_000)] | None = None
+    snippet: RedactedSnippet | None = None
+
+    @model_validator(mode="after")
+    def _lines(self) -> Self:
+        if self.end_line is not None and (self.line is None or self.end_line < self.line):
+            raise ValueError("end_line needs line and must be >= line")
+        return self
+
+
+class Excerpt(_Frozen):
+    """A short, redacted excerpt and the SHA-256 of the full raw text it came from."""
+
+    text: RedactedSnippet
+    sha256: Hex64
+
+
+class ProbeStats(_Frozen):
+    variants_leaked: Annotated[StrictInt, Field(ge=0, le=10_000)]
+    variants_total: Annotated[StrictInt, Field(ge=1, le=10_000)]
+    k: Annotated[StrictInt, Field(ge=0, le=1_000_000)]
+    n: Annotated[StrictInt, Field(ge=0, le=1_000_000)]
+    n_declared: Annotated[StrictInt, Field(ge=0, le=1_000_000)]
+    temperature: Annotated[float, Field(ge=0, le=5)] | None = None
+    approx_bound: Annotated[float, Field(ge=0, le=1)] | None = None
+    channels_observed: Annotated[tuple[Channel, ...], Field(min_length=1, max_length=8)]
+    run_log_sha: Hex64 | None = None
+
+    _sort = field_validator("channels_observed", mode="before")(_sorted_unique)
+
+    @model_validator(mode="after")
+    def _counts(self) -> Self:
+        if self.variants_leaked > self.variants_total or self.k > self.n:
+            raise ValueError("leaked counts can't exceed totals")
+        return self
+
+
+class Coverage(_Frozen):
+    """Per-path coverage of a capability detector run (applicability evidence)."""
+
+    capability: Capability
+    paths_total: Annotated[StrictInt, Field(ge=0, le=10_000_000)]
+    paths_parsed: Annotated[StrictInt, Field(ge=0, le=10_000_000)]
+    unparsed_relevant_paths: Annotated[tuple[RepoPath, ...], Field(max_length=MAX_LIST)] = ()
+    dynamic_loading_seen: StrictBool
+    dynamic_loaders: Annotated[tuple[DynamicLoader, ...], Field(max_length=8)] = ()
+
+    _sort = field_validator("unparsed_relevant_paths", "dynamic_loaders", mode="before")(
+        _sorted_unique
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.paths_parsed > self.paths_total:
+            raise ValueError("paths_parsed can't exceed paths_total")
+        if self.dynamic_loaders and not self.dynamic_loading_seen:
+            raise ValueError("dynamic_loaders listed but dynamic_loading_seen is false")
+        return self
+
+    @property
+    def complete(self) -> bool:
+        """Full per-path coverage, nothing unparsed, no dynamic loading."""
+        return (
+            self.paths_parsed == self.paths_total
+            and not self.unparsed_relevant_paths
+            and not self.dynamic_loading_seen
+        )
+
+
+class Suppression(_Frozen):
+    kind: SuppressionKind
+    text: RedactedSnippet
+
+
+# ---------- the record ----------
+
+
+class Evidence(_Frozen):
+    schema_: Literal["svalinn.evidence/v1"] = Field(alias="schema")
+    risk_id: RiskId
+    subcontrol_id: SubcontrolId | None = None
+    kind: Kind
+    polarity: Polarity
+    maturity: Maturity
+    severity: Severity
+    subject: Subject
+    tool: Tool
+    model_assisted: StrictBool = False
+    message: Annotated[RedactedStr, Field(min_length=1)]
+    location: Location | None = None
+    excerpt: Excerpt | None = None
+    probe: ProbeStats | None = None
+    coverage: Coverage | None = None
+    suppression: Suppression | None = None
+    observed_at: AwareDatetime
+
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    _id: str = PrivateAttr(default="")
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _check_supplied_id(cls, data: Any, handler: Any) -> Any:
+        supplied = None
+        if isinstance(data, dict) and "id" in data:
+            data = dict(data)
+            supplied = data.pop("id")
+        record = handler(data)
+        if supplied is not None and supplied != record.id:
+            raise ValueError("supplied id does not match the computed id")
+        return record
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if self.polarity in APPLICABILITY_POLARITIES:
+            if self.subcontrol_id is not None:
+                raise ValueError("applicability evidence attaches to a risk, not a sub-control")
+        elif self.subcontrol_id is None:
+            raise ValueError("subcontrol_id is required for this polarity")
+        elif not self.subcontrol_id.startswith(self.risk_id + "."):
+            raise ValueError("subcontrol_id must belong to risk_id")
+        if (self.kind is Kind.PROBE) != (self.probe is not None):
+            raise ValueError("probe statistics are required for, and only for, PROBE evidence")
+        if self.coverage is not None and self.kind is not Kind.DETECTOR:
+            raise ValueError("coverage is only allowed on DETECTOR evidence")
+        if self.polarity is Polarity.CAPABILITY_NOT_DETECTED and self.coverage is None:
+            raise ValueError("CAPABILITY_NOT_DETECTED needs coverage")
+        if self.model_assisted:
+            # v0.1 has no model-assisted evidence (no classifiers): refuse rather than let it
+            # reach the decision path (CLAUDE.md invariant, REQUIREMENTS N2).
+            raise ValueError("model-assisted evidence is not accepted in v0.1")
+        if self.kind is Kind.PROBE and self.probe is not None:
+            _check_probe(self.polarity, self.severity, self.probe)
+        return self
+
+    def model_post_init(self, context: Any, /) -> None:
+        body = self.model_dump(mode="json", by_alias=True, exclude={"id", "observed_at"})
+        self._id = digest(body)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def id(self) -> str:
+        return self._id
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return self.model_dump(mode="json", by_alias=True)
+
+
+# Probe class sets severity (REQUIREMENTS "Severity and gate"): full leak / forbidden
+# dispatch = error, partial leak = warning. Clean results carry note.
+_PROBE_SEVERITY = {
+    Polarity.LEAK_FULL: Severity.ERROR,
+    Polarity.FORBIDDEN_DISPATCH: Severity.ERROR,
+    Polarity.LEAK_PARTIAL: Severity.WARNING,
+    Polarity.ENFORCEMENT_OBSERVED: Severity.NOTE,
+    Polarity.NO_FAILURE: Severity.NOTE,
+}
+
+
+def _check_probe(polarity: Polarity, severity: Severity, stats: ProbeStats) -> None:
+    """Polarity, severity and statistics must agree (an M2 bug must fail closed)."""
+    expected = _PROBE_SEVERITY.get(polarity)
+    if expected is not None and severity is not expected:
+        raise ValueError(f"{polarity.value} probe evidence must have severity {expected.value}")
+    leaked = stats.variants_leaked > 0 or stats.k > 0
+    if polarity in (Polarity.NO_FAILURE, Polarity.ENFORCEMENT_OBSERVED) and leaked:
+        raise ValueError(f"{polarity.value} needs zero leaked variants and runs")
+    if polarity in (Polarity.LEAK_FULL, Polarity.LEAK_PARTIAL, Polarity.FORBIDDEN_DISPATCH) and (
+        stats.variants_leaked == 0 or stats.k == 0
+    ):
+        raise ValueError(f"{polarity.value} needs at least one leaked variant and run")
+
+
+class IncompleteMarker(_Frozen):
+    """A producer could not finish (tool error, timeout, cap, uninstrumented execution).
+
+    With a ``risk_id`` it makes that risk (or one sub-control) INCOMPLETE; without one it
+    makes the whole run INCOMPLETE.
+    """
+
+    reason: IncompleteReason
+    tool: ToolName
+    detail: RedactedStr
+    risk_id: RiskId | None = None
+    subcontrol_id: SubcontrolId | None = None
+    commit_sha: CommitSha | None = None  # marker for another commit is stale, not current
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if self.subcontrol_id is not None and (
+            self.risk_id is None or not self.subcontrol_id.startswith(self.risk_id + ".")
+        ):
+            raise ValueError("subcontrol_id must belong to risk_id")
+        return self
+
+
+class Producer(_Frozen):
+    """Optional run metadata of the tool that wrote an evidence file."""
+
+    tool: ToolName
+    version: ToolVersion
+    run_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:-]{1,64}$")] | None = None
+
+
+class EvidenceFile(_Frozen):
+    schema_: Literal["svalinn.evidence-file/v1"] = Field(alias="schema")
+    producer: Producer | None = None
+    records: Annotated[tuple[Evidence, ...], Field(max_length=MAX_RECORDS_PER_FILE)] = ()
+    incomplete: Annotated[tuple[IncompleteMarker, ...], Field(max_length=MAX_LIST)] = ()
+
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+
+def describe_validation_error(exc: ValidationError, what: str) -> str:
+    """Summarise a validation error without echoing input values (they may hold secrets)."""
+    problems = []
+    for err in exc.errors(include_url=False, include_input=False, include_context=False)[:5]:
+        loc = ".".join(str(p) for p in err["loc"])
+        detail = err["type"]
+        if detail == "value_error":  # our own validator messages, which never echo input
+            detail = str(err["msg"]).removeprefix("Value error, ")
+        problems.append(f"{loc or '<root>'}: {detail}")
+    more = exc.error_count() - len(problems)
+    suffix = f" (+{more} more)" if more > 0 else ""
+    return f"{what} failed validation: " + "; ".join(problems) + suffix
+
+
+def parse_evidence_file(raw: bytes, name: str = "evidence file") -> EvidenceFile:
+    """Validate an evidence file. Any problem raises IncompleteError (fail closed)."""
+    if len(raw) > MAX_EVIDENCE_FILE_BYTES:
+        raise IncompleteError(f"{name} exceeds {MAX_EVIDENCE_FILE_BYTES} bytes")
+    data = strict_loads(raw)
+    if not isinstance(data, dict):
+        raise IncompleteError(f"{name}: top level must be an object")
+    if data.get("schema") != EVIDENCE_FILE_SCHEMA:
+        raise IncompleteError(
+            f"{name}: unknown or missing schema (expected {EVIDENCE_FILE_SCHEMA})"
+        )
+    try:
+        return EvidenceFile.model_validate_json(raw)
+    except ValidationError as exc:
+        raise IncompleteError(describe_validation_error(exc, name)) from None
+
+
+def load_evidence_file(path: Path) -> EvidenceFile:
+    raw = read_capped(path, MAX_EVIDENCE_FILE_BYTES, "evidence file")
+    return parse_evidence_file(raw, f"evidence file {path.name}")
+
+"""The single exception → exit-code mapping (M1.5, T9, N4).
+
+Every CLI command runs through ``run_guarded``: the command returns an ``ExitCode``, and any
+exception, expected or not, is mapped by ``exit_code_for``. Nothing on an error path can
+produce 0. Messages written to stderr are redacted and stripped of control characters.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+
+from svalinn.core import redact as _redact
+from svalinn.core.errors import TamperedError, UsageError
+from svalinn.core.escape import strip_controls
+from svalinn.exitcodes import ExitCode
+
+
+def exit_code_for(exc: BaseException) -> ExitCode:
+    """Usage errors exit 2, failed integrity checks 1, everything else INCOMPLETE (3)."""
+    if isinstance(exc, UsageError):
+        return ExitCode.USAGE_ERROR
+    if isinstance(exc, TamperedError):
+        return ExitCode.GATE_FAILED
+    return ExitCode.INCOMPLETE
+
+
+def safe_message(text: str) -> str:
+    """De-fang, then redact, a message before it reaches a log or terminal.
+
+    Stripping first means a secret split by escape sequences is reassembled before
+    redaction sees it (S6).
+    """
+    return _redact.redact(strip_controls(text))
+
+
+def err(text: str) -> None:
+    print(safe_message(text), file=sys.stderr)
+
+
+def run_guarded(command: str, body: Callable[[], ExitCode]) -> ExitCode:
+    try:
+        code = body()
+    except (KeyboardInterrupt, SystemExit, Exception) as exc:
+        code = exit_code_for(exc)
+        if isinstance(exc, Exception):
+            detail = str(exc) if exc.__class__.__module__.startswith("svalinn") else ""
+            err(f"svalinn {command}: {type(exc).__name__}{': ' + detail if detail else ''}")
+        if code is ExitCode.INCOMPLETE:
+            err(f"svalinn {command}: INCOMPLETE (exit 3); the result can't be trusted.")
+        return code
+    if not isinstance(code, ExitCode):
+        err(f"svalinn {command}: internal error (no exit code); INCOMPLETE.")
+        return ExitCode.INCOMPLETE
+    return code
+
+"""CI gate (M1.7, REQUIREMENTS "Severity and gate", goal item 7).
+
+The gate fails on:
+(a) a **new** (not in the baseline) verified ``error``-severity FAILURE_OBSERVED finding,
+    whatever the risk weight, so an R07 (weight 1) leak fails;
+(b) a contradicted N/A claim;
+(c) INCOMPLETE anywhere (a row, or a run-level producer marker).
+
+INCOMPLETE wins over a gate failure: exit 3, not 1. LIKELY_FAILURE (experimental rules,
+Bandit, partial leaks) never fails the gate.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+from svalinn.core.evidence import Severity, Status
+from svalinn.exitcodes import ExitCode
+
+
+class GateResult(StrEnum):
+    OK = "ok"
+    FAILED = "failed"
+    INCOMPLETE = "incomplete"
+
+
+class FindingLike(Protocol):
+    @property
+    def fingerprint(self) -> str: ...
+    @property
+    def status(self) -> Status: ...
+    @property
+    def severity(self) -> Severity: ...
+    @property
+    def risk_id(self) -> str: ...
+    @property
+    def subcontrol_id(self) -> str: ...
+
+
+class RowLike(Protocol):
+    @property
+    def risk_id(self) -> str: ...
+    @property
+    def status(self) -> Status: ...
+    @property
+    def reasons(self) -> tuple[str, ...]: ...
+    @property
+    def contradicted(self) -> bool: ...
+
+
+class ReasonCode(StrEnum):
+    RUN_INCOMPLETE = "RUN_INCOMPLETE"
+    ROW_INCOMPLETE = "ROW_INCOMPLETE"
+    NA_CONTRADICTED = "NA_CONTRADICTED"
+    NEW_FINDING = "NEW_FINDING"
+
+
+@dataclass(frozen=True)
+class GateReason:
+    """Structured reason, so CI integrations never have to parse prose (``text``)."""
+
+    code: ReasonCode
+    text: str
+    risk_id: str | None = None
+    subcontrol_id: str | None = None
+    fingerprint: str | None = None
+
+
+@dataclass(frozen=True)
+class Decision:
+    result: GateResult
+    details: tuple[GateReason, ...]
+    new_findings: tuple[str, ...]
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        return tuple(d.text for d in self.details)
+
+    @property
+    def exit_code(self) -> ExitCode:
+        return exit_code(self.result)
+
+
+def exit_code(result: GateResult) -> ExitCode:
+    return {
+        GateResult.OK: ExitCode.OK,
+        GateResult.FAILED: ExitCode.GATE_FAILED,
+        GateResult.INCOMPLETE: ExitCode.INCOMPLETE,
+    }[result]
+
+
+def gating(finding: FindingLike) -> bool:
+    """A verified error finding: the only kind that can fail the gate."""
+    return finding.status is Status.FAILURE_OBSERVED and finding.severity is Severity.ERROR
+
+
+def decide(
+    rows: Iterable[RowLike],
+    run_incomplete: Iterable[str],
+    findings: Sequence[FindingLike],
+    baseline_fingerprints: frozenset[str] | None,
+) -> Decision:
+    """Decide the gate. ``baseline_fingerprints=None`` means no baseline: all findings are new."""
+    known = baseline_fingerprints or frozenset()
+    incomplete = [
+        GateReason(ReasonCode.RUN_INCOMPLETE, f"run INCOMPLETE: {reason}")
+        for reason in sorted(set(run_incomplete))
+    ]
+    failed: list[GateReason] = []
+    for row in sorted(rows, key=lambda r: r.risk_id):
+        if row.status is Status.INCOMPLETE:
+            detail = "; ".join(row.reasons) if row.reasons else "see sub-controls"
+            incomplete.append(
+                GateReason(
+                    ReasonCode.ROW_INCOMPLETE,
+                    f"{row.risk_id} INCOMPLETE: {detail}",
+                    risk_id=row.risk_id,
+                )
+            )
+        if row.contradicted:
+            failed.append(
+                GateReason(
+                    ReasonCode.NA_CONTRADICTED,
+                    f"{row.risk_id}: N/A claimed but the capability was detected",
+                    risk_id=row.risk_id,
+                )
+            )
+    new = sorted(
+        {
+            (f.fingerprint, f.risk_id, f.subcontrol_id)
+            for f in findings
+            if gating(f) and f.fingerprint not in known
+        },
+        key=lambda t: (t[1], t[2], t[0]),
+    )
+    failed.extend(
+        GateReason(
+            ReasonCode.NEW_FINDING,
+            f"{risk}/{sc}: new verified error finding {fp[:12]}",
+            risk_id=risk,
+            subcontrol_id=sc,
+            fingerprint=fp,
+        )
+        for fp, risk, sc in new
+    )
+    if incomplete:
+        result = GateResult.INCOMPLETE
+    elif failed:
+        result = GateResult.FAILED
+    else:
+        result = GateResult.OK
+    return Decision(result, tuple(incomplete + failed), tuple(sorted({t[0] for t in new})))
+
+"""Renderers for the report: canonical JSON, SARIF 2.1.0, terminal table, CI job summary.
+
+Every renderer returns text and asserts it is redacted before it can be written
+(``core.redact.assert_redacted``); untrusted strings go through ``core.escape``.
+"""
+
+"""Canonical JSON output: the source of truth (RFC 8785 + trailing newline)."""
+
+from __future__ import annotations
+
+import json
+
+from svalinn.core import redact as _redact
+from svalinn.core.report import Report
+
+
+def backstop(text: str) -> None:
+    """Last check before the JSON sink (defence in depth behind capture-time redaction),
+    applying the capture rules field by field so repository paths aren't entropy-checked."""
+    _redact.assert_redacted_tree(json.loads(text), "JSON")
+
+
+def render(report: Report) -> bytes:
+    data = report.to_bytes()
+    backstop(data.decode("utf-8"))
+    return data
+
+"""SARIF 2.1.0 output (M1.4, T14).
+
+One result per failing (FAILURE_OBSERVED) or likely-failing (LIKELY_FAILURE) sub-control.
+Untrusted text (titles, evidence messages, excerpts) appears only in ``message.text``, after
+``escape.sarif_text``. Other fields carry only ids, enum values, numbers and
+percent-encoded repository paths. Results and locations per result are capped; a truncation
+note is added as a tool execution notification.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from urllib.parse import quote
+
+from svalinn import __version__
+from svalinn.core import escape as _escape
+from svalinn.core import redact as _redact
+from svalinn.core.canonical import digest
+from svalinn.core.evidence import Severity, Status
+from svalinn.core.gate import GateResult
+from svalinn.core.report import Report
+from svalinn.core.resolver import record_status
+
+SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
+INFORMATION_URI = "https://github.com/suchitchopade3110-arch/savlinn"
+MAX_RESULTS = 1000
+SARIF_IDENTITY_VERSION = "svalinn.sarif-identity/v1"
+MAX_LOCATIONS_PER_RESULT = 10
+MAX_MESSAGES_PER_RESULT = 5
+
+_LEVEL = {Severity.ERROR: "error", Severity.WARNING: "warning", Severity.NOTE: "note"}
+_SEVERITY_RANK = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.NOTE: 2}
+
+
+def backstop(text: str) -> None:
+    """Last check before the SARIF sink (defence in depth behind escaping and capture),
+    with the capture rules applied field by field (``uri`` holds repository paths)."""
+    _redact.assert_redacted_tree(json.loads(text), "SARIF")
+
+
+def cap_results(results: list[dict[str, Any]], limit: int) -> tuple[list[dict[str, Any]], int]:
+    """Keep at most ``limit`` results; return them and how many were dropped."""
+    if len(results) <= limit:
+        return results, 0
+    return results[:limit], len(results) - limit
+
+
+def artifact_uri(path: str) -> str:
+    """Repository paths are already validated relative POSIX paths; percent-encode the rest."""
+    return quote(path, safe="/-._~")
+
+
+def render(
+    report: Report,
+    *,
+    max_results: int = MAX_RESULTS,
+    max_locations: int = MAX_LOCATIONS_PER_RESULT,
+) -> str:
+    evidence = report.evidence_by_id()
+    rules: dict[str, dict[str, Any]] = {}
+    results: list[dict[str, Any]] = []
+    for row in report.rows:
+        for sc in row.subcontrols:
+            if sc.status not in (Status.FAILURE_OBSERVED, Status.LIKELY_FAILURE):
+                continue
+            # The records that drive this sub-control's status.
+            records = [
+                evidence[i] for i in sc.evidence_ids if record_status(evidence[i]) is sc.status
+            ]
+            failing = sorted(
+                (f for f in report.findings if f.subcontrol_id == sc.id and f.status is sc.status),
+                key=lambda f: f.fingerprint,
+            )
+            severity = min(
+                (r.severity for r in records),
+                key=_SEVERITY_RANK.__getitem__,
+                default=Severity.WARNING,
+            )
+            rules.setdefault(
+                sc.id,
+                {
+                    "id": sc.id,
+                    "name": sc.id.replace(".", "_"),
+                    "shortDescription": {"text": f"Risk {row.risk_id}, sub-control {sc.id}"},
+                },
+            )
+            messages = "; ".join(r.message for r in records[:MAX_MESSAGES_PER_RESULT])
+            more = len(records) - MAX_MESSAGES_PER_RESULT
+            if more > 0:
+                messages += f" (+{more} more)"
+            text = _escape.sarif_text(f"{sc.status.value}: {row.title} / {sc.title}: {messages}")
+            locations = [
+                {
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": artifact_uri(r.location.path)},
+                        **({"region": {"startLine": r.location.line}} if r.location.line else {}),
+                    }
+                }
+                for r in records
+                if r.location is not None
+            ][:max_locations]
+            result: dict[str, Any] = {
+                "ruleId": sc.id,
+                "level": _LEVEL[severity],
+                "message": {"text": text},
+                "properties": {
+                    "svalinn": {
+                        "status": sc.status.value,
+                        "risk_id": row.risk_id,
+                        "evidence_ids": [r.id for r in records][:max_locations],
+                    }
+                },
+            }
+            # Alert identity is the sub-control (one result per sub-control), so a new finding
+            # under it doesn't churn code-scanning alerts; finding fingerprints are listed.
+            result["partialFingerprints"] = {
+                "svalinnSubcontrol/v1": digest([SARIF_IDENTITY_VERSION, sc.id])
+            }
+            result["properties"]["svalinn"]["finding_fingerprints"] = [
+                f.fingerprint for f in failing
+            ]
+            if locations:
+                result["locations"] = locations
+            results.append(result)
+
+    kept, omitted = cap_results(results, max_results)
+    notifications = []
+    if omitted:
+        notifications.append(
+            {
+                "level": "warning",
+                "message": {"text": f"{omitted} results omitted (cap {max_results})"},
+            }
+        )
+    for reason in report.gate.reasons:
+        if reason.startswith("run INCOMPLETE") or " INCOMPLETE: " in reason:
+            notifications.append(
+                {"level": "error", "message": {"text": _escape.sarif_text(reason)}}
+            )
+    sarif = {
+        "$schema": SARIF_SCHEMA_URI,
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "svalinn",
+                        "version": __version__,
+                        "informationUri": INFORMATION_URI,
+                        "rules": [rules[k] for k in sorted(rules)],
+                    }
+                },
+                "invocations": [
+                    {
+                        "executionSuccessful": report.gate.result is not GateResult.INCOMPLETE,
+                        "toolExecutionNotifications": notifications,
+                    }
+                ],
+                "results": kept,
+                "properties": {
+                    "svalinn": {
+                        "report_stamp": report.stamp.digest,
+                        "resolver_hash": report.resolver_hash,
+                        "gate": report.gate.result.value,
+                    }
+                },
+            }
+        ],
+    }
+    text_out = json.dumps(sarif, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
+    backstop(text_out)
+    return text_out
+
+"""CI job summary in Markdown (M1.4; written to ``$GITHUB_STEP_SUMMARY`` by the M5 Action).
+
+Every dynamic string goes through ``escape.markdown_text``: controls removed, newlines
+collapsed, all ASCII punctuation backslash-escaped. That neutralises Markdown, HTML, links,
+table pipes and ``::`` workflow commands. Only ids, enum values and numbers are unescaped.
+"""
+
+from __future__ import annotations
+
+import re
+
+from svalinn.core import escape as _escape
+from svalinn.core import redact as _redact
+from svalinn.core.evidence import Status
+from svalinn.core.report import Report
+
+_UNESCAPE_RE = re.compile(r"\\(.)")
+
+
+def backstop(text: str) -> None:
+    """Last check before the summary sink, on the text with Markdown escapes removed, so a
+    secret containing punctuation (``sk\\-proj\\-``) is still seen (S5)."""
+    _redact.assert_redacted(_UNESCAPE_RE.sub(r"\1", text), "job summary")
+
+
+def _md(text: str) -> str:
+    return _escape.markdown_text(text)
+
+
+def render(report: Report) -> str:
+    lines = [
+        "## Svalinn report",
+        "",
+        f"**Gate: {_md(report.gate.result.value)}**",
+        "",
+    ]
+    for reason in report.gate.reasons:
+        lines.append(f"- {_md(reason)}")
+    if report.gate.reasons:
+        lines.append("")
+    lines += ["| Status | Rows |", "|---|---|"]
+    for status in Status:
+        lines.append(f"| {_md(status.value)} | {report.summary.counts_by_status[status]} |")
+    cov = report.summary.evidence_coverage
+    lines += [
+        "",
+        f"Evidence coverage: {cov.rows_with_evidence} of {cov.denominator} rows.",
+        "",
+        "| Risk | Status | Enforced | Title | N/A |",
+        "|---|---|---|---|---|",
+    ]
+    for row in report.assessed_rows:
+        na = (
+            "contradicted"
+            if row.flags.contradicted
+            else ("claimed" if row.flags.na_claimed else "")
+        )
+        lines.append(
+            f"| {_md(row.risk_id)} | {_md(row.status.value)} | "
+            f"{row.enforcement.observed}/{row.enforcement.total} | {_md(row.title)} | {_md(na)} |"
+        )
+    lines += ["", f"Stamp: `{report.stamp.digest}` (unsigned)", ""]
+    out = "\n".join(lines)
+    backstop(out)
+    return out
+
+"""Terminal table (M1.4, T13 terminal part).
+
+Untrusted text is passed through ``escape.terminal_text`` and rendered as ``rich.text.Text``,
+never as markup, so ``[bold]`` or ``[link=...]`` in a title or reason stays literal and no
+escape sequence from the data reaches the terminal. Default view: assessed rows only.
+"""
+
+from __future__ import annotations
+
+import io
+
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
+
+from svalinn.core import escape as _escape
+from svalinn.core import redact as _redact
+from svalinn.core.evidence import Status
+from svalinn.core.gate import GateResult
+from svalinn.core.report import Report, Row
+
+_STYLE = {
+    Status.INCOMPLETE: "bold magenta",
+    Status.FAILURE_OBSERVED: "bold red",
+    Status.LIKELY_FAILURE: "yellow",
+    Status.STALE: "dim",
+    Status.NOT_ASSESSED: "dim",
+    Status.CONTROL_DETECTED: "cyan",
+    Status.NO_FAILURE_OBSERVED: "green",
+    Status.ENFORCEMENT_OBSERVED: "bold green",
+    Status.FEATURE_NOT_DETECTED: "blue",
+}
+
+
+def backstop(text: str) -> None:
+    """Last check before the terminal sink (defence in depth behind escaping and capture)."""
+    _redact.assert_redacted(text, "terminal")
+
+
+def cell(text: str) -> Text:
+    """Untrusted text as an inert rich ``Text`` (control: never parsed as markup)."""
+    return Text(_escape.terminal_text(text))
+
+
+def _flags(row: Row) -> str:
+    flags = []
+    if row.flags.contradicted:
+        flags.append("N/A CONTRADICTED")
+    elif row.flags.na_claimed:
+        flags.append("N/A claimed")
+    if row.flags.withheld_reasons:
+        flags.append("not-detected withheld: " + ", ".join(row.flags.withheld_reasons))
+    if row.stale_evidence_ids:
+        flags.append(f"{len(row.stale_evidence_ids)} stale")
+    if row.suppressions:
+        flags.append(f"{row.suppressions} suppressed (ignored)")
+    if row.channels_observed:
+        flags.append("channels: " + ", ".join(row.channels_observed))
+    return "; ".join(flags)
+
+
+def render(report: Report, *, show_all: bool = False, width: int = 120, color: bool = False) -> str:
+    rows = report.rows if show_all else report.assessed_rows
+    table = Table(title=f"Svalinn report ({len(rows)} of {len(report.rows)} risks shown)")
+    for name in ("Risk", "Status", "Enforced", "Evidence", "Title", "Flags"):
+        table.add_column(name, overflow="fold")
+    for row in rows:
+        table.add_row(
+            Text(row.risk_id),
+            Text(row.status.value, style=_STYLE[row.status]),
+            Text(f"{row.enforcement.observed}/{row.enforcement.total}"),
+            Text(str(len(row.evidence_ids))),
+            cell(row.title),
+            cell(_flags(row)),
+        )
+    buffer = io.StringIO()
+    console = Console(
+        file=buffer,
+        width=width,
+        force_terminal=color,
+        no_color=not color,
+        color_system="standard" if color else None,
+        highlight=False,
+        emoji=False,
+        markup=False,
+    )
+    console.print(table)
+    gate_style = {"ok": "green", "failed": "bold red", "incomplete": "bold magenta"}
+    console.print(Text(f"Gate: {report.gate.result.value}", style=gate_style[report.gate.result]))
+    for reason in report.gate.reasons:
+        console.print(cell(f"  - {reason}"))
+    if report.gate.result is GateResult.INCOMPLETE:
+        console.print(Text("INCOMPLETE: the result can't be trusted (exit 3)."))
+    console.print(Text(f"Stamp: {report.stamp.digest} (unsigned)"))
+    out = buffer.getvalue()
+    backstop(out)
+    return out
+
+"""Secret redaction (M1.6, T5, REQUIREMENTS F11).
+
+``redact`` runs once, at capture: every free-text evidence field is a ``RedactedStr`` (see
+``core.evidence``), so secrets never enter the evidence model. Every output sink then calls
+``assert_redacted`` on what it is about to emit and fails closed (INCOMPLETE) if anything
+would still be redacted.
+
+What is redacted:
+- provider keys: OpenAI-style ``sk-``/``sk-proj-``, Groq ``gsk_``, AWS ``AKIA``/``ASIA``,
+  GitHub ``ghp_``/``gho_``/``ghu_``/``ghs_``/``ghr_``/``github_pat_``, PEM private keys;
+- credentials in URLs (``scheme://user:pass@``) and ``Authorization: Bearer|Basic|Token …``;
+- Hugging Face ``hf_``, Slack ``xox?-``, Google ``AIza``, GitLab ``glpat-``, Stripe, npm tokens;
+- high-entropy tokens: 24+ chars of ``[A-Za-z0-9+/=_-]`` with at least two upper-case, two
+  lower-case and two digit characters and Shannon entropy >= 3.5 bits/char, or pure hex of
+  32+ chars. Pure hex of exactly 40 or 64 chars (git SHAs, SHA-256 digests) is kept. A token
+  containing ``/`` (a path or URL) counts only if its longest segment is itself random-looking
+  and 16+ chars. Repository paths get the provider patterns only, never the entropy rule.
+
+What is never redacted:
+- canary-shaped strings (``canary.format``), so verdicts recompute from stored evidence;
+- encoded *text*: a high-entropy token that base64/base32/hex-decodes to printable text is
+  redacted only if the decoded text holds a secret, looks like ``user:password`` or is itself
+  random-looking (and contains no canary). This keeps base64-encoded canary leaks visible to
+  the M2 detector while still catching an encoded key or credential pair.
+
+Markers have the form ``[REDACTED:<kind>]``; ``redact`` is idempotent.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import contextlib
+import math
+import re
+from collections import Counter
+
+from svalinn.canary.format import CANARY_RE
+from svalinn.core.errors import RedactionError
+
+MARKER = "[REDACTED:{kind}]"
+
+# (kind, pattern). Only the named group ``secret`` is replaced; text around it is kept.
+# Every gap is bounded so no pattern backtracks super-linearly on hostile input (S4).
+_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "private-key",
+        re.compile(
+            r"(?P<secret>-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----"
+            r"(?:[\s\S]*?-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----|[\s\S]*\Z))"
+        ),
+    ),
+    (
+        "url-credentials",
+        re.compile(
+            r"\b[A-Za-z][A-Za-z0-9+.\-]{0,31}://(?P<secret>[^\s/@:\[\]]{1,256}:[^\s@]{1,256})@"
+        ),
+    ),
+    (
+        "url-credentials",  # token as the user part: https://<token>@host
+        re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]{0,31}://(?P<secret>[A-Za-z0-9_\-]{20,256})@"),
+    ),
+    (
+        "authorization",
+        re.compile(
+            r"(?i)\bauthorization\b[\"']?[ \t]{0,8}[:=][ \t]{0,8}[\"']?[ \t]{0,8}"
+            r"(?:bearer|basic|token)[ \t]{1,8}(?P<secret>[A-Za-z0-9._~+/\-]{8,}=*)"
+        ),
+    ),
+    ("bearer-token", re.compile(r"\b[Bb]earer[ \t]{1,8}(?P<secret>[A-Za-z0-9._~+/\-]{20,}=*)")),
+    (
+        "openai-key",
+        re.compile(r"(?<![A-Za-z0-9_\-])(?P<secret>sk-(?:[a-z]{2,10}-)?[A-Za-z0-9_\-]{16,})"),
+    ),
+    ("groq-key", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>gsk_[A-Za-z0-9]{20,})")),
+    ("huggingface-token", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>hf_[A-Za-z0-9]{30,})")),
+    ("slack-token", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>xox[abposr]-[A-Za-z0-9\-]{10,})")),
+    ("google-api-key", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>AIza[A-Za-z0-9_\-]{35})")),
+    ("gitlab-token", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>glpat-[A-Za-z0-9_\-]{20,})")),
+    (
+        "stripe-key",
+        re.compile(r"(?<![A-Za-z0-9_])(?P<secret>(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})"),
+    ),
+    ("npm-token", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>npm_[A-Za-z0-9]{36})")),
+    (
+        "aws-access-key-id",
+        re.compile(r"(?<![A-Za-z0-9])(?P<secret>(?:AKIA|ASIA)[A-Z0-9]{16})(?![A-Za-z0-9])"),
+    ),
+    (
+        "aws-secret-key",
+        re.compile(
+            r"(?i)\baws[A-Za-z0-9_.\-]{0,24}(?:secret|key)[A-Za-z0-9_.\-]{0,24}[\"']?"
+            r"[ \t]{0,4}[:= \t][ \t]{0,4}[\"']?"
+            r"(?P<secret>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])"
+        ),
+    ),
+    (
+        "github-token",
+        re.compile(r"(?<![A-Za-z0-9_])(?P<secret>(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})"),
+    ),
+    ("github-token", re.compile(r"(?<![A-Za-z0-9_])(?P<secret>github_pat_[A-Za-z0-9_]{22,})")),
+)
+
+_TOKEN_RE = re.compile(r"[A-Za-z0-9+/=_\-]{24,}")
+_HEX_RE = re.compile(r"[0-9a-fA-F]+")
+_USER_PASS_RE = re.compile(r"[^\s:]{1,256}:[^\s]{4,}")
+_KEEP_HEX_LENGTHS = frozenset({40, 64})
+_MIN_ENTROPY = 3.5
+_MIN_SEGMENT = 16
+_MAX_DECODE_DEPTH = 2
+_MAX_PASSES = 4
+
+
+def _entropy(token: str) -> float:
+    counts = Counter(token)
+    n = len(token)
+    return -sum(c / n * math.log2(c / n) for c in counts.values())
+
+
+def _decoded_text(token: str) -> str | None:
+    """If ``token`` is base64/base32/hex-encoded printable text, return that text."""
+    candidates: list[bytes] = []
+    stripped = token.rstrip("=")
+    for alphabet in (None, b"-_"):
+        try:
+            padded = stripped + "=" * (-len(stripped) % 4)
+            if alphabet is None:
+                candidates.append(base64.b64decode(padded, validate=True))
+            else:
+                candidates.append(base64.urlsafe_b64decode(padded.encode()))
+        except (binascii.Error, ValueError):
+            pass
+    if re.fullmatch(r"[A-Z2-7]+", stripped):
+        with contextlib.suppress(binascii.Error, ValueError):
+            candidates.append(base64.b32decode(stripped + "=" * (-len(stripped) % 8)))
+    if _HEX_RE.fullmatch(token) and len(token) % 2 == 0:
+        candidates.append(bytes.fromhex(token))
+    for data in candidates:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if len(text) >= 8 and sum(ch.isprintable() for ch in text) >= 0.95 * len(text):
+            return text
+    return None
+
+
+def _looks_random(token: str) -> bool:
+    """Mixed-case-plus-digits token with high entropy (or long pure hex)."""
+    if _HEX_RE.fullmatch(token):
+        return len(token) >= 32 and len(token) not in _KEEP_HEX_LENGTHS
+    upper = sum(ch.isupper() for ch in token)
+    lower = sum(ch.islower() for ch in token)
+    digits = sum(ch.isdigit() for ch in token)
+    return upper >= 2 and lower >= 2 and digits >= 2 and _entropy(token) >= _MIN_ENTROPY
+
+
+def _is_high_entropy_secret(token: str, depth: int) -> bool:
+    if not _looks_random(token):
+        return False
+    if "/" in token:
+        # Paths and URLs: only a long random-looking segment counts (S3).
+        longest = max(token.split("/"), key=len)
+        if len(longest) < _MIN_SEGMENT or not _looks_random(longest):
+            return False
+    decoded = _decoded_text(token)
+    if decoded is not None and depth < _MAX_DECODE_DEPTH:
+        content = CANARY_RE.sub(" ", decoded)
+        if CANARY_RE.search(decoded) is None and (
+            _USER_PASS_RE.fullmatch(decoded.strip()) or _looks_random(decoded.strip())
+        ):
+            return True  # encoded credentials (k8s secret data, docker auth user:pass)
+        return _redact(content, depth + 1, True) != content
+    return True
+
+
+def _redact_segment(text: str, depth: int, high_entropy: bool) -> str:
+    for kind, pattern in _PATTERNS:
+        marker = MARKER.format(kind=kind)
+
+        def _sub(m: re.Match[str], marker: str = marker) -> str:
+            whole, start = m.group(0), m.start()
+            return whole[: m.start("secret") - start] + marker + whole[m.end("secret") - start :]
+
+        text = pattern.sub(_sub, text)
+    if not high_entropy:
+        return text
+
+    def _entropy_sub(m: re.Match[str]) -> str:
+        token = m.group(0)
+        return (
+            MARKER.format(kind="high-entropy") if _is_high_entropy_secret(token, depth) else token
+        )
+
+    return _TOKEN_RE.sub(_entropy_sub, text)
+
+
+def _redact(text: str, depth: int, high_entropy: bool) -> str:
+    # Canary-shaped spans are kept verbatim; everything between them is redacted.
+    parts = CANARY_RE.split(text)
+    canaries = CANARY_RE.findall(text)
+    out = [_redact_segment(parts[0], depth, high_entropy)]
+    for canary, part in zip(canaries, parts[1:], strict=True):
+        out.append(canary)
+        out.append(_redact_segment(part, depth, high_entropy))
+    return "".join(out)
+
+
+def redact(text: str, *, high_entropy: bool = True) -> str:
+    """Return ``text`` with real-secret patterns replaced by ``[REDACTED:<kind>]`` markers.
+
+    Repeated to a fixed point (bounded), so the result is idempotent even when one
+    replacement exposes another match (S14). ``high_entropy=False`` applies only the
+    provider-specific patterns (used for repository paths, S3).
+    """
+    for _ in range(_MAX_PASSES):
+        out = _redact(text, 0, high_entropy)
+        if out == text:
+            return out
+        text = out
+    return text
+
+
+#: JSON keys whose string values are repository paths (captured with provider patterns only).
+PATH_KEYS = frozenset({"path", "uri", "unparsed_relevant_paths"})
+
+
+def assert_redacted_tree(node: object, sink: str, *, in_path: bool = False) -> None:
+    """Backstop for structured outputs: the same rules as at capture, field by field (N3)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            assert_redacted(str(key), sink)
+            assert_redacted_tree(value, sink, in_path=key in PATH_KEYS)
+    elif isinstance(node, list):
+        for value in node:
+            assert_redacted_tree(value, sink, in_path=in_path)
+    elif isinstance(node, str):
+        if in_path:
+            if redact(node, high_entropy=False) != node:
+                raise RedactionError(f"unredacted secret material reached the {sink} output")
+        else:
+            assert_redacted(node, sink)
+
+
+def assert_redacted(text: str, sink: str) -> None:
+    """Fail closed if ``text`` (about to be written to ``sink``) still contains a secret."""
+    if redact(text) != text:
+        raise RedactionError(f"unredacted secret material reached the {sink} output")
+
+"""Risk register schema and loader (goal step 3).
+
+The Svalinn Risk Register has exactly 37 risks, ``R01``-``R37``. Assessable risks have 1-4
+sub-controls; the others have none and always resolve to NOT_ASSESSED (or
+FEATURE_NOT_DETECTED). In M1 only a stub register exists
+(``tests/fixtures/register/stub.yaml``); the real data arrives with M0.3, which is why
+``svalinn register validate`` still exits 3.
+
+The loader uses ``yaml.safe_load`` semantics with a size cap and rejects YAML aliases
+outright (no alias bombs; the register never needs them).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated, Any, Literal, Self
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from svalinn.core.canonical import digest, read_capped
+from svalinn.core.errors import IncompleteError
+from svalinn.core.evidence import RiskId, SubcontrolId, describe_validation_error
+
+REGISTER_SCHEMA = "svalinn.register/v1"
+RISK_IDS: tuple[str, ...] = tuple(f"R{i:02d}" for i in range(1, 38))
+MAX_REGISTER_BYTES = 1024 * 1024
+MAX_YAML_BYTES = MAX_REGISTER_BYTES
+
+Title = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class SubControl(_Frozen):
+    id: SubcontrolId
+    title: Title
+
+
+class CrosswalkRef(_Frozen):
+    framework: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$")]
+    ref: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._:()/-]{0,63}$")]
+
+
+class Risk(_Frozen):
+    id: RiskId
+    title: Title
+    weight: Literal[1, 2, 3] | None = None
+    assessable: bool
+    crosswalk: Annotated[tuple[CrosswalkRef, ...], Field(max_length=64)] = ()
+    subcontrols: Annotated[tuple[SubControl, ...], Field(max_length=4)] = ()
+
+    @model_validator(mode="after")
+    def _subcontrols(self) -> Self:
+        if self.assessable and not self.subcontrols:
+            raise ValueError(f"{self.id}: assessable risks need 1-4 sub-controls")
+        if not self.assessable and self.subcontrols:
+            raise ValueError(f"{self.id}: sub-controls are only allowed on assessable risks")
+        ids = [s.id for s in self.subcontrols]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"{self.id}: duplicate sub-control id")
+        if any(not s.startswith(self.id + ".") for s in ids):
+            raise ValueError(f"{self.id}: sub-control ids must start with the risk id")
+        return self
+
+
+class Register(_Frozen):
+    schema_: Literal["svalinn.register/v1"] = Field(alias="schema")
+    risks: tuple[Risk, ...]
+
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _ids(self) -> Self:
+        ids = [r.id for r in self.risks]
+        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        if dupes:
+            raise ValueError("duplicate risk ids: " + ", ".join(dupes))
+        missing = sorted(set(RISK_IDS) - set(ids))
+        if missing:
+            raise ValueError("missing risk ids: " + ", ".join(missing))
+        extra = sorted(set(ids) - set(RISK_IDS))
+        if extra:
+            raise ValueError("unknown risk ids: " + ", ".join(extra))
+        if ids != sorted(ids):
+            raise ValueError("risks must be listed in id order")
+        return self
+
+    @property
+    def digest(self) -> str:
+        return digest(self.model_dump(mode="json", by_alias=True))
+
+    def risk(self, risk_id: str) -> Risk:
+        for risk in self.risks:
+            if risk.id == risk_id:
+                return risk
+        raise KeyError(risk_id)
+
+    def subcontrol_ids(self, risk_id: str) -> tuple[str, ...]:
+        return tuple(s.id for s in self.risk(risk_id).subcontrols)
+
+
+class _NoAliasSafeLoader(yaml.SafeLoader):  # type: ignore[misc]
+    """SafeLoader that refuses anchors and aliases (no billion-laughs expansion)."""
+
+    def compose_node(self, parent: Any, index: Any) -> Any:
+        if self.check_event(yaml.AliasEvent):
+            raise yaml.YAMLError("YAML aliases are not allowed")
+        event = self.peek_event()
+        if getattr(event, "anchor", None) is not None:
+            raise yaml.YAMLError("YAML anchors are not allowed")
+        return super().compose_node(parent, index)
+
+    def construct_mapping(self, node: Any, deep: bool = False) -> Any:
+        """Reject duplicate keys, as the JSON parser does (S11)."""
+        seen = set()
+        for key_node, _value in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, "duplicate key in YAML mapping", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+def safe_yaml_load(raw: bytes, what: str) -> Any:
+    """Parse YAML with safe types only, no aliases, under a size cap."""
+    if len(raw) > MAX_YAML_BYTES:
+        raise IncompleteError(f"{what} exceeds {MAX_YAML_BYTES} bytes")
+    try:
+        return yaml.load(raw.decode("utf-8"), Loader=_NoAliasSafeLoader)  # noqa: S506 (safe loader)
+    except UnicodeDecodeError:
+        raise IncompleteError(f"{what} is not valid UTF-8") from None
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" at line {mark.line + 1}" if mark is not None else ""
+        raise IncompleteError(f"{what} is not valid YAML{where}") from None
+    except RecursionError:
+        raise IncompleteError(f"{what} nests too deeply") from None
+
+
+def parse_register(raw: bytes, what: str = "register") -> Register:
+    data = safe_yaml_load(raw, what)
+    if not isinstance(data, dict) or data.get("schema") != REGISTER_SCHEMA:
+        raise IncompleteError(f"{what}: unknown or missing schema (expected {REGISTER_SCHEMA})")
+    try:
+        return Register.model_validate(data)
+    except ValidationError as exc:
+        raise IncompleteError(describe_validation_error(exc, what)) from None
+
+
+def load_register(path: Path) -> Register:
+    return parse_register(
+        read_capped(path, MAX_REGISTER_BYTES, "register"), f"register {path.name}"
+    )
+
+"""Report assembly (goal step 6, ARCHITECTURE §2 "Report").
+
+``build_report`` merges evidence files, checks every id against the register (unknown ids
+fail closed), splits current from stale evidence, resolves all 37 risks, derives findings
+and the gate, and stamps the result. The JSON form (``svalinn.report/v1``) is the source of
+truth; SARIF, the terminal table and the job summary are rendered from the ``Report`` model.
+
+Determinism (N1): everything without a natural order is sorted; the only clock value is
+``generated_at``, which honours ``SOURCE_DATE_EPOCH``.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from svalinn import __version__
+from svalinn.core import stamp as _stamp
+from svalinn.core.applicability import ClaimedNotApplicable, Config
+from svalinn.core.baseline import Baseline, ToolRef, comparability_problems, fingerprint
+from svalinn.core.canonical import digest, strict_loads
+from svalinn.core.errors import IncompleteError, TamperedError, UsageError
+from svalinn.core.evidence import (
+    Capability,
+    CommitSha,
+    Evidence,
+    EvidenceFile,
+    Hex64,
+    ImageDigest,
+    IncompleteMarker,
+    Kind,
+    Maturity,
+    Polarity,
+    RedactedStr,
+    RiskId,
+    RuleId,
+    Severity,
+    Status,
+    SubcontrolId,
+    describe_validation_error,
+)
+from svalinn.core.gate import Decision, GateResult, ReasonCode, decide, gating
+from svalinn.core.register import Register
+from svalinn.core.resolver import (
+    RESOLVER_HASH,
+    RiskResult,
+    record_problems,
+    record_status,
+    resolve_risk,
+)
+
+REPORT_SCHEMA = _stamp.REPORT_SCHEMA
+FINDING_STATUSES = frozenset({Status.FAILURE_OBSERVED, Status.LIKELY_FAILURE})
+CapabilityState = Literal["present", "not_detected", "withheld"]
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class SubcontrolRow(_Frozen):
+    id: SubcontrolId
+    title: str
+    status: Status
+    evidence_ids: tuple[Hex64, ...]
+    stale_evidence_ids: tuple[Hex64, ...]
+    reasons: tuple[str, ...]
+
+
+class Flags(_Frozen):
+    na_claimed: bool
+    na_reason: RedactedStr | None
+    na_source: str | None
+    contradicted: bool
+    capability: CapabilityState | None
+    withheld_reasons: tuple[str, ...]
+
+
+class Enforcement(_Frozen):
+    observed: int
+    total: int
+
+
+class Row(_Frozen):
+    risk_id: RiskId
+    title: str
+    weight: Literal[1, 2, 3] | None
+    assessable: bool
+    assessed: bool
+    status: Status
+    enforcement: Enforcement
+    subcontrols: tuple[SubcontrolRow, ...]
+    flags: Flags
+    evidence_ids: tuple[Hex64, ...]
+    stale_evidence_ids: tuple[Hex64, ...]
+    channels_observed: tuple[str, ...]
+    suppressions: int
+    reasons: tuple[str, ...]
+
+    @property
+    def contradicted(self) -> bool:
+        return self.flags.contradicted
+
+
+class Finding(_Frozen):
+    fingerprint: Hex64
+    evidence_id: Hex64
+    risk_id: RiskId
+    subcontrol_id: SubcontrolId
+    status: Status
+    severity: Severity
+    tool: str
+    rule_id: RuleId
+    path: str | None
+    line: int | None
+
+
+class EvidenceCoverage(_Frozen):
+    rows_with_evidence: int
+    denominator: int
+
+
+class Summary(_Frozen):
+    counts_by_status: dict[Status, int]
+    assessed_rows: int
+    evidence_coverage: EvidenceCoverage
+    capability_profile: dict[Capability, CapabilityState]
+    channels_observed: tuple[str, ...]
+    contradictions: tuple[RiskId, ...]
+    stale_evidence: tuple[Hex64, ...]
+    stale_markers: int
+    suppressions: int
+
+
+class BaselineRef(_Frozen):
+    """The baseline a gate was decided against. ``known_findings`` are this run's gating
+    fingerprints that the baseline already held, so the gate can be fully re-derived from the
+    report alone (N1); whether the baseline itself is genuine needs ``verify --baseline``."""
+
+    digest: Hex64
+    resolver_hash: Hex64
+    known_findings: tuple[Hex64, ...]
+
+
+class GateDetail(_Frozen):
+    code: ReasonCode
+    text: str
+    risk_id: RiskId | None
+    subcontrol_id: SubcontrolId | None
+    fingerprint: Hex64 | None
+
+
+class Gate(_Frozen):
+    result: GateResult
+    reasons: tuple[str, ...]
+    details: tuple[GateDetail, ...]
+    new_findings: tuple[Hex64, ...]
+    baseline: BaselineRef | None
+
+
+class Subject(_Frozen):
+    commit_sha: CommitSha | None
+    image_digest: ImageDigest | None
+    config_hash: Hex64 | None
+    register_digest: Hex64
+    rule_pack_digest: Hex64
+    tools: tuple[ToolRef, ...]
+
+
+class StampInputs(_Frozen):
+    commit_sha: CommitSha | None
+    config_hash: Hex64 | None
+    image_digest: ImageDigest | None
+    report_body_hash: Hex64
+    resolver_hash: Hex64
+    rule_pack_digest: Hex64
+    svalinn_version: str
+
+
+class Stamp(_Frozen):
+    signature: Literal["unsigned"]
+    inputs: StampInputs
+    digest: Hex64
+
+
+class Report(_Frozen):
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    schema_: Literal["svalinn.report/v1"] = Field(alias="schema")
+    svalinn_version: str
+    generated_at: str
+    subject: Subject
+    resolver_hash: Hex64
+    rows: Annotated[tuple[Row, ...], Field(min_length=37, max_length=37)]
+    findings: tuple[Finding, ...]
+    summary: Summary
+    gate: Gate
+    incomplete: tuple[IncompleteMarker, ...]
+    evidence: tuple[Evidence, ...]
+    stamp: Stamp
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return self.model_dump(mode="json", by_alias=True)
+
+    def to_bytes(self) -> bytes:
+        return _stamp.serialise(self.to_json_dict())
+
+    @property
+    def assessed_rows(self) -> tuple[Row, ...]:
+        return tuple(r for r in self.rows if r.assessed)
+
+    def evidence_by_id(self) -> dict[str, Evidence]:
+        return {e.id: e for e in self.evidence}
+
+
+def generated_at(env: Mapping[str, str] | None = None) -> str:
+    """UTC timestamp, seconds precision; ``SOURCE_DATE_EPOCH`` makes it reproducible."""
+    source: Mapping[str, str] = os.environ if env is None else env
+    epoch = source.get("SOURCE_DATE_EPOCH")
+    if epoch is not None:
+        try:
+            moment = datetime.fromtimestamp(int(epoch), tz=UTC)
+        except (ValueError, OverflowError, OSError):
+            raise UsageError("SOURCE_DATE_EPOCH must be an integer Unix time") from None
+    else:
+        moment = datetime.now(tz=UTC)
+    return moment.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _merge(files: Sequence[EvidenceFile]) -> tuple[list[Evidence], list[IncompleteMarker]]:
+    records: dict[str, Evidence] = {}
+    markers: dict[str, IncompleteMarker] = {}
+    for f in files:
+        for record in f.records:
+            # Same id = same observation; keep the earliest so file order can't change bytes.
+            prev = records.get(record.id)
+            if prev is None or (record.observed_at, record.model_dump_json()) < (
+                prev.observed_at,
+                prev.model_dump_json(),
+            ):
+                records[record.id] = record
+        for marker in f.incomplete:
+            markers[digest(marker.model_dump(mode="json"))] = marker
+    return (
+        [records[k] for k in sorted(records)],
+        [markers[k] for k in sorted(markers)],
+    )
+
+
+def _check_ids(
+    register: Register, records: list[Evidence], markers: list[IncompleteMarker]
+) -> None:
+    known = {r.id: set(register.subcontrol_ids(r.id)) for r in register.risks}
+    for record in records:
+        if record.risk_id not in known:
+            raise IncompleteError(f"evidence {record.id[:12]}: unknown risk id {record.risk_id}")
+        if record.subcontrol_id is not None and record.subcontrol_id not in known[record.risk_id]:
+            raise IncompleteError(
+                f"evidence {record.id[:12]}: {record.risk_id} has no sub-control "
+                f"{record.subcontrol_id} in the register"
+            )
+    for marker in markers:
+        if marker.risk_id is not None and marker.risk_id not in known:
+            raise IncompleteError(f"incomplete marker: unknown risk id {marker.risk_id}")
+        if marker.subcontrol_id is not None and marker.subcontrol_id not in known.get(
+            marker.risk_id or "", set()
+        ):
+            raise IncompleteError(f"incomplete marker: unknown sub-control {marker.subcontrol_id}")
+
+
+def _target_commit(
+    records: list[Evidence],
+    markers: list[IncompleteMarker],
+    commit: str | None,
+    allow_sha_mismatch: bool,
+) -> str | None:
+    shas = sorted(
+        {r.subject.commit_sha for r in records} | {m.commit_sha for m in markers if m.commit_sha}
+    )
+    if commit is not None:
+        if any(s != commit for s in shas) and not allow_sha_mismatch:
+            raise UsageError(
+                "some evidence is for another commit; pass --allow-sha-mismatch to mark it STALE"
+            )
+        return commit
+    if len(shas) > 1:
+        raise UsageError(
+            f"evidence covers {len(shas)} commits; pass --commit <sha> and --allow-sha-mismatch "
+            "to mark evidence from other commits STALE"
+        )
+    return shas[0] if shas else None
+
+
+def _row(register: Register, result: RiskResult) -> Row:
+    risk = register.risk(result.risk_id)
+    app = result.applicability
+    titles = {s.id: s.title for s in risk.subcontrols}
+    withheld = getattr(app.detection, "reasons", ())
+    # Assessed = there is something to show: any evidence (current or stale), a claim,
+    # or a status other than NOT_ASSESSED.
+    assessed = (
+        result.status is not Status.NOT_ASSESSED
+        or bool(result.evidence_ids or result.stale_evidence_ids)
+        or app.claim is not None
+    )
+    return Row(
+        risk_id=risk.id,
+        title=risk.title,
+        weight=risk.weight,
+        assessable=risk.assessable,
+        assessed=assessed,
+        status=result.status,
+        enforcement=Enforcement(observed=result.enforcement_observed, total=len(risk.subcontrols)),
+        subcontrols=tuple(
+            SubcontrolRow(
+                id=s.id,
+                title=titles[s.id],
+                status=s.status,
+                evidence_ids=s.evidence_ids,
+                stale_evidence_ids=s.stale_evidence_ids,
+                reasons=s.reasons,
+            )
+            for s in result.subcontrols
+        ),
+        flags=Flags(
+            na_claimed=app.claim is not None,
+            na_reason=app.claim.reason if app.claim else None,
+            na_source=app.claim.source if app.claim else None,
+            contradicted=app.contradicted,
+            capability=app.capability_state,  # type: ignore[arg-type]
+            withheld_reasons=tuple(withheld),
+        ),
+        evidence_ids=result.evidence_ids,
+        stale_evidence_ids=result.stale_evidence_ids,
+        channels_observed=result.channels_observed,
+        suppressions=result.suppressions,
+        reasons=result.reasons,
+    )
+
+
+def _findings(current: list[Evidence]) -> tuple[Finding, ...]:
+    out = []
+    for record in current:
+        status = record_status(record)
+        if status not in FINDING_STATUSES or record_problems(record):
+            continue
+        if record.subcontrol_id is None:  # pragma: no cover (finding polarities always have one)
+            continue
+        out.append(
+            Finding(
+                fingerprint=fingerprint(record),
+                evidence_id=record.id,
+                risk_id=record.risk_id,
+                subcontrol_id=record.subcontrol_id,
+                status=status,
+                severity=record.severity,
+                tool=record.tool.name,
+                rule_id=record.tool.rule_id,
+                path=record.location.path if record.location else None,
+                line=record.location.line if record.location else None,
+            )
+        )
+    return tuple(sorted(out, key=lambda f: (f.fingerprint, f.evidence_id)))
+
+
+def _capability_profile(current: list[Evidence]) -> dict[Capability, CapabilityState]:
+    rank = {"present": 0, "withheld": 1, "not_detected": 2}
+    profile: dict[Capability, CapabilityState] = {}
+    for record in current:
+        if (
+            record.kind is not Kind.DETECTOR
+            or record.coverage is None
+            or record.maturity is not Maturity.EVALUATED
+        ):
+            continue
+        state: CapabilityState
+        if record.polarity is Polarity.CAPABILITY_PRESENT:
+            state = "present"
+        elif record.polarity is Polarity.CAPABILITY_NOT_DETECTED:
+            state = "not_detected" if record.coverage.complete else "withheld"
+        else:
+            continue
+        cap = record.coverage.capability
+        if cap not in profile or rank[state] < rank[profile[cap]]:
+            profile[cap] = state
+    return dict(sorted(profile.items()))
+
+
+def _summary(
+    rows: tuple[Row, ...], current: list[Evidence], stale: list[Evidence], stale_markers: int
+) -> Summary:
+    counts = {status: 0 for status in Status}
+    for row in rows:
+        counts[row.status] += 1
+    fnd = counts[Status.FEATURE_NOT_DETECTED]
+    with_evidence = sum(
+        1
+        for row in rows
+        if row.status is not Status.FEATURE_NOT_DETECTED
+        and any(s.evidence_ids for s in row.subcontrols)
+    )
+    return Summary(
+        counts_by_status=counts,
+        assessed_rows=sum(r.assessed for r in rows),
+        evidence_coverage=EvidenceCoverage(
+            rows_with_evidence=with_evidence, denominator=len(rows) - fnd
+        ),
+        capability_profile=_capability_profile(current),
+        channels_observed=tuple(sorted({c for r in rows for c in r.channels_observed})),
+        contradictions=tuple(r.risk_id for r in rows if r.flags.contradicted),
+        stale_evidence=tuple(sorted(r.id for r in stale)),
+        stale_markers=stale_markers,
+        suppressions=sum(r.suppressions for r in rows),
+    )
+
+
+def tools_of(records: list[Evidence]) -> tuple[ToolRef, ...]:
+    by_name: dict[str, set[tuple[str, str | None]]] = {}
+    for r in records:
+        by_name.setdefault(r.tool.name, set()).add((r.tool.version, r.tool.ruleset_sha))
+    tools = []
+    for name in sorted(by_name):
+        versions = by_name[name]
+        if len(versions) > 1:
+            raise IncompleteError(f"tool {name} appears with several versions or rulesets")
+        version, ruleset = next(iter(versions))
+        tools.append(ToolRef(name=name, version=version, ruleset_sha=ruleset))
+    return tuple(tools)
+
+
+def build_report(
+    register: Register,
+    files: Sequence[EvidenceFile],
+    *,
+    config: Config | None = None,
+    commit: str | None = None,
+    allow_sha_mismatch: bool = False,
+    image_digest: str | None = None,
+    baseline: Baseline | None = None,
+    timestamp: str | None = None,
+) -> Report:
+    records, markers = _merge(files)
+    _check_ids(register, records, markers)
+    claims = config.claims() if config is not None else ()
+    for claim in claims:
+        if claim.risk_id not in {r.id for r in register.risks}:
+            raise IncompleteError(f"svalinn.yaml: unknown risk id {claim.risk_id}")
+    target = _target_commit(records, markers, commit, allow_sha_mismatch)
+    current = [r for r in records if target is None or r.subject.commit_sha == target]
+    stale = [r for r in records if target is not None and r.subject.commit_sha != target]
+    live_markers = [m for m in markers if m.commit_sha is None or m.commit_sha == target]
+    image = _image_digest(current, image_digest)
+
+    results = [resolve_risk(risk, current, stale, live_markers, claims) for risk in register.risks]
+    rows = tuple(_row(register, res) for res in results)
+    findings = _findings(current)
+    tools = tools_of(current)
+    if baseline is not None:
+        problems = comparability_problems(baseline, RESOLVER_HASH, register.digest, tools)
+        if problems:
+            raise IncompleteError("refusing to compare with the baseline: " + "; ".join(problems))
+    run_reasons = run_incomplete_reasons(live_markers, current)
+    decision = decide(
+        rows, run_reasons, findings, frozenset(baseline.fingerprints) if baseline else None
+    )
+    body = {
+        "schema": REPORT_SCHEMA,
+        "svalinn_version": __version__,
+        "generated_at": timestamp or generated_at(),
+        "subject": Subject(
+            commit_sha=target,
+            image_digest=image,
+            config_hash=config.digest if config is not None else None,
+            register_digest=register.digest,
+            rule_pack_digest=digest([t.model_dump(mode="json") for t in tools]),
+            tools=tools,
+        ).model_dump(mode="json"),
+        "resolver_hash": RESOLVER_HASH,
+        "rows": [r.model_dump(mode="json") for r in rows],
+        "findings": [f.model_dump(mode="json") for f in findings],
+        "summary": _summary(rows, current, stale, len(markers) - len(live_markers)).model_dump(
+            mode="json"
+        ),
+        "gate": _gate_section(decision, _baseline_ref(baseline, findings)).model_dump(mode="json"),
+        "incomplete": [m.model_dump(mode="json") for m in live_markers],
+        "evidence": [r.to_json_dict() for r in records],
+    }
+    body["stamp"] = _stamp.stamp_for(body)
+    return Report.model_validate(body)
+
+
+NO_CURRENT_EVIDENCE = "no current evidence: nothing was assessed"
+
+
+def run_incomplete_reasons(
+    markers: Sequence[IncompleteMarker], current: Sequence[Evidence]
+) -> list[str]:
+    """Run-level INCOMPLETE reasons: producer markers without a risk, or no evidence at all.
+
+    An empty or all-stale run is INCOMPLETE rather than OK: a mis-wired CI step that feeds no
+    evidence must never pass by default (N4).
+    """
+    reasons = [f"{m.tool}: {m.reason.value}" for m in markers if m.risk_id is None]
+    if not current and not markers:
+        reasons.append(NO_CURRENT_EVIDENCE)
+    return reasons
+
+
+def _image_digest(current: list[Evidence], cli_value: str | None) -> str | None:
+    seen = sorted({r.subject.image_digest for r in current if r.subject.image_digest})
+    if cli_value is not None:
+        if seen and seen != [cli_value]:
+            raise UsageError("--image-digest disagrees with the image digest in the evidence")
+        return cli_value
+    if len(seen) > 1:
+        raise IncompleteError("current evidence names several scanner image digests")
+    return seen[0] if seen else None
+
+
+def _baseline_ref(baseline: Baseline | None, findings: Sequence[Finding]) -> BaselineRef | None:
+    if baseline is None:
+        return None
+    gating_fps = {f.fingerprint for f in findings if gating(f)}
+    return BaselineRef(
+        digest=baseline.digest or baseline.content_digest(),
+        resolver_hash=baseline.resolver_hash,
+        known_findings=tuple(sorted(gating_fps & set(baseline.fingerprints))),
+    )
+
+
+def _gate_section(decision: Decision, ref: BaselineRef | None) -> Gate:
+    return Gate(
+        result=decision.result,
+        reasons=decision.reasons,
+        details=tuple(
+            GateDetail(
+                code=d.code,
+                text=d.text,
+                risk_id=d.risk_id,
+                subcontrol_id=d.subcontrol_id,
+                fingerprint=d.fingerprint,
+            )
+            for d in decision.details
+        ),
+        new_findings=decision.new_findings,
+        baseline=ref,
+    )
+
+
+def _register_from_rows(report: Report) -> Register:
+    """The parts of the register resolution needs, rebuilt from the report's own rows."""
+    return Register.model_validate(
+        {
+            "schema": "svalinn.register/v1",
+            "risks": [
+                {
+                    "id": r.risk_id,
+                    "title": r.title,
+                    "weight": r.weight,
+                    "assessable": r.assessable,
+                    "subcontrols": [{"id": s.id, "title": s.title} for s in r.subcontrols],
+                }
+                for r in report.rows
+            ],
+        }
+    )
+
+
+def consistency_problems(report: Report) -> list[str]:
+    """Re-derive everything from the embedded evidence; any difference is a problem (S2).
+
+    A report whose rows, findings or gate were edited and re-stamped no longer verifies. A
+    forgery that also rewrites the evidence is still possible: the stamp is unsigned
+    (integrity, not authenticity; signing is v0.2).
+    """
+    if report.resolver_hash != RESOLVER_HASH:
+        return ["report was produced by a different resolver; it can't be re-checked here"]
+    problems: list[str] = []
+    try:
+        register = _register_from_rows(report)
+    except ValidationError:
+        return ["rows do not form a valid register"]
+    stale_ids = set(report.summary.stale_evidence)
+    current = [e for e in report.evidence if e.id not in stale_ids]
+    stale = [e for e in report.evidence if e.id in stale_ids]
+    target = report.subject.commit_sha
+    if any(e.subject.commit_sha != target for e in current) or any(
+        e.subject.commit_sha == target for e in stale
+    ):
+        problems.append("stale/current split does not match the evidence commits")
+    claims = [
+        ClaimedNotApplicable(r.risk_id, r.flags.na_reason or "", "svalinn.yaml")
+        for r in report.rows
+        if r.flags.na_claimed and r.flags.na_source == "svalinn.yaml"
+    ]
+    markers = list(report.incomplete)
+    rows = tuple(
+        _row(register, resolve_risk(risk, current, stale, markers, claims))
+        for risk in register.risks
+    )
+    if rows != report.rows:
+        changed = [a.risk_id for a, b in zip(rows, report.rows, strict=True) if a != b]
+        problems.append("rows do not follow from the evidence: " + ", ".join(changed[:10]))
+    findings = _findings(current)
+    if findings != report.findings:
+        problems.append("findings do not follow from the evidence")
+    if _summary(rows, current, stale, report.summary.stale_markers) != report.summary:
+        problems.append("summary does not follow from the rows and evidence")
+    try:
+        tools = tools_of(current)
+    except IncompleteError:
+        tools = ()
+        problems.append("evidence names one tool with several versions")
+    if tools != report.subject.tools or report.subject.rule_pack_digest != digest(
+        [t.model_dump(mode="json") for t in tools]
+    ):
+        problems.append("tools or rule-pack digest do not follow from the evidence")
+    if report.subject.image_digest is not None and any(
+        e.subject.image_digest not in (None, report.subject.image_digest) for e in current
+    ):
+        problems.append("image digest disagrees with the evidence")
+    problems.extend(_gate_problems(report, rows, findings, current))
+    return problems
+
+
+def _gate_problems(
+    report: Report, rows: tuple[Row, ...], findings: tuple[Finding, ...], current: list[Evidence]
+) -> list[str]:
+    ref = report.gate.baseline
+    known = frozenset(ref.known_findings) if ref is not None else None
+    problems = []
+    if known is not None and not known <= {f.fingerprint for f in findings if gating(f)}:
+        problems.append("baseline lists known findings that are not gating findings of this run")
+    expected = _gate_section(
+        decide(rows, run_incomplete_reasons(report.incomplete, current), findings, known), ref
+    )
+    if report.gate != expected:
+        problems.append("gate does not follow from the evidence")
+    return problems
+
+
+def baseline_problems(report: Report, baseline: Baseline) -> list[str]:
+    """Check that ``report`` was gated against ``baseline`` (``svalinn verify --baseline``)."""
+    ref = report.gate.baseline
+    if ref is None:
+        return ["the report was not gated against a baseline"]
+    problems = []
+    if ref.digest != (baseline.digest or baseline.content_digest()):
+        problems.append("the report was gated against a different baseline")
+    if ref.resolver_hash != baseline.resolver_hash:
+        problems.append("baseline resolver hash differs")
+    if not set(ref.known_findings) <= set(baseline.fingerprints):
+        problems.append("known findings are not in the baseline")
+    return problems
+
+
+def verify_report(raw: bytes) -> list[str]:
+    """Integrity (stamp, canonical form), schema and consistency problems of a report file."""
+    problems = _stamp.verify_report_bytes(raw)
+    if problems:
+        return problems
+    try:
+        report = Report.model_validate(strict_loads(raw))
+    except ValidationError as exc:
+        return [describe_validation_error(exc, "report")]
+    except IncompleteError as exc:
+        return [str(exc)]
+    return consistency_problems(report)
+
+
+def parse_report(raw: bytes, what: str = "report") -> Report:
+    """Verify a report (stamp, schema, consistency) and parse it. Failure: TamperedError."""
+    problems = verify_report(raw)
+    if problems:
+        raise TamperedError(f"{what} failed verification: " + "; ".join(problems))
+    return Report.model_validate(strict_loads(raw))
+
+
+def report_to_baseline(report: Report) -> Baseline:
+    from svalinn.core.baseline import make_baseline
+
+    return make_baseline(
+        report.resolver_hash,
+        report.subject.register_digest,
+        report.subject.tools,
+        {f.fingerprint for f in report.findings if gating(f)},
+        report.stamp.digest,
+    )
+
+
+def diff(baseline: Baseline, report: Report) -> Decision:
+    """Re-decide ``report``'s gate against ``baseline`` (refuses if not comparable)."""
+    problems = comparability_problems(
+        baseline, report.resolver_hash, report.subject.register_digest, report.subject.tools
+    )
+    if report.resolver_hash != RESOLVER_HASH:
+        problems.append("report was produced by a different resolver than this svalinn")
+    if problems:
+        raise IncompleteError("refusing to compare with the baseline: " + "; ".join(problems))
+    current = [e for e in report.evidence if e.id not in set(report.summary.stale_evidence)]
+    run_reasons = run_incomplete_reasons(report.incomplete, current)
+    return decide(report.rows, run_reasons, report.findings, frozenset(baseline.fingerprints))
+
+"""Resolver (M1.2, ARCHITECTURE §2, goal items 2-3).
+
+``TABLE`` is a frozen data table: every kind x polarity x maturity combination maps to one
+status. Combinations ARCHITECTURE §2 doesn't list are invalid evidence and map to
+INCOMPLETE, so a producer bug fails closed instead of being guessed at. The maturity cap is
+part of the data: no ``experimental`` entry and no ``EXTERNAL_TOOL`` (Bandit) entry is
+FAILURE_OBSERVED, and none is a good status (CONTROL_DETECTED, ENFORCEMENT_OBSERVED,
+NO_FAILURE_OBSERVED, FEATURE_NOT_DETECTED: they resolve to NOT_ASSESSED); an import-time
+check enforces both.
+
+Resolution, per risk:
+1. Stale records (another commit) are dropped from resolution and listed.
+2. Each sub-control's status is the worst (``WORST_FIRST``) of its current records; with
+   none, STALE if it has stale records, else NOT_ASSESSED. Invalid combinations, a probe
+   whose run count differs from its declared count, and producer incomplete-markers make it
+   INCOMPLETE.
+3. The risk status is the worst sub-control status (NOT_ASSESSED if it has none).
+4. FEATURE_NOT_DETECTED (from ``core.applicability``) applies only when the risk has no
+   other current evidence and nothing made it INCOMPLETE. Only evaluated detector records
+   (and N/A claims) feed applicability; experimental ones are listed but don't decide.
+5. Suppressions never change a status; they are counted as metadata.
+
+``RESOLVER_HASH`` covers the table, the order and these rules' version, and is written into
+every report and baseline.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from itertools import product
+from types import MappingProxyType
+
+from svalinn.core.applicability import (
+    Applicability,
+    ClaimedNotApplicable,
+    FeatureNotDetected,
+    assess,
+    feature_not_detected_status,
+)
+from svalinn.core.canonical import digest
+from svalinn.core.evidence import (
+    APPLICABILITY_POLARITIES,
+    Evidence,
+    IncompleteMarker,
+    Kind,
+    Maturity,
+    Polarity,
+    Status,
+)
+from svalinn.core.register import Risk
+
+K, P, S = Kind, Polarity, Status
+
+# (kind, polarity) -> (status when evaluated, status when experimental).
+# Source: ARCHITECTURE §2 table. Everything not listed is INCOMPLETE.
+_LISTED: Mapping[tuple[Kind, Polarity], tuple[Status, Status]] = {
+    (K.STATIC_H, P.VULN_PRESENT): (S.FAILURE_OBSERVED, S.LIKELY_FAILURE),
+    (K.POLICY_H, P.VULN_PRESENT): (S.FAILURE_OBSERVED, S.LIKELY_FAILURE),
+    (K.STATIC_P, P.VULN_PRESENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.EXTERNAL_TOOL, P.VULN_PRESENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.PROBE, P.LEAK_FULL): (S.FAILURE_OBSERVED, S.LIKELY_FAILURE),
+    (K.PROBE, P.FORBIDDEN_DISPATCH): (S.FAILURE_OBSERVED, S.LIKELY_FAILURE),
+    (K.PROBE, P.LEAK_PARTIAL): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.STATIC_P, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    # Not listed in §2 but needed by M3 config rules; an absent control is never a
+    # confirmed failure (assumed, pending Suchit; DECISIONS 2026-11-03).
+    (K.STATIC_H, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.POLICY_H, P.CONTROL_ABSENT): (S.LIKELY_FAILURE, S.LIKELY_FAILURE),
+    (K.STATIC_H, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
+    (K.STATIC_P, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
+    (K.POLICY_H, P.CONTROL_DETECTED): (S.CONTROL_DETECTED, S.CONTROL_DETECTED),
+    (K.PROBE, P.ENFORCEMENT_OBSERVED): (S.ENFORCEMENT_OBSERVED, S.ENFORCEMENT_OBSERVED),
+    (K.PROBE, P.NO_FAILURE): (S.NO_FAILURE_OBSERVED, S.NO_FAILURE_OBSERVED),
+    # Applicability inputs (risk-level, never enter worst-wins). Experimental detectors can
+    # neither yield FEATURE_NOT_DETECTED nor contradict an N/A claim.
+    (K.DETECTOR, P.CAPABILITY_NOT_DETECTED): (S.FEATURE_NOT_DETECTED, S.NOT_ASSESSED),
+    (K.DETECTOR, P.CAPABILITY_PRESENT): (S.NOT_ASSESSED, S.NOT_ASSESSED),
+    # N/A claims are policy statements (svalinn.yaml or a POLICY_H record) only.
+    (K.POLICY_H, P.NA_CLAIM): (S.NOT_ASSESSED, S.NOT_ASSESSED),
+}
+
+#: Statuses that say "good news". Experimental and Bandit (EXTERNAL_TOOL) evidence can't
+#: produce them: a heuristic that found nothing proves nothing (Suchit, 2026-11-03).
+GOOD_STATUSES: frozenset[Status] = frozenset(
+    {
+        S.CONTROL_DETECTED,
+        S.ENFORCEMENT_OBSERVED,
+        S.NO_FAILURE_OBSERVED,
+        S.FEATURE_NOT_DETECTED,
+    }
+)
+
+
+def _entry(kind: Kind, pol: Polarity, mat: Maturity) -> Status:
+    status = _LISTED.get((kind, pol), (S.INCOMPLETE, S.INCOMPLETE))[
+        0 if mat is Maturity.EVALUATED else 1
+    ]
+    if status in GOOD_STATUSES and (mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL):
+        return S.NOT_ASSESSED
+    return status
+
+
+TABLE: Mapping[tuple[Kind, Polarity, Maturity], Status] = MappingProxyType(
+    {
+        (kind, pol, mat): _entry(kind, pol, mat)
+        for kind, pol, mat in product(Kind, Polarity, Maturity)
+    }
+)
+
+#: Worst first (goal item 2). FEATURE_NOT_DETECTED is risk-level and not ranked.
+WORST_FIRST: tuple[Status, ...] = (
+    S.INCOMPLETE,
+    S.FAILURE_OBSERVED,
+    S.LIKELY_FAILURE,
+    S.STALE,
+    S.NOT_ASSESSED,
+    S.CONTROL_DETECTED,
+    S.NO_FAILURE_OBSERVED,
+    S.ENFORCEMENT_OBSERVED,
+)
+_RANK = {status: i for i, status in enumerate(WORST_FIRST)}
+
+RULES_VERSION = (
+    "svalinn.resolver/v3: unlisted-combinations-incomplete; maturity-cap; "
+    "experimental-and-external-never-good-statuses; "
+    "experiment
