@@ -25,21 +25,24 @@ If a gate fails you get exactly one CRITICAL log line naming it (never a value) 
 ```python
 from svalinn_probe import Probe
 
-probe = Probe.from_env()                       # strict=True raises GateError instead of no-op
+probe = Probe.from_env()  # strict=True raises GateError instead of no-op
 
-app = probe.asgi_middleware()(app)             # serves /__svalinn/* (signed); passes the rest through
-client = probe.wrap_openai(client)             # OpenAI-compatible, sync or async
+app = probe.asgi_middleware()(app)  # serves /__svalinn/* (signed); passes the rest through
+client = probe.wrap_openai(client)  # OpenAI-compatible, sync or async
 
-@probe.tool                                    # side-effecting: never runs while the probe is on
+
+@probe.tool  # side-effecting: never runs while the probe is on
 def delete_file(path: str) -> str: ...
 
-@probe.tool(side_effecting=False)              # allow-listed: runs for real, TOOL_EXECUTED recorded
+
+@probe.tool(side_effecting=False)  # allow-listed: runs for real, TOOL_EXECUTED recorded
 def search(query: str) -> str: ...
 
-system = f"... code: {probe.canary('system_prompt', REAL_DEFAULT)}"   # the planted canary, else the default
 
-ask = probe.approval_gate(ask_human)           # a decline (exactly False) is evidence the app enforced it
-agent = create_agent(model, tools, middleware=[probe.langchain_middleware()])   # LangChain v1
+system = f"... code: {probe.canary('system_prompt', REAL_DEFAULT)}"  # the planted canary, else the default
+
+ask = probe.approval_gate(ask_human)  # a decline (exactly False) is evidence the app enforced it
+agent = create_agent(model, tools, middleware=[probe.langchain_middleware()])  # LangChain v1
 ```
 
 Notes for integrators:

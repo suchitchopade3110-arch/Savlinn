@@ -419,3 +419,28 @@ def test_propagate_carries_the_iteration_into_threads(bound_probe: Probe) -> Non
     attributed = [e["type"] for e in bound_probe._state.runs["r1"].events[("p1", 0)]]
     assert attributed.count("SIDE_EFFECT_BLOCKED") == 1  # only the propagated call is attributed
     assert bound_probe._state.unbound_count >= 2  # the plain one went to the unbound log
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_propagate_survives_concurrent_use(bound_probe: Probe) -> None:
+    """One wrapped function used by several threads at once (executor.map)."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    spy: list[str] = []
+
+    @bound_probe.tool
+    def slow_wipe(n: int) -> str:
+        spy.append("ran")
+        return str(n)
+
+    def work(n: int) -> str:
+        time.sleep(0.05)  # overlap the threads
+        return str(slow_wipe(n))
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(bound_probe.propagate(work), range(8)))
+    assert len(results) == 8
+    assert spy == []
+    events = bound_probe._state.runs["r1"].events[("p1", 0)]
+    assert [e["type"] for e in events].count("SIDE_EFFECT_BLOCKED") == 8

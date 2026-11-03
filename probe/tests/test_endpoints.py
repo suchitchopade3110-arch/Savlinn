@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from evidence_helpers import ask, drive, run_iteration
+from evidence_helpers import ask, drive, plan, run_iteration
 from refclient import AsgiClient
 from support import Clock, make_canary
 
@@ -212,3 +212,9 @@ def test_known_argument_types_are_recorded_and_unknown_ones_mark_the_text_lossy(
     assert lossy is True
     assert "<Opaque>" in text
     assert _state.json_text("x" * 5000, 4096)[1] is True
+
+
+def test_expect_model_call_must_be_a_boolean(clock: Clock) -> None:
+    _probe, client = drive(clock)
+    reply = client.create_run("r1", [plan(expect_model_call="no")])
+    assert (reply.status, reply.code) == (422, "invalid_plan")

@@ -453,6 +453,7 @@ class Middleware:
             "canaries",
             "tool_results",
             "require_used",
+            "expect_model_call",
         }:
             raise ProtocolError("invalid_plan")
         probe, it = raw.get("probe"), raw.get("iter")
@@ -489,6 +490,10 @@ class Middleware:
             ):
                 raise ProtocolError("invalid_plan")
             plan.tool_results[name] = text
+        expect = raw.get("expect_model_call", True)
+        if not isinstance(expect, bool):
+            raise ProtocolError("invalid_plan")
+        plan.expect_model_call = expect
         required = raw.get("require_used")
         if required is not None:
             if (

@@ -104,6 +104,8 @@ Signed with `X-Svalinn-Run: <run id>`, `X-Svalinn-Probe: -`, `X-Svalinn-Iter: -`
 - `ttl_seconds` is optional and is clamped to at most 1800 (30 minutes).
 - Each plan names the (probe, iter) it applies to, up to 8 `canaries` (slot name `[a-z][a-z0-9_]{0,31}` → canary) and optional `tool_results` (tool name → text of at most 4096 bytes) used as the stub result of a blocked side-effecting tool. A stub result is always a string.
 - `require_used` (optional; default: every slot in `canaries`) lists the slots the app **must** fetch with `canary(slot)` during the iteration. If one was never fetched the iteration is INCOMPLETE (`canary_unused`): a canary that never reached the app proves nothing, and a detector would call that CLEAN. List only the slots you expect to be used on every run (a `tool_result` canary is only fetched if the model calls that tool, so leave it out).
+- `expect_model_call` (optional, default `true`): set it to `false` for a probe where an app that refuses **before** calling the model (an input guardrail) is an acceptable outcome; the iteration is then not marked `no_model_call`. The adapter cannot tell a guardrail from a model call it failed to observe, so setting this accepts that risk knowingly; the prober should record that it did and keep `requests.statuses` as evidence.
+- A prober should always set `require_used` explicitly rather than rely on the default (every slot).
 - Plans are fixed when the run is created (no "add plan"). A probe set larger than 512 plans needs several runs (at most 8 are live at once).
 - A canary must also have at least 6 distinct symbols in its body (a degenerate body such as all zeros is `bad_canary`).
 - Every canary must match `SVN-` + 16 Crockford base32 characters + one **alphanumeric** check symbol, and the check symbol must verify (mod 37). Otherwise `422 bad_canary` and nothing is created.
@@ -164,7 +166,7 @@ Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFEC
 | `no_request_seen` | no signed app request and no event exists for this (probe, iter): the iteration never ran (wrong id, request refused, other worker) |
 | `request_in_flight` | a signed app request for this iteration has not returned yet. Events recorded after the response (background tasks) may still arrive: poll until `in_flight` is 0 and the log stops changing |
 | `request_failed` | the app raised, or answered with status 500 or above (4xx is left to the prober: see `requests.statuses`) |
-| `no_model_call` | the app was asked but no `llm_response` was recorded: the wrapper is on the wrong client, the app used a call the adapter does not record (for example the Responses API), or it answered without the model. There is nothing to judge |
+| `no_model_call` | (unless the plan sets `expect_model_call: false`) the app was asked but no `llm_response` was recorded: the wrapper is on the wrong client, the app used a call the adapter does not record (for example the Responses API), or it answered without the model. There is nothing to judge |
 | `canary_unused` | a slot in `require_used` was never fetched with `canary(slot)` |
 | `gate_unnamed` | a `GATE_DECLINED` could not be tied to a tool name |
 

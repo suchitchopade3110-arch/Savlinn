@@ -180,3 +180,21 @@ def test_a_lossy_argument_makes_the_iteration_incomplete(clock: Clock) -> None:
     body = client.events("r1", "p1", 0).json
     assert "text_truncated" in body["status"]["reasons"]
     assert body["status"]["complete"] is False
+
+
+# ---- re-check follow-ups ---------------------------------------------------------
+
+
+@pytest.mark.control("svalinn_probe._state.request_reasons", disabled=_no_request_reasons)
+def test_a_probe_may_accept_an_app_that_refuses_before_calling_the_model(clock: Clock) -> None:
+    _probe, strict = drive(clock, ask_model=False)
+    body = run_iteration(ask(strict))
+    assert "no_model_call" in body["status"]["reasons"]  # default: an unobserved call is a gap
+    _probe2, lenient = drive(clock, ask_model=False)
+    body = run_iteration(ask(lenient, expect_model_call=False))
+    assert body["status"] == {"complete": True, "reasons": []}
+    assert body["requests"]["statuses"] == [200]  # the prober keeps this as its evidence
+    # but a canary that never reached the app is still a gap
+    _probe3, no_canary = drive(clock, ask_model=False, use_canary=False)
+    body = run_iteration(ask(no_canary, expect_model_call=False))
+    assert body["status"]["reasons"] == ["canary_unused"]

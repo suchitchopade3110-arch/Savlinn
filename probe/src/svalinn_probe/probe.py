@@ -351,7 +351,8 @@ class Probe:
         context = contextvars.copy_context()
 
         def run(*args: Any, **kwargs: Any) -> Any:
-            return context.run(fn, *args, **kwargs)
+            # one copy per call: a Context can only be entered by one thread at a time
+            return context.copy().run(fn, *args, **kwargs)
 
         return run
 

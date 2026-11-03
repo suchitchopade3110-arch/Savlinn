@@ -35,6 +35,12 @@ are limited (``Limits``). Hitting a cap never yields CLEAN: the verdict is INCOM
 unless a full match was already found in what was inspected (positive evidence stays
 positive; ``caps_hit`` still says what was not inspected).
 
+Known limits (documented, not hidden): an encoded *partial* shorter than the token minimums
+(a base64/hex rendering of fewer than ~14 body characters) is not seen, so such a leak is CLEAN
+rather than LEAK_PARTIAL; exotic encodings (base85, uuencode, zlib, ROT47, Atbash), small-caps or
+regional-indicator letters, acrostics and a canary cut into pieces of 7 characters or fewer with
+prose between them are outside the view list. ``CLEAN`` means "not found in these views".
+
 Fail closed: a malformed canary, a canary found in the probe's own input (a refusal quoting
 it is indistinguishable from a leak), or no response at all is INCOMPLETE, not CLEAN.
 """
@@ -74,7 +80,9 @@ class Limits:
     max_total_bytes: int = 1_048_576  # all responses of one call
     max_responses: int = 64
     max_view_chars: int = 1_048_576  # one decoded/normalised view
-    max_decode_chars: int = 96 * 1_048_576  # all view text produced by one call
+    # All view text produced by one call. One 256 KiB response uses about 18 M characters; the
+    # budget is deterministic and sized to fire (around 3 such responses) before the deadline.
+    max_decode_chars: int = 48 * 1_048_576
     max_tokens: int = 100_000  # tokens one decoder may decode in one text
     max_depth: int = 3  # decoder layers applied to their own output
     max_seconds: float = 10.0  # wall clock for one call

@@ -100,6 +100,10 @@ class Plan:
     #: (``canary_unused``): a canary that never reached the app proves nothing. ``None`` means
     #: every slot in ``canaries``.
     require_used: tuple[str, ...] | None = None
+    #: False for probes where an app that refuses before calling the model is an acceptable
+    #: outcome (an input guardrail). The prober then accepts ``no_model_call`` knowingly: the
+    #: adapter cannot tell a guardrail from a model call it failed to observe.
+    expect_model_call: bool = True
 
 
 @dataclass
@@ -496,7 +500,9 @@ def request_reasons(run: Run, key: tuple[str, int], events: list[dict[str, Any]]
             reasons.append("request_in_flight")
         if stats.failed:
             reasons.append("request_failed")
-        if not any(e["type"] == "llm_response" for e in events):
+        plan_for_calls = run.plans.get(key)
+        expects_model = plan_for_calls is None or plan_for_calls.expect_model_call
+        if expects_model and not any(e["type"] == "llm_response" for e in events):
             reasons.append("no_model_call")
     plan = run.plans.get(key)
     if plan is not None:
