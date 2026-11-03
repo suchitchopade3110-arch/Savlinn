@@ -45,7 +45,7 @@ STATUSES = [
 ]
 # Pinned: changing the table, the order or the rules must be a conscious, reviewed change
 # (it also invalidates every baseline).
-PINNED_RESOLVER_HASH = "f4fb5e8960aa324cdfab64650a4d3b770813e6eb6f87426a3f05b930268698d1"
+PINNED_RESOLVER_HASH = "d505b667241bc3be8ca6fbff07d9bc34732b8416499d451b54c22d868d2d1a6c"
 
 
 # Combinations ARCHITECTURE §2 does not list, decided by the implementer and logged for
@@ -61,9 +61,20 @@ INTERPRETED = {
 }
 
 
+GOOD = {"CONTROL_DETECTED", "ENFORCEMENT_OBSERVED", "NO_FAILURE_OBSERVED", "FEATURE_NOT_DETECTED"}
+
+
 def oracle(kind: str, pol: str, mat: str) -> Status:
-    """Independent restatement of the ARCHITECTURE §2 table plus INTERPRETED (not derived
+    """Independent restatement of the ARCHITECTURE §2 table plus INTERPRETED, with the
+    2026-11-03 cap: experimental and Bandit evidence never yields a good status (not derived
     from the code)."""
+    status = _oracle_uncapped(kind, pol, mat)
+    if status.value in GOOD and (mat == "experimental" or kind == "EXTERNAL_TOOL"):
+        return S.NOT_ASSESSED
+    return status
+
+
+def _oracle_uncapped(kind: str, pol: str, mat: str) -> Status:
     experimental = mat == "experimental"
     if pol == "NA_CLAIM":
         return S.NOT_ASSESSED if kind == "POLICY_H" else S.INCOMPLETE
@@ -118,6 +129,54 @@ def test_maturity_cap_in_the_table() -> None:
     for (kind, _pol, mat), status in TABLE.items():
         if mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL:
             assert status is not S.FAILURE_OBSERVED, (kind, mat)
+
+
+GOOD_STATUSES = (
+    S.CONTROL_DETECTED,
+    S.ENFORCEMENT_OBSERVED,
+    S.NO_FAILURE_OBSERVED,
+    S.FEATURE_NOT_DETECTED,
+)
+
+
+def test_experimental_and_bandit_never_yield_a_good_status() -> None:
+    """C1 (Suchit, 2026-11-03): heuristic evidence that found nothing proves nothing."""
+    for (kind, _pol, mat), status in TABLE.items():
+        if mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL:
+            assert status not in GOOD_STATUSES, (kind, _pol, mat)
+    # and the evaluated counterparts still do, so the cap is not a blanket downgrade
+    assert TABLE[(Kind.PROBE, Polarity.ENFORCEMENT_OBSERVED, Maturity.EVALUATED)] is (
+        S.ENFORCEMENT_OBSERVED
+    )
+    assert TABLE[(Kind.PROBE, Polarity.ENFORCEMENT_OBSERVED, Maturity.EXPERIMENTAL)] is (
+        S.NOT_ASSESSED
+    )
+    assert TABLE[(Kind.STATIC_H, Polarity.CONTROL_DETECTED, Maturity.EXPERIMENTAL)] is (
+        S.NOT_ASSESSED
+    )
+    assert TABLE[(Kind.PROBE, Polarity.NO_FAILURE, Maturity.EXPERIMENTAL)] is S.NOT_ASSESSED
+    assert TABLE[(Kind.DETECTOR, Polarity.CAPABILITY_NOT_DETECTED, Maturity.EVALUATED)] is (
+        S.FEATURE_NOT_DETECTED
+    )
+    assert TABLE[(Kind.DETECTOR, Polarity.CAPABILITY_NOT_DETECTED, Maturity.EXPERIMENTAL)] is (
+        S.NOT_ASSESSED
+    )
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        record_dict("PROBE", "ENFORCEMENT_OBSERVED", "R12", "R12.sc1", maturity="experimental"),
+        record_dict("PROBE", "NO_FAILURE", "R07", "R07.sc1", maturity="experimental"),
+        record_dict("STATIC_H", "CONTROL_DETECTED", maturity="experimental"),
+    ],
+)
+def test_experimental_good_news_resolves_to_not_assessed_in_reports(
+    record: dict[str, object],
+) -> None:
+    report = build_report_from(record)
+    row = next(r for r in report.rows if r.risk_id == record["risk_id"])
+    assert row.status is S.NOT_ASSESSED
 
 
 @pytest.mark.parametrize(

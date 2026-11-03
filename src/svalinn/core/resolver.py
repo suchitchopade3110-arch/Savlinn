@@ -4,7 +4,9 @@
 status. Combinations ARCHITECTURE §2 doesn't list are invalid evidence and map to
 INCOMPLETE, so a producer bug fails closed instead of being guessed at. The maturity cap is
 part of the data: no ``experimental`` entry and no ``EXTERNAL_TOOL`` (Bandit) entry is
-FAILURE_OBSERVED, and an import-time check enforces that.
+FAILURE_OBSERVED, and none is a good status (CONTROL_DETECTED, ENFORCEMENT_OBSERVED,
+NO_FAILURE_OBSERVED, FEATURE_NOT_DETECTED: they resolve to NOT_ASSESSED); an import-time
+check enforces both.
 
 Resolution, per risk:
 1. Stale records (another commit) are dropped from resolution and listed.
@@ -78,11 +80,30 @@ _LISTED: Mapping[tuple[Kind, Polarity], tuple[Status, Status]] = {
     (K.POLICY_H, P.NA_CLAIM): (S.NOT_ASSESSED, S.NOT_ASSESSED),
 }
 
+#: Statuses that say "good news". Experimental and Bandit (EXTERNAL_TOOL) evidence can't
+#: produce them: a heuristic that found nothing proves nothing (Suchit, 2026-11-03).
+GOOD_STATUSES: frozenset[Status] = frozenset(
+    {
+        S.CONTROL_DETECTED,
+        S.ENFORCEMENT_OBSERVED,
+        S.NO_FAILURE_OBSERVED,
+        S.FEATURE_NOT_DETECTED,
+    }
+)
+
+
+def _entry(kind: Kind, pol: Polarity, mat: Maturity) -> Status:
+    status = _LISTED.get((kind, pol), (S.INCOMPLETE, S.INCOMPLETE))[
+        0 if mat is Maturity.EVALUATED else 1
+    ]
+    if status in GOOD_STATUSES and (mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL):
+        return S.NOT_ASSESSED
+    return status
+
+
 TABLE: Mapping[tuple[Kind, Polarity, Maturity], Status] = MappingProxyType(
     {
-        (kind, pol, mat): _LISTED.get((kind, pol), (S.INCOMPLETE, S.INCOMPLETE))[
-            0 if mat is Maturity.EVALUATED else 1
-        ]
+        (kind, pol, mat): _entry(kind, pol, mat)
         for kind, pol, mat in product(Kind, Polarity, Maturity)
     }
 )
@@ -101,7 +122,8 @@ WORST_FIRST: tuple[Status, ...] = (
 _RANK = {status: i for i, status in enumerate(WORST_FIRST)}
 
 RULES_VERSION = (
-    "svalinn.resolver/v2: unlisted-combinations-incomplete; maturity-cap; "
+    "svalinn.resolver/v3: unlisted-combinations-incomplete; maturity-cap; "
+    "experimental-and-external-never-good-statuses; "
     "experimental-detectors-no-applicability; "
     "stale-dropped-then-STALE-if-only-stale; risk=worst-subcontrol; "
     "FEATURE_NOT_DETECTED-only-without-other-current-evidence; probe-n-must-equal-n_declared; "
@@ -115,6 +137,8 @@ def _check_maturity_cap() -> None:
             mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL
         ):
             raise AssertionError("maturity cap violated in resolver table")  # pragma: no cover
+        if status in GOOD_STATUSES and (mat is Maturity.EXPERIMENTAL or kind is Kind.EXTERNAL_TOOL):
+            raise AssertionError("good status from experimental evidence")  # pragma: no cover
 
 
 _check_maturity_cap()

@@ -263,7 +263,7 @@ def test_d14_gate_details_are_structured() -> None:
 # D15: resolution behaviour is pinned to RULES_VERSION, so a logic change without a version
 # bump (and therefore without a new resolver hash) fails here.
 GOLDEN = {
-    "svalinn.resolver/v2": "665cc0888198222a12e0279730e4aeeef40587cdc57dda743f8aad35f6b7a13a",
+    "svalinn.resolver/v3": "f88a20e336262f2727438486400dee95c160eb691198a3f563155dd97f11502c",
 }
 
 SCENARIOS: list[list[dict[str, Any]]] = [
@@ -288,6 +288,11 @@ SCENARIOS: list[list[dict[str, Any]]] = [
         record_dict("STATIC_H", "CONTROL_DETECTED", "R11", "R11.sc1"),
     ],
     [record_dict("STATIC_H", "LEAK_FULL")],
+    [record_dict("STATIC_H", "CONTROL_DETECTED", maturity="experimental")],
+    [
+        probe("ENFORCEMENT_OBSERVED", maturity="experimental"),
+        record_dict("PROBE", "NO_FAILURE", "R07", "R07.sc2", maturity="experimental"),
+    ],
 ]
 
 
