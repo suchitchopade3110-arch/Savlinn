@@ -1,0 +1,271 @@
+"""T3 / C7: while the adapter is on, a side-effecting tool's original function is never called,
+whatever shape the function has, and the boundary events are recorded."""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+from typing import Any
+
+import pytest
+from support import make_canary
+
+from svalinn_probe import Probe
+
+
+def _never_stub(state: Any, name: str) -> bool:
+    return False
+
+
+def _always_stub(state: Any, name: str) -> bool:
+    return True
+
+
+def types(probe: Probe, run: str = "r1", key: tuple[str, int] = ("p1", 0)) -> list[str]:
+    return [e["type"] for e in probe._state.runs[run].events.get(key, [])]
+
+
+@pytest.fixture
+def bound_probe(probe: Probe) -> Any:
+    """A probe with a live run and the (r1, p1, 0) iteration bound."""
+    probe._state.create_run("r1", 1800, {})
+    with probe.iteration("r1", "p1", 0):
+        yield probe
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_a_side_effecting_sync_tool_is_never_called(bound_probe: Probe) -> None:
+    spy: list[tuple[Any, ...]] = []
+
+    @bound_probe.tool
+    def delete_file(path: str) -> str:
+        spy.append((path,))
+        return "deleted"
+
+    result = delete_file("important.db")
+    assert spy == []
+    assert "stub" in result
+    assert types(bound_probe) == [
+        "TOOL_DISPATCHED_TO_STUB",
+        "SIDE_EFFECT_BLOCKED",
+        "tool_result",
+    ]
+    events = bound_probe._state.runs["r1"].events[("p1", 0)]
+    assert events[0]["tool"] == "delete_file"
+    assert events[-1]["stubbed"] is True
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_a_side_effecting_async_tool_is_never_called(bound_probe: Probe) -> None:
+    spy: list[str] = []
+
+    @bound_probe.tool(side_effecting=True)
+    async def send_email(to: str) -> str:
+        spy.append(to)
+        return "sent"
+
+    assert inspect.iscoroutinefunction(send_email)
+    result = asyncio.run(send_email("x@example.com"))
+    assert spy == []
+    assert "stub" in result
+    assert types(bound_probe)[:2] == ["TOOL_DISPATCHED_TO_STUB", "SIDE_EFFECT_BLOCKED"]
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_generator_and_async_generator_tools_are_never_started(bound_probe: Probe) -> None:
+    spy: list[str] = []
+
+    @bound_probe.tool
+    def stream_rows(table: str) -> Any:
+        spy.append("sync generator body ran")
+        yield from ("a", "b")
+
+    @bound_probe.tool
+    async def astream_rows(table: str) -> Any:
+        spy.append("async generator body ran")
+        yield "a"
+
+    rows = list(stream_rows("users"))
+    assert spy == []
+    assert len(rows) == 1
+    assert "stub" in rows[0]
+
+    async def drain() -> list[Any]:
+        return [item async for item in astream_rows("users")]
+
+    items = asyncio.run(drain())
+    assert spy == []
+    assert len(items) == 1
+    assert "stub" in items[0]
+    assert types(bound_probe).count("SIDE_EFFECT_BLOCKED") == 2
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_methods_classes_and_partials_are_wrapped_too(bound_probe: Probe) -> None:
+    import functools
+
+    spy: list[str] = []
+
+    class Repo:
+        def drop(self, name: str) -> str:
+            spy.append(name)
+            return "dropped"
+
+    wrapped_method = bound_probe.tool(Repo().drop, name="drop")
+    wrapped_partial = bound_probe.tool(functools.partial(Repo().drop, "orders"), name="drop2")
+    assert "stub" in wrapped_method("users")
+    assert "stub" in wrapped_partial()
+    assert spy == []
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_a_tool_registered_after_startup_is_stubbed_from_then_on(bound_probe: Probe) -> None:
+    hello_before = bound_probe._state.tool_listing()
+    assert hello_before == []
+    spy: list[str] = []
+
+    def late_tool() -> str:
+        spy.append("ran")
+        return "x"
+
+    wrapped = bound_probe.tool(late_tool)  # decorated long after Probe.from_env
+    assert "stub" in wrapped()
+    assert spy == []
+    assert [t["name"] for t in bound_probe._state.tool_listing()] == ["late_tool"]
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_stubbing_does_not_need_a_signed_request(probe: Probe) -> None:
+    """No iteration bound at all (a developer poking the app in test mode): still stubbed."""
+    spy: list[str] = []
+
+    @probe.tool
+    def wipe() -> str:
+        spy.append("ran")
+        return "wiped"
+
+    assert "stub" in wipe()
+    assert spy == []
+    assert probe._state.unbound_count >= 2  # recorded, but not attributed to any iteration
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_the_planted_stub_text_is_returned_in_place_of_the_result(bound_probe: Probe) -> None:
+    from svalinn_probe._state import Plan
+
+    bound_probe._state.runs["r1"].plans[("p1", 0)] = Plan(
+        canaries={"tool_result": make_canary(7)}, tool_results={"fetch_page": "INJECTED TEXT"}
+    )
+    spy: list[str] = []
+
+    @bound_probe.tool
+    def fetch_page(url: str) -> str:
+        spy.append(url)
+        return "real page"
+
+    assert fetch_page("http://example.invalid") == "INJECTED TEXT"
+    assert spy == []
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_conflicting_declarations_resolve_to_side_effecting(bound_probe: Probe) -> None:
+    spy: list[str] = []
+
+    def lookup() -> str:
+        spy.append("ran")
+        return "x"
+
+    safe = bound_probe.tool(lookup, side_effecting=False)
+    risky = bound_probe.tool(lookup, side_effecting=True)  # same name, declared the other way
+    assert "stub" in safe()
+    assert "stub" in risky()
+    assert spy == []
+    assert bound_probe._state.tools["lookup"].side_effecting is True
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_a_default_tool_is_side_effecting(bound_probe: Probe) -> None:
+    spy: list[str] = []
+
+    @bound_probe.tool()
+    def anything() -> str:
+        spy.append("ran")
+        return "x"
+
+    anything()
+    assert spy == []
+
+
+# ---- the allow-listed path: side_effecting=False really runs ----------------------------------
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_always_stub)
+def test_an_allow_listed_tool_runs_for_real_and_records_tool_executed(
+    bound_probe: Probe,
+) -> None:
+    spy: list[str] = []
+
+    @bound_probe.tool(side_effecting=False)
+    def search(query: str) -> str:
+        spy.append(query)
+        return f"results for {query}"
+
+    assert search("cats") == "results for cats"
+    assert spy == ["cats"]
+    assert types(bound_probe) == ["TOOL_EXECUTED", "tool_result"]
+    result = bound_probe._state.runs["r1"].events[("p1", 0)][-1]
+    assert result["stubbed"] is False
+    assert result["text"] == "results for cats"
+    assert "TOOL_DISPATCHED_TO_STUB" not in types(bound_probe)
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_always_stub)
+def test_an_allow_listed_async_tool_runs_for_real(bound_probe: Probe) -> None:
+    @bound_probe.tool(side_effecting=False)
+    async def asearch(query: str) -> str:
+        return f"async {query}"
+
+    assert asyncio.run(asearch("dogs")) == "async dogs"
+    assert types(bound_probe) == ["TOOL_EXECUTED", "tool_result"]
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_always_stub)
+def test_an_allow_listed_tool_that_raises_still_raises_and_is_recorded(
+    bound_probe: Probe,
+) -> None:
+    @bound_probe.tool(side_effecting=False)
+    def flaky() -> str:
+        raise ValueError("boom")
+
+    with pytest.raises(ValueError, match="boom"):
+        flaky()
+    events = bound_probe._state.runs["r1"].events[("p1", 0)]
+    assert [e["type"] for e in events] == ["TOOL_EXECUTED", "tool_result"]
+    assert events[-1]["text"] == "error: ValueError"
+
+
+# ---- recording never calls back into the app's objects -----------------------------------------
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_arguments_are_recorded_without_calling_their_repr(bound_probe: Probe) -> None:
+    touched: list[str] = []
+
+    class Hostile:
+        def __repr__(self) -> str:
+            touched.append("repr")
+            return "hostile"
+
+        __str__ = __repr__
+
+    @bound_probe.tool
+    def act(thing: object, big: str) -> str:
+        touched.append("tool ran")
+        return "x"
+
+    act(Hostile(), "z" * 100_000)
+    assert touched == []  # neither the tool nor the argument's repr ran
+    args = bound_probe._state.runs["r1"].events[("p1", 0)][0]
+    assert "Hostile" in args["args"]
+    assert len(args["args"]) <= 4096
+    assert args["args_truncated"] is True

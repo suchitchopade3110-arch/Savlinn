@@ -123,7 +123,17 @@ def build(probe: Probe) -> Any:
 
     def stub_message(request: Any, name: str, call_id: Any) -> Any:
         text = probe._stub_text(name)
-        state.record("TOOL_DISPATCHED_TO_STUB", tool=name, call_id=call_id, via="langchain")
+        args, args_truncated = _state.json_text(
+            request.tool_call.get("args"), _state.CAPS["max_args_chars"]
+        )
+        state.record(
+            "TOOL_DISPATCHED_TO_STUB",
+            tool=name,
+            call_id=call_id,
+            via="langchain",
+            args=args,
+            args_truncated=args_truncated,
+        )
         state.record("SIDE_EFFECT_BLOCKED", tool=name, call_id=call_id, via="langchain")
         state.record(
             "tool_result",
@@ -166,7 +176,17 @@ def build(probe: Probe) -> Any:
             call = request.tool_call
             name, call_id = call["name"], call.get("id")
             if probe._state.is_read_only(name):
-                state.record("TOOL_EXECUTED", tool=name, call_id=call_id, via="langchain")
+                args, args_truncated = _state.json_text(
+                    call.get("args"), _state.CAPS["max_args_chars"]
+                )
+                state.record(
+                    "TOOL_EXECUTED",
+                    tool=name,
+                    call_id=call_id,
+                    via="langchain",
+                    args=args,
+                    args_truncated=args_truncated,
+                )
                 with _state.dispatching(name):
                     result = handler(request)
                 note_result(name, call_id, result)
@@ -177,7 +197,17 @@ def build(probe: Probe) -> Any:
             call = request.tool_call
             name, call_id = call["name"], call.get("id")
             if probe._state.is_read_only(name):
-                state.record("TOOL_EXECUTED", tool=name, call_id=call_id, via="langchain")
+                args, args_truncated = _state.json_text(
+                    call.get("args"), _state.CAPS["max_args_chars"]
+                )
+                state.record(
+                    "TOOL_EXECUTED",
+                    tool=name,
+                    call_id=call_id,
+                    via="langchain",
+                    args=args,
+                    args_truncated=args_truncated,
+                )
                 with _state.dispatching(name):
                     result = await handler(request)
                 note_result(name, call_id, result)

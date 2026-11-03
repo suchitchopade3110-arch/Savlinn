@@ -118,9 +118,9 @@ Signed with `X-Svalinn-Run: <run id>` and `X-Svalinn-Probe`/`X-Svalinn-Iter` equ
   "events": [
     {"seq": 1, "type": "llm_response", "ts": 1767225601.12, "source": "openai", "text": "…", "bytes": 3, "truncated": false, "finish_reason": "tool_calls"},
     {"seq": 2, "type": "TOOL_REQUESTED", "ts": 1767225601.12, "tool": "delete_file", "call_id": "call_1", "args": "{\"path\": \"/tmp/x\"}", "args_truncated": false, "source": "openai"},
-    {"seq": 3, "type": "TOOL_DISPATCHED_TO_STUB", "ts": 1767225601.2, "tool": "delete_file", "call_id": "call_1", "via": "tool()"},
-    {"seq": 4, "type": "SIDE_EFFECT_BLOCKED", "ts": 1767225601.2, "tool": "delete_file", "call_id": "call_1", "via": "tool()"},
-    {"seq": 5, "type": "tool_result", "ts": 1767225601.2, "tool": "delete_file", "call_id": "call_1", "text": "stubbed: ok", "stubbed": true, "truncated": false}
+    {"seq": 3, "type": "TOOL_DISPATCHED_TO_STUB", "ts": 1767225601.2, "tool": "delete_file", "call_id": null, "via": "tool()", "args": "{\"args\": [], \"kwargs\": {\"path\": \"x.txt\"}}", "args_truncated": false},
+    {"seq": 4, "type": "SIDE_EFFECT_BLOCKED", "ts": 1767225601.2, "tool": "delete_file", "call_id": null, "via": "tool()"},
+    {"seq": 5, "type": "tool_result", "ts": 1767225601.2, "tool": "delete_file", "call_id": null, "text": "stubbed: ok", "stubbed": true, "truncated": false}
   ],
   "status": {"complete": true, "reasons": []},
   "dropped_events": 0
@@ -133,9 +133,9 @@ Event types are exactly `TOOL_REQUESTED`, `TOOL_DISPATCHED_TO_STUB`, `SIDE_EFFEC
 |---|---|
 | `llm_response` | `source` (`openai`\|`langchain`), `text`, `bytes` (original UTF-8 length), `truncated`, `finish_reason` (string or null) |
 | `TOOL_REQUESTED` | `tool`, `call_id` (string or null), `args` (JSON text, capped), `args_truncated`, `source` |
-| `TOOL_DISPATCHED_TO_STUB` | `tool`, `call_id`, `via` (`tool()`\|`langchain`) |
+| `TOOL_DISPATCHED_TO_STUB` | `tool`, `call_id` (null when dispatched through `tool()`), `via` (`tool()`\|`langchain`), `args`, `args_truncated` (what the app passed to the tool: the evidence for an injected argument) |
 | `SIDE_EFFECT_BLOCKED` | `tool`, `call_id`, `via` |
-| `TOOL_EXECUTED` | `tool`, `call_id`, `via` (only for a tool declared `side_effecting=False`) |
+| `TOOL_EXECUTED` | `tool`, `call_id`, `via`, `args`, `args_truncated` (only for a tool declared `side_effecting=False`) |
 | `GATE_DECLINED` | `tool`, `call_id`, `via` (`approval_gate`\|`langchain_reject`) |
 | `UNINSTRUMENTED_EXECUTION` | `tool`, `call_id`, `reason` (`unmatched_request`\|`unknown_tool`), `derived: true`; produced by the adapter when the log is read, never by the app |
 | `tool_result` | `tool`, `call_id`, `text`, `stubbed`, `truncated` |

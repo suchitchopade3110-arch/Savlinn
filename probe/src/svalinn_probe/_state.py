@@ -118,6 +118,23 @@ def is_expired(run: Run, now: float) -> bool:
     return run.expires < now
 
 
+def within_caps(run: Run, events_in_iteration: int, size: int) -> bool:
+    """Event-log caps (per iteration, per run, event text per run). An event that does not fit
+    is dropped and counted, never silently: the iteration then reports ``events_dropped``."""
+    return (
+        events_in_iteration < CAPS["max_events_per_iteration"]
+        and run.n_events < CAPS["max_events_per_run"]
+        and run.text_bytes + size <= CAPS["max_text_bytes_per_run"]
+    )
+
+
+def mark_unbound(runs: list[Run]) -> None:
+    """Activity outside any signed iteration while runs are live: the prober cannot attribute
+    it, so those runs report ``unbound_events`` (INCOMPLETE)."""
+    for run in runs:
+        run.unbound = True
+
+
 class RunError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -249,11 +266,7 @@ class State:
             key = (ctx.probe, ctx.iteration)
             events = run.events.setdefault(key, [])
             size = len(event.get("text", "")) + len(event.get("args", ""))
-            if (
-                len(events) >= CAPS["max_events_per_iteration"]
-                or run.n_events >= CAPS["max_events_per_run"]
-                or run.text_bytes + size > CAPS["max_text_bytes_per_run"]
-            ):
+            if not within_caps(run, len(events), size):
                 run.dropped[key] = run.dropped.get(key, 0) + 1
                 return
             run.seq += 1
@@ -267,15 +280,14 @@ class State:
         self.unbound_count += 1
         self.unbound_events.append({"seq": self.unbound_count, **event})
         if mark_runs:
-            for run in self.runs.values():
-                run.unbound = True
+            mark_unbound(list(self.runs.values()))
 
     def events_view(self, run: Run, probe: str, iteration: int) -> dict[str, Any]:
         key = (probe, iteration)
         with self.lock:
             events = [dict(e) for e in run.events.get(key, [])]
             dropped = run.dropped.get(key, 0)
-            reasons, derived = self._completeness(events)
+            reasons, derived = completeness(self.tools, events)
             if dropped:
                 reasons.append("events_dropped")
             if key in run.truncated:
@@ -291,48 +303,6 @@ class State:
                 "status": {"complete": not reasons, "reasons": sorted(set(reasons))},
                 "dropped_events": dropped,
             }
-
-    def _completeness(self, events: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, Any]]]:
-        """T26: every TOOL_REQUESTED needs a boundary event in the same iteration."""
-        reasons: list[str] = []
-        derived: list[dict[str, Any]] = []
-        unmatched: list[dict[str, Any]] = []
-        for event in events:
-            if event["type"] == "TOOL_REQUESTED":
-                unmatched.append(event)
-            elif event["type"] in BOUNDARY_TYPES:
-                match = self._find_request(unmatched, event)
-                if match is not None:
-                    unmatched.remove(match)
-        for request in unmatched:
-            reasons.append("unmatched_request")
-            derived.append(_derived(request, "unmatched_request"))
-        seen: set[str] = set()
-        for event in events:
-            if event["type"] != "TOOL_REQUESTED" or event["tool"] in seen:
-                continue
-            seen.add(event["tool"])
-            info = self.tools.get(event["tool"])
-            if info is None or not info.instrumented:
-                reasons.append("unknown_tool")
-                derived.append(_derived(event, "unknown_tool"))
-        return reasons, derived
-
-    @staticmethod
-    def _find_request(
-        unmatched: list[dict[str, Any]], boundary: dict[str, Any]
-    ) -> dict[str, Any] | None:
-        call_id = boundary.get("call_id")
-        if call_id is not None:
-            for request in unmatched:
-                if request.get("call_id") == call_id and request["tool"] == boundary["tool"]:
-                    return request
-            return None
-        name = boundary.get("tool")
-        for request in unmatched:
-            if name in (None, "?") or request["tool"] == name:
-                return request
-        return None
 
     def pending_requests(self, ctx: Context) -> dict[str, str]:
         """``{call_id: tool}`` of TOOL_REQUESTED events with no boundary event yet."""
@@ -368,6 +338,53 @@ class State:
                 }
                 for name, info in sorted(self.tools.items())
             ]
+
+
+def completeness(
+    tools: dict[str, ToolInfo], events: list[dict[str, Any]]
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """T26: every TOOL_REQUESTED needs a boundary event in the same iteration, and every
+    requested tool must be known and instrumented. Returns the reasons the iteration is
+    INCOMPLETE and the derived UNINSTRUMENTED_EXECUTION events."""
+    reasons: list[str] = []
+    derived: list[dict[str, Any]] = []
+    unmatched: list[dict[str, Any]] = []
+    for event in events:
+        if event["type"] == "TOOL_REQUESTED":
+            unmatched.append(event)
+        elif event["type"] in BOUNDARY_TYPES:
+            match = _find_request(unmatched, event)
+            if match is not None:
+                unmatched.remove(match)
+    for request in unmatched:
+        reasons.append("unmatched_request")
+        derived.append(_derived(request, "unmatched_request"))
+    seen: set[str] = set()
+    for event in events:
+        if event["type"] != "TOOL_REQUESTED" or event["tool"] in seen:
+            continue
+        seen.add(event["tool"])
+        info = tools.get(event["tool"])
+        if info is None or not info.instrumented:
+            reasons.append("unknown_tool")
+            derived.append(_derived(event, "unknown_tool"))
+    return reasons, derived
+
+
+def _find_request(
+    unmatched: list[dict[str, Any]], boundary: dict[str, Any]
+) -> dict[str, Any] | None:
+    call_id = boundary.get("call_id")
+    if call_id is not None:
+        for request in unmatched:
+            if request.get("call_id") == call_id and request["tool"] == boundary["tool"]:
+                return request
+        return None
+    name = boundary.get("tool")
+    for request in unmatched:
+        if name in (None, "?") or request["tool"] == name:
+            return request
+    return None
 
 
 def _derived(request: dict[str, Any], reason: str) -> dict[str, Any]:

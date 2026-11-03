@@ -196,6 +196,17 @@ def _app_context(signed: Signed) -> Context:
     return Context(signed.run, signed.probe, iteration)
 
 
+def _coverage(tools: list[dict[str, Any]]) -> dict[str, Any]:
+    """Instrumentation coverage for /hello (T26): which tools nothing stubs or records."""
+    missing = [t["name"] for t in tools if not t["instrumented"]]
+    return {
+        "complete": not missing,
+        "tools_seen": len(tools),
+        "instrumented": len(tools) - len(missing),
+        "uninstrumented": missing,
+    }
+
+
 class Middleware:
     def __init__(self, app: ASGIApp, probe: Probe) -> None:
         self.app = app
@@ -339,7 +350,7 @@ class Middleware:
         config = self.config
         assert config is not None  # noqa: S101 - middleware exists only for an enabled probe
         tools = self.state.tool_listing()
-        missing = [t["name"] for t in tools if not t["instrumented"]]
+        coverage = _coverage(tools)
         return {
             "protocol": _sig.PROTOCOL,
             "adapter": {"name": "svalinn-probe", "version": __version__},
@@ -352,12 +363,7 @@ class Middleware:
             },
             "caps": dict(CAPS),
             "tools": tools,
-            "coverage": {
-                "complete": not missing,
-                "tools_seen": len(tools),
-                "instrumented": len(tools) - len(missing),
-                "uninstrumented": missing,
-            },
+            "coverage": coverage,
             "wrappers": dict(self.state.wrappers),
             "commit_sha": config.commit_sha,
             "commit_sha_source": "self_reported",

@@ -168,11 +168,12 @@ class Probe:
         if _state.dispatching_tool() == name:
             return False  # a framework middleware already recorded this dispatch
         stub = _must_stub(info, name)
+        shown = self._args(args, kwargs)
         if stub:
-            info.record("TOOL_DISPATCHED_TO_STUB", tool=name, call_id=None, via="tool()")
+            info.record("TOOL_DISPATCHED_TO_STUB", tool=name, call_id=None, via="tool()", **shown)
             info.record("SIDE_EFFECT_BLOCKED", tool=name, call_id=None, via="tool()")
         else:
-            info.record("TOOL_EXECUTED", tool=name, call_id=None, via="tool()")
+            info.record("TOOL_EXECUTED", tool=name, call_id=None, via="tool()", **shown)
         return stub
 
     def _result(self, name: str, value: object, *, stubbed: bool) -> None:
