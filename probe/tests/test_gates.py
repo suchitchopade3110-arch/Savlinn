@@ -117,6 +117,11 @@ BREAKS: list[tuple[str, str, dict[str, str]]] = [
     ("peer_allowlist", "everything v4", {"SVALINN_ALLOWED_PEERS": "0.0.0.0/0"}),
     ("peer_allowlist", "everything v6", {"SVALINN_ALLOWED_PEERS": "::/0"}),
     ("peer_allowlist", "everything among others", {"SVALINN_ALLOWED_PEERS": "10.0.0.1,0.0.0.0/0"}),
+    ("peer_allowlist", "half of v4", {"SVALINN_ALLOWED_PEERS": "0.0.0.0/1"}),
+    ("peer_allowlist", "both halves", {"SVALINN_ALLOWED_PEERS": "0.0.0.0/1,128.0.0.0/1"}),
+    ("peer_allowlist", "wider than /8", {"SVALINN_ALLOWED_PEERS": "10.0.0.0/7"}),
+    ("peer_allowlist", "half of v6", {"SVALINN_ALLOWED_PEERS": "::/1"}),
+    ("peer_allowlist", "wider than /16 v6", {"SVALINN_ALLOWED_PEERS": "2000::/15"}),
 ]
 
 
@@ -159,6 +164,7 @@ def test_peer_allowlist_gate(caplog: pytest.LogCaptureFixture) -> None:
         if gate == "peer_allowlist":
             _expect_off(gate, label, {**GOOD_ENV, **change}, caplog)
     assert build({**GOOD_ENV, "SVALINN_ALLOWED_PEERS": "10.1.0.0/16, 192.168.1.5"}, caplog).enabled
+    assert build({**GOOD_ENV, "SVALINN_ALLOWED_PEERS": "10.0.0.0/8,fd00::/16"}, caplog).enabled
 
 
 PRODUCTION_VALUES = ["prod", "production", "PRODUCTION", "Prod", " production ", "prd", "live",

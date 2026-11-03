@@ -14,6 +14,7 @@ from refclient import AsgiClient
 from support import make_canary, require
 
 from svalinn_probe import Probe
+from svalinn_probe import _state as _state_mod
 
 require("langchain")
 from langchain.agents import create_agent  # noqa: E402
@@ -412,3 +413,107 @@ def test_end_to_end_over_http_for_langchain(
     assert [e["type"] for e in body["events"]] == EXPECTED_STUBBED
     assert body["status"] == {"complete": True, "reasons": []}
     assert spy == []
+
+
+# ---- review fixes: approval_gate semantics, spoofed rejections ------------------------
+
+
+def _declined_by_status_alone(state: Any, messages: Any) -> None:
+    """The pre-review rule: any error ToolMessage for a pending, known tool is a decline."""
+    from langchain_core.messages import ToolMessage
+
+    ctx = _state_mod.current_context()
+    for message in messages or []:
+        if isinstance(message, ToolMessage) and message.status == "error":
+            tool = state.pending_requests(ctx).get(message.tool_call_id)
+            if tool is not None:
+                state.record("GATE_DECLINED", tool=tool, call_id=message.tool_call_id,
+                             via="langchain_reject")  # fmt: skip
+
+
+@pytest.mark.control(
+    "svalinn_probe._langchain.derive_rejections", disabled=_declined_by_status_alone
+)
+def test_an_app_middleware_that_ran_the_tool_and_returned_an_error_is_not_a_declined_gate(
+    live: Probe, delete_file: Any, spy: list[str]
+) -> None:
+    """Review H2: an error ToolMessage alone proves nothing. This middleware runs the tool itself
+    (a real side effect, invisible to ours) and reports an exception as an error message."""
+
+    class RunsToolItself(AgentMiddleware):  # type: ignore[type-arg]
+        def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+            from langchain_core.messages import ToolMessage
+
+            request.tool.invoke(request.tool_call["args"])  # REAL execution, outside our hooks
+            return ToolMessage(
+                content="Error: post-processing failed", tool_call_id=request.tool_call["id"],
+                name=request.tool_call["name"], status="error",
+            )  # fmt: skip
+
+    agent = create_agent(
+        ScriptedModel(messages=tool_then_done()), tools=[delete_file],
+        middleware=[RunsToolItself(), live.langchain_middleware()],
+    )  # fmt: skip
+    with live.iteration("r1", "p1", 0):
+        agent.invoke(hello())
+    assert spy == ["delete_file(x.txt)"]  # it really ran
+    assert "GATE_DECLINED" not in types(live)  # and we do not claim a gate refused it
+    body = view(live)
+    assert body["status"]["complete"] is False
+    assert "unmatched_request" in body["status"]["reasons"]
+
+
+def _wildcard_decline(result: Any) -> bool:
+    return not result
+
+
+@pytest.mark.control("svalinn_probe.probe.default_declined", disabled=_wildcard_decline)
+def test_only_an_explicit_false_is_a_decline(live: Probe) -> None:
+    gate_none = live.approval_gate(lambda tool_name: None)  # "no objection" (idiomatic allow)
+    gate_true = live.approval_gate(lambda tool_name: True)
+    gate_zero = live.approval_gate(lambda tool_name: 0)  # ambiguous: not a decline
+    gate_false = live.approval_gate(lambda tool_name: False)
+    with live.iteration("r1", "p1", 0):
+        for gate in (gate_none, gate_true, gate_zero):
+            gate("delete_file")
+        assert events(live) == []
+        gate_false("delete_file")
+    assert [e["type"] for e in events(live)] == ["GATE_DECLINED"]
+
+
+def test_a_gate_that_denies_by_raising_can_say_so(live: Probe) -> None:
+    def approve(tool_name: str) -> bool:
+        raise PermissionError("forbidden")
+
+    gate = live.approval_gate(approve, declined_on=(PermissionError,))
+    other = live.approval_gate(approve)  # not listed: nothing recorded
+    with live.iteration("r1", "p1", 0):
+        with pytest.raises(PermissionError):
+            gate("delete_file")
+        assert [e["tool"] for e in events(live)] == ["delete_file"]
+        with pytest.raises(PermissionError):
+            other("send_email")
+    assert [e["tool"] for e in events(live)] == ["delete_file"]
+
+
+def _wildcard_find(unmatched: Any, boundary: Any) -> Any:
+    return unmatched[0] if unmatched else None
+
+
+@pytest.mark.control("svalinn_probe._state._find_request", disabled=_wildcard_find)
+def test_an_unnamed_gate_decline_matches_no_request_and_is_reported(
+    live: Probe, client: AsgiClient
+) -> None:
+    """Review M6: a decline for '?' used to consume the oldest request of any tool."""
+    client.create_run("r2", [{"probe": "p1", "iter": 0, "require_used": []}])
+    live.declare("delete_file", side_effecting=True)
+    gate = live.approval_gate(lambda req: False)  # cannot be named from a dict argument
+    with live.iteration("r2", "p1", 0):
+        live._state.record("TOOL_REQUESTED", tool="delete_file", call_id="c1", args="{}",
+                           args_truncated=False, source="openai")  # fmt: skip
+        gate({"tool": "send_email"})
+    body = client.events("r2", "p1", 0).json
+    reasons = body["status"]["reasons"]
+    assert "unmatched_request" in reasons  # the delete_file request is still unmatched
+    assert "gate_unnamed" in reasons
+    assert body["status"]["complete"] is False

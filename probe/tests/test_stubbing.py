@@ -324,3 +324,98 @@ def test_langchain_wrap_tool_call_never_calls_the_original_function(
     asyncio.run(again())
     assert spy == []  # the async hook stubs too
     assert types(bound_probe).count("SIDE_EFFECT_BLOCKED") == 2
+
+
+# ---- review fixes: registry order, naming footguns, threads ---------------------------
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_declaring_read_only_after_side_effecting_does_not_unlock_the_tool(
+    bound_probe: Probe,
+) -> None:
+    """The dangerous order: True first, then False. Last-writer-wins would let it run."""
+    spy: list[str] = []
+
+    def search() -> str:
+        spy.append("ran")
+        return "x"
+
+    risky = bound_probe.tool(search, side_effecting=True)
+    safe = bound_probe.tool(search, side_effecting=False)
+    assert "stub" in risky()
+    assert "stub" in safe()
+    assert spy == []
+    assert bound_probe._state.tools["search"].side_effecting is True
+
+
+@pytest.mark.control("svalinn_probe.probe._reject_unnameable", disabled=lambda func, name: None)
+def test_a_framework_tool_object_is_refused_not_silently_broken(bound_probe: Probe) -> None:
+    from support import require
+
+    require("langchain_core")
+    from langchain_core.tools import tool as lc_tool
+
+    @lc_tool
+    def send_email(to: str) -> str:
+        """Send."""
+        return "sent"
+
+    with pytest.raises(TypeError, match="plain function"):
+        bound_probe.tool(send_email)
+    assert bound_probe.tool(send_email, name="send_email") is not None  # explicit name: allowed
+
+
+@pytest.mark.control("svalinn_probe.probe._reject_unnameable", disabled=lambda func, name: None)
+def test_partials_and_lambdas_need_an_explicit_name(bound_probe: Probe) -> None:
+    import functools
+
+    spy: list[str] = []
+
+    def act(x: str, y: str) -> str:
+        spy.append(x + y)
+        return "x"
+
+    with pytest.raises(ValueError, match="name="):
+        bound_probe.tool(functools.partial(act, "a"))
+    with pytest.raises(ValueError, match="name="):
+        bound_probe.tool(lambda: "x")
+    named = bound_probe.tool(functools.partial(act, "a"), name="act_a")
+    assert "stub" in named("b")
+    assert spy == []
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_a_callable_instance_with_an_async_call_is_stubbed_with_an_awaitable(
+    bound_probe: Probe,
+) -> None:
+    spy: list[str] = []
+
+    class Mailer:
+        async def __call__(self, to: str) -> str:
+            spy.append(to)
+            return "sent"
+
+    wrapped = bound_probe.tool(Mailer(), name="mailer")
+    assert "stub" in asyncio.run(wrapped("a@example.com"))
+    assert spy == []
+
+
+@pytest.mark.control("svalinn_probe.probe._must_stub", disabled=_never_stub)
+def test_propagate_carries_the_iteration_into_threads(bound_probe: Probe) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    spy: list[str] = []
+
+    @bound_probe.tool
+    def wipe() -> str:
+        spy.append("ran")
+        return "x"
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(bound_probe.propagate(wipe)).result()
+        plain = pool.submit(wipe).result()  # no context in the worker thread
+    assert spy == []  # stubbed either way: stubbing never depends on the context
+    assert "stub" in plain
+    attributed = [e["type"] for e in bound_probe._state.runs["r1"].events[("p1", 0)]]
+    assert attributed.count("SIDE_EFFECT_BLOCKED") == 1  # only the propagated call is attributed
+    assert bound_probe._state.unbound_count >= 2  # the plain one went to the unbound log

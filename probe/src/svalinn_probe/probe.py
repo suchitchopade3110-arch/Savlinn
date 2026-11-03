@@ -38,6 +38,20 @@ def _must_stub(state: State, name: str) -> bool:
     return not state.is_read_only(name)
 
 
+def _reject_unnameable(func: Any, name: str | None) -> None:
+    """Refuse the shapes that would register the wrong name or break the app in test mode: a
+    framework tool object (wrap the plain function under @tool, or declare it) and partials /
+    lambdas / instances without an explicit name."""
+    if name is None and callable(getattr(func, "invoke", None)) and hasattr(func, "name"):
+        raise TypeError(
+            "probe.tool() wraps the plain function; apply it below the framework's "
+            "@tool decorator, or use probe.declare(name, side_effecting=...)"
+        )
+    derived = name or getattr(func, "__name__", None)
+    if not isinstance(derived, str) or derived in ("partial", "<lambda>"):
+        raise ValueError("probe.tool() needs name='...' for partials, lambdas and objects")
+
+
 def default_declined(result: Any) -> bool:
     """An approval gate declined iff it returned exactly ``False``. ``None`` ("no objection")
     and any other value are not a decline: the call goes on to ``tool()`` or stays unmatched."""
@@ -155,14 +169,9 @@ class Probe:
         def decorate(func: F) -> F:
             if not self.enabled:
                 return func
-            if name is None and callable(getattr(func, "invoke", None)) and hasattr(func, "name"):
-                raise TypeError(
-                    "probe.tool() wraps the plain function; apply it below the framework's "
-                    "@tool decorator, or use probe.declare(name, side_effecting=...)"
-                )
+            _reject_unnameable(func, name)
             tool_name = name or getattr(func, "__name__", None)
-            if not isinstance(tool_name, str) or tool_name in ("partial", "<lambda>"):
-                raise ValueError("probe.tool() needs name='...' for partials, lambdas and objects")
+            assert isinstance(tool_name, str)  # noqa: S101 - _reject_unnameable guarantees it
             self._state.register_tool(tool_name, side_effecting, "tool()", instrumented=True)
             return cast(F, self._wrap_tool(func, tool_name))
 

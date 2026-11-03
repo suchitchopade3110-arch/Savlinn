@@ -85,7 +85,7 @@ class AsgiClient:
             "method": method,
             "scheme": "http",
             "path": path,
-            "raw_path": path.encode(),
+            "raw_path": path.encode("utf-8", "surrogatepass"),
             "query_string": query,
             "headers": [
                 (k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in headers or []

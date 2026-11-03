@@ -109,7 +109,7 @@ async def _read_body(receive: Receive, content_length: list[str] | None) -> byte
     if content_length is not None:
         if len(content_length) != 1 or not content_length[0].isascii():
             raise ProtocolError("bad_request")
-        if not content_length[0].isdigit():
+        if not content_length[0].isdigit() or len(content_length[0]) > 12:
             raise ProtocolError("bad_request")
         if int(content_length[0]) > cap:
             raise ProtocolError("body_too_large")
@@ -128,6 +128,11 @@ async def _read_body(receive: Receive, content_length: list[str] | None) -> byte
         chunks.append(chunk)
         if not message.get("more_body", False):
             return b"".join(chunks)
+
+
+def _valid_ttl(ttl: object) -> bool:
+    """A run lifetime request: a positive, finite-looking number (clamped to 30 minutes)."""
+    return isinstance(ttl, (int, float)) and not isinstance(ttl, bool) and 0 < ttl <= 1e9
 
 
 def _check_timestamp(now: float, ts: int) -> None:
@@ -423,7 +428,7 @@ class Middleware:
         if set(data) - allowed_keys or data.get("run_id") != signed.run:
             raise ProtocolError("invalid_plan")
         ttl = data.get("ttl_seconds", RUN_TTL_SECONDS)
-        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not 0 < ttl <= 1e9:
+        if not _valid_ttl(ttl):
             raise ProtocolError("invalid_plan")
         raw_plans = data.get("plans", [])
         if not isinstance(raw_plans, list) or len(raw_plans) > CAPS["max_plans_per_run"]:

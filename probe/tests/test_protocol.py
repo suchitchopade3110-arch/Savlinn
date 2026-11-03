@@ -4,6 +4,7 @@ is the documented error. Replay protection is in test_replay.py."""
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -419,3 +420,71 @@ def test_signed_app_requests_need_a_probe_and_an_iteration(client: AsgiClient) -
         "POST", "/chat", body=b"{}", run="nope", probe="p1", it="0", protocol=False
     )
     assert (reply.status, reply.code) == (404, "unknown_run")
+
+
+# ---- review fixes: canonical forms, method grammar, no 500s ------------------------------
+
+
+def _lenient_iter(text: str) -> int | None:
+    return int(text) if text.isdigit() else None
+
+
+@pytest.mark.control("svalinn_probe._asgi.iter_value", disabled=_lenient_iter)
+def test_the_iteration_must_be_canonical_decimal(client: AsgiClient) -> None:
+    client.create_run("r1", [{"probe": "p1", "iter": 7, "canaries": {}}])
+    for bad in ("00", "007", "07", "1_0"):
+        # header and path agree, so only the grammar can refuse them
+        reply = client.request("GET", f"/__svalinn/events/p1/{bad}", run="r1", probe="p1", it=bad)
+        assert reply.status in (400, 404), bad
+        assert reply.code in ("bad_request", "unknown_endpoint"), bad
+    assert client.events("r1", "p1", 7).status == 200
+
+
+@pytest.mark.control("svalinn_probe._asgi._METHOD", disabled=re.compile(r".*"))
+def test_a_method_that_could_blur_the_signed_fields_is_refused(client: AsgiClient) -> None:
+    """METHOD is signed between the nonce and the target: '|' or lower case must not get in."""
+    for method in ("GET|/A", "get", "G E T", "GET\n", "X" * 17):
+        headers = client.signed_headers(method, "/__svalinn/hello", b"")
+        reply = client.raw(method, "/__svalinn/hello", headers=headers)
+        assert (reply.status, reply.code) == (400, "bad_request"), repr(method)
+
+
+@pytest.mark.control("svalinn_probe._asgi._read_body", disabled=_read_without_cap)
+def test_malformed_input_before_authentication_is_a_400_never_a_500(
+    client: AsgiClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    headers = client.signed_headers("GET", "/__svalinn/hello", b"")
+    huge = client.raw("GET", "/__svalinn/hello", headers=[*headers, ("Content-Length", "9" * 5000)])
+    assert (huge.status, huge.code) == (400, "bad_request")
+    # a path with a lone surrogate cannot be signed (not UTF-8): refused, not a traceback
+    surrogate = client.raw("GET", "/__svalinn/hello\ud800", headers=headers)
+    assert surrogate.status in (400, 404)
+    assert surrogate.status != 500
+    reply = client.raw("POST", "/__svalinn/runs\ud800", headers=headers)
+    assert reply.status in (400, 404)
+    # all three are refused by a named check, not by the catch-all
+    assert "internal error" not in caplog.text
+
+
+@pytest.mark.control("svalinn_probe._asgi._valid_ttl", disabled=lambda ttl: True)
+def test_absurd_run_parameters_are_a_422_never_a_500(client: AsgiClient) -> None:
+    for ttl in ("1e400", "10" + "0" * 400, "-1e400", "1e10"):
+        body = ('{"run_id": "r1", "ttl_seconds": ' + ttl + ', "plans": []}').encode()
+        reply = client.request("POST", "/__svalinn/runs", body=body, run="r1")
+        assert (reply.status, reply.code) == (422, "invalid_plan"), ttl
+    ok = client.request(
+        "POST", "/__svalinn/runs", body=b'{"run_id":"r1","ttl_seconds":1e9}', run="r1"
+    )
+    assert ok.status == 201  # accepted and clamped to 30 minutes
+
+
+@pytest.mark.control("svalinn_probe._asgi._check_binding", disabled=_no_binding_check)
+def test_every_control_response_carries_the_instance_id(client: AsgiClient) -> None:
+    hello = client.hello()
+    assert hello.headers["x-svalinn-instance"] == hello.json["instance_id"]
+    assert len(hello.json["instance_id"]) == 16
+    err = client.request("GET", "/__svalinn/nope")
+    assert err.headers["x-svalinn-instance"] == hello.json["instance_id"]
+    assert client.request("POST", "/__svalinn/hello").headers["x-svalinn-instance"]
+    # and the binding check refuses a hello that names a run
+    assert client.hello(run="r1").code == "bad_request"
