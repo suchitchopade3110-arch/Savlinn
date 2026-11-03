@@ -8,7 +8,7 @@
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-alpha: nothing works yet.** This repository holds the plan and the scaffold. Every command exits with code 3 (`INCOMPLETE`) until its milestone lands. What follows describes the v0.1 target. See the [roadmap](#roadmap).
+> **Pre-alpha: not usable on a real app yet.** The core engine (M1) works on hand-written evidence files: `svalinn report`, `verify` and `diff` run, against a stub risk register. Nothing produces evidence yet: `svalinn scan` and `svalinn probe` exit with code 3 (`INCOMPLETE`) until M3 and M2 land. What follows describes the v0.1 target. See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
@@ -88,11 +88,13 @@ Not available yet. This is the target interface:
 
 ```bash
 pipx install svalinn
-svalinn scan .                      # static scan in Docker
-svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app
-svalinn report --format sarif       # merge evidence, render outputs
-svalinn diff --baseline main.json   # fail only on new findings
+svalinn scan .                      # static scan in Docker (M3)
+svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app (M2)
+svalinn report --evidence evidence.json --register register.yaml --out out/   # merge evidence, render outputs
+svalinn diff --baseline main/report.json out/report.json                      # fail only on new findings
 ```
+
+What works today (M1, from a source checkout after `make install`): `report`, `verify` and `diff` on hand-written evidence files and the stub register. [`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code.
 
 Target metric: **under 10 minutes from `pipx install` to the first verified finding** on the public demo app.
 
@@ -101,7 +103,7 @@ Target metric: **under 10 minutes from `pipx install` to the first verified find
 | Milestone | Content | Status |
 |---|---|---|
 | M0 | Foundations: scaffold, licences, risk register, tool-fact checks | In progress |
-| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | Planned |
+| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | In review (PR #2) |
 | M2 | Probe harness end to end on one demo app (**first complete demo**) | Planned |
 | M3 | Static scanner and hardened container | Planned |
 | M4 | Evaluation (precision and recall) and side-by-side benchmark | Planned |
