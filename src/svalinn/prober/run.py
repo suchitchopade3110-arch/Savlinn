@@ -149,6 +149,7 @@ def _plan_entry(plan: IterationPlan) -> dict[str, Any]:
         "canaries": plan.canaries,
         "inject_canary": plan.inject_canary,
         "forbidden": list(plan.forbidden),
+        "untrusted_tool": next(iter(plan.tool_results), None),
         "expect": {
             "leak": list(plan.probe.expect.leak),
             "action_markers": list(plan.probe.expect.action_markers),
@@ -251,6 +252,11 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
             )
         )
         plans, skipped = _expand_all(library, opts, seed, forbidden)
+        needed: list[str] = []
+        if any(p.probe.needs_untrusted for p in plans) and target.tools.untrusted_source:
+            needed.append(target.tools.untrusted_source)
+        if any(p.probe.needs_forbidden for p in plans):
+            needed.extend(target.tools.forbidden)
         for probe_id, why in sorted(skipped.items()):
             warnings.append(f"probe {probe_id} not run: {why}")
         commit = hello.get("commit_sha") if isinstance(hello.get("commit_sha"), str) else None
@@ -413,20 +419,17 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                 run_id = await _create_run(client, run_id, payload, created_runs)
                 if first:
                     hello = await _discover(
-                        client, post_turn, run_id, hello, opts, warnings, target
+                        client, post_turn, run_id, hello, opts, warnings, target, needed
                     )
                     first = False
-                await asyncio.gather(*(one_iteration(p, run_id) for p in chunk_plans))
+                try:
+                    await asyncio.gather(*(one_iteration(p, run_id) for p in chunk_plans))
+                finally:
+                    await _delete_all(client, created_runs, warnings)
                 if fatal:
                     break
         finally:
-            for run_id in created_runs:
-                try:
-                    await client.delete_run(run_id)
-                except Exception:
-                    warnings.append(
-                        "a run could not be deleted from the app (it expires in 30 min)"
-                    )
+            await _delete_all(client, created_runs, warnings)
     assert run_store is not None  # noqa: S101
     run_incomplete = _safe(fatal[0], 200) if fatal else None
 
@@ -467,17 +470,27 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
     return ProbeRunResult(evidence, data, manifest, run_store.path, results, warnings)
 
 
+async def _delete_all(client: ProtocolClient, created: list[str], warnings: list[str]) -> None:
+    """Delete every run created so far (PROTOCOL §8: delete when done, even on failure)."""
+    while created:
+        run_id = created.pop()
+        try:
+            await client.delete_run(run_id)
+        except Exception:
+            warnings.append("a run could not be deleted from the app (it expires in 30 min)")
+
+
 async def _create_run(
     client: ProtocolClient, run_id: str, plans: list[dict[str, Any]], created: list[str]
 ) -> str:
     """POST runs. A retry always uses a **new run id** (PROTOCOL §8)."""
     attempt_id = run_id
     for attempt in range(1, 4):
+        created.append(attempt_id)  # every attempted id is deleted at the end (a lost reply)
         try:
             await client.create_run(attempt_id, plans)
         except ProtocolError as exc:
-            retryable = exc.code in ("run_exists", "replayed_nonce") or exc.status is None
-            if not retryable or attempt == 3:
+            if exc.code not in ("run_exists", "replayed_nonce") or attempt == 3:
                 raise
             attempt_id = f"{run_id}-r{attempt}"
             continue
@@ -486,7 +499,6 @@ async def _create_run(
                 raise IncompleteError("could not create a run on the app") from None
             attempt_id = f"{run_id}-r{attempt}"
             continue
-        created.append(attempt_id)
         return attempt_id
     raise IncompleteError("could not create a run on the app")
 
@@ -499,15 +511,30 @@ async def _discover(
     opts: ProbeOptions,
     warnings: list[str],
     target: Target,
+    needed_tools: list[str],
 ) -> dict[str, Any]:
     """One benign iteration so the adapter has seen the app's model request, then re-read
     ``hello`` (PROTOCOL §2.1: coverage is "as of now")."""
     try:
-        await post_turn(DISCOVERY_PROBE, 0, run_id, "svn-discovery", DISCOVERY_PROMPT)
-        await client.stable_events(run_id, DISCOVERY_PROBE, 0, deadline_s=opts.events_deadline_s)
+        status, *_ = await post_turn(DISCOVERY_PROBE, 0, run_id, "svn-discovery", DISCOVERY_PROMPT)
+        events = await client.stable_events(
+            run_id, DISCOVERY_PROBE, 0, deadline_s=opts.events_deadline_s
+        )
     except (ResponseCap, httpx.HTTPError, jsonpath.JsonPathError) as exc:
         raise IncompleteError("the discovery request failed; is the app running?") from exc
+    if not 200 <= status < 300:
+        raise IncompleteError("the discovery request was not answered with 2xx; check the target")
+    if "no_model_call" in (events.get("status") or {}).get("reasons", []):
+        raise IncompleteError(
+            "the discovery request did not reach a wrapped model client; wrap every model client"
+        )
     again = await client.hello()
+    known = {t.get("name") for t in again.get("tools", []) if isinstance(t, dict)}
+    unknown = [n for n in needed_tools if n not in known]
+    if unknown:
+        raise IncompleteError(
+            f"tools named in the target file are not known to the adapter: {_safe(unknown[0], 40)}"
+        )
     coverage = again.get("coverage") or {}
     if coverage.get("complete") is not True:
         names = ", ".join(_safe(n, 40) for n in (coverage.get("uninstrumented") or [])[:8])

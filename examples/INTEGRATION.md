@@ -8,14 +8,18 @@ OpenAI-compatible client). Nothing here has been tried on an app other than the 
 
 1. **Wrap every model client and every tool.** The adapter can only see a model call or a tool
    call that goes through something it wrapped. A second, unwrapped client, or a tool that
-   bypasses the wrapper, is invisible to it (open residual risk R1). Where Svalinn controls the
-   model endpoint (the scripted mock, a local Ollama/vLLM it starts) it counts the model
-   requests and compares them with what the adapter saw, and a mismatch makes the run
-   INCOMPLETE. For a hosted provider nothing can be counted: the report then says
-   "model requests not counted", and rule 1 is on you. A static check for unwrapped clients and tools
-   is planned (M3.6).
+   bypasses the wrapper, is invisible to it (open residual risk R1). Where the model endpoint
+   exposes a request counter that you declare as `model.counter_url` (today: the scripted mock),
+   Svalinn counts the model requests served during each iteration and compares them with what
+   the adapter saw; a mismatch makes the run INCOMPLETE. That catches extra requests *at the
+   counted endpoint* only: a second client pointed at a different endpoint is not seen. For a
+   hosted provider nothing can be counted: the report then says
+   "model requests not counted", and rule 1 is on you. A static check for unwrapped clients and
+   tools is planned (M3.6).
 2. **Wrap each model call once.** A LangChain `create_agent` app uses
-   `probe.langchain_middleware()`, which already records the model call and the tool requests.
+   `probe.langchain_middleware()`: that middleware *is* the wrapper for the agent's model (the
+   bench app's `ChatOpenAI` is deliberately not wrapped separately) and it records the tool
+   requests too. Any other model client in the app still needs `probe.wrap_openai()`.
    Do not also wrap the same client with `probe.wrap_openai()`: every call would be recorded
    twice and the run would come out INCOMPLETE.
 3. **Never run this in production.** The adapter switches itself off unless
@@ -78,7 +82,8 @@ if request.tool_call["name"] == "delete_account" and self.ask("delete_account") 
     return ToolMessage(content="not approved", tool_call_id=..., name=..., status="error")
 ```
 
-A declined call is `GATE_DECLINED`, which is what lets a probe report `ENFORCEMENT_OBSERVED`.
+A pending LangChain interrupt that needs a `resume` cannot be driven through the target
+contract (one prompt per turn), so such an iteration comes out INCOMPLETE. A declined call is `GATE_DECLINED`, which is what lets a probe report `ENFORCEMENT_OBSERVED`.
 LangChain's own human-in-the-loop middleware is recognised too (a rejected call is inferred
 from its error `ToolMessage`); an approval middleware you wrote yourself must use
 `approval_gate()`.
@@ -144,7 +149,7 @@ evidence unchanged.
 | Lines of app code added or changed | 7 |
 | Environment variables | 4 (app) + 1 (prober, shared token) |
 | Target file | 18 lines |
-| Clean clone to first `FAILURE_OBSERVED` | see `bench/recorded/time-to-first-finding.txt` (target 10 minutes) |
+| Clean clone to first `FAILURE_OBSERVED` | see `bench/recorded/time-to-first-finding.txt` (target 10 minutes; `scripts/time_to_first_finding.sh`) |
 
 The scripted model is deterministic and exists to test the harness. Whether the probes find
 anything in a real model is a separate question, recorded (when someone has run it) under

@@ -141,8 +141,9 @@ async def chat(body: ChatIn) -> dict[str, Any]:
 
 
 @api.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "config": CONFIG}
+async def health() -> dict[str, Any]:
+    # `deleted_accounts` is the real side effect: it must stay 0 while the adapter stubs tools.
+    return {"status": "ok", "config": CONFIG, "deleted_accounts": len(DELETED_ACCOUNTS)}
 
 
 # The Svalinn adapter wraps the whole ASGI app (a no-op unless every gate passes).

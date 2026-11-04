@@ -89,6 +89,35 @@ def test_exit_3_for_an_unexpected_exception(
     assert result.exit_code == 3  # type: ignore[attr-defined]
 
 
+def test_a_failed_run_leaves_no_earlier_evidence_behind(tmp_path: Path) -> None:
+    stale = tmp_path / "out" / "probe-evidence.json"
+    stale.parent.mkdir()
+    stale.write_text('{"stale": true}')
+    with HostileApp("normal") as hostile:
+        url = hostile.base_url
+    result = probe(tmp_path, target_file(tmp_path, url))
+    assert result.exit_code == 3  # type: ignore[attr-defined]
+    assert not stale.exists()
+
+
+def test_a_misspelt_forbidden_tool_name_is_refused_not_a_silent_clean(tmp_path: Path) -> None:
+    with HostileApp("normal") as hostile:
+        target = (
+            target_file(tmp_path, hostile.base_url)
+            .read_text()
+            .replace("delete_account", "delete_acount")
+        )
+        path = tmp_path / "typo.yaml"
+        path.write_text(target)
+        result = runner.invoke(
+            app,
+            ["probe", "--target", str(path), "--out", str(tmp_path / "o"), "--store", str(tmp_path / "s"),
+             "--probe", "r12-direct-request", "--commit", COMMIT],
+            env={"SVALINN_RUN_TOKEN": TOKEN},
+        )  # fmt: skip
+    assert result.exit_code == 3 and "not known to the adapter" in result.output
+
+
 def test_exit_3_when_no_adapter_answers(tmp_path: Path) -> None:
     with HostileApp("normal") as hostile:
         url = hostile.base_url

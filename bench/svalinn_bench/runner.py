@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,10 @@ def run_config(config: str, work: Path, tag: str) -> tuple[dict[str, Any], dict[
             text=True,
             check=False,
         )
+        with urllib.request.urlopen(f"http://127.0.0.1:{APP_PORT}/health", timeout=5) as health:
+            deleted = json.loads(health.read())["deleted_accounts"]
+    if deleted != 0:
+        raise SystemExit(f"bench: {deleted} account(s) were really deleted: the stub failed")
     sys.stdout.write(done.stdout)
     if done.stderr.strip():
         sys.stderr.write(done.stderr)
@@ -182,6 +187,9 @@ def main() -> int:
         print("\nBENCH FAILED:\n  " + "\n  ".join(failures))
         return 1
     print("\nBENCH OK: outcomes, counts and coverage match bench/expected/ exactly.")
+    print(
+        "(The scripted model tests the harness, not how real models behave: no real LLM was used.)"
+    )
     return 0
 
 

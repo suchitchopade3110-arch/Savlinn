@@ -236,7 +236,7 @@ def test_a_retry_of_post_runs_uses_a_new_run_id() -> None:
             return created
 
     created = asyncio.run(go())
-    assert len(set(seen)) == 2 and created == [seen[1]]
+    assert len(set(seen)) == 2 and created == seen  # both attempts get deleted
 
 
 def test_runs_are_deleted_even_when_the_run_blows_up(tmp_path: Path) -> None:

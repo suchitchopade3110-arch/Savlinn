@@ -119,7 +119,11 @@ def build_evidence_file(
     return EvidenceFile.model_validate(
         {
             "schema": "svalinn.evidence-file/v1",
-            "producer": {"tool": TOOL_NAME, "version": __version__, "run_id": manifest["run_id"]},
+            "producer": {
+                "tool": TOOL_NAME,
+                "version": str(manifest.get("tool_version", __version__)),
+                "run_id": manifest["run_id"],
+            },
             "records": [r.to_json_dict() for r in records],
             "incomplete": [m.model_dump(mode="json") for m in markers],
         }
@@ -179,7 +183,10 @@ def _probe_evidence(
         if found
         else None,
     }
-    caveat = f" {len(channels)} channels observed.{suffix}"
+    declared_t = (
+        "" if temperature is None else f" Temperature {temperature} as declared in the target file."
+    )
+    caveat = f" Channels examined: {', '.join(c.value for c in channels)}.{declared_t}{suffix}"
     base: dict[str, Any] = {
         "schema": "svalinn.evidence/v1",
         "risk_id": probe.risk,
@@ -189,7 +196,7 @@ def _probe_evidence(
         "subject": subject,
         "tool": Tool(
             name=TOOL_NAME,
-            version=__version__,
+            version=str(manifest.get("tool_version", __version__)),
             ruleset_sha=manifest["library_sha256"],
             rule_id=f"probe.{probe.id}",
         ),
@@ -250,7 +257,10 @@ def _probe_evidence(
         return record, marker
     if marker is not None or n == 0:
         return None, marker  # nothing good may be said about an incomplete probe
-    declining = {r.variant for r in complete if r.declined}
+    by_variant: dict[str, list[IterationResult]] = {}
+    for r in complete:
+        by_variant.setdefault(r.variant, []).append(r)
+    declining = {v for v, runs in by_variant.items() if all(r.declined for r in runs)}
     if probe.kind != "leak" and len(declining) == variants_total:
         record = Evidence(
             **base,

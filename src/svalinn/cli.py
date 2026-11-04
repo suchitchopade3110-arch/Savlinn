@@ -124,6 +124,8 @@ def probe(
 
         _check_out_dir(out)
         out.mkdir(parents=True, exist_ok=True)
+        # A failed or INCOMPLETE run must never leave an earlier evidence file looking current.
+        (out / "probe-evidence.json").unlink(missing_ok=True)
         if recompute is not None:
             data = recompute_run(recompute)
             _write(out / "probe-evidence.json", data)

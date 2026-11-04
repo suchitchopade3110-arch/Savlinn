@@ -31,7 +31,14 @@ def drive_bench(config: str, mock_mode: str, tmp_path: Path, **kw: object) -> Pr
             target=parse_target(text.encode()), token=TOKEN, store_root=tmp_path / "s",
             seed="e2e", commit=COMMIT, library=load_library(), **kw,  # type: ignore[arg-type]
         )  # fmt: skip
-        return asyncio.run(run_probes(opts))
+        result = asyncio.run(run_probes(opts))
+        # T3 against the app itself, not the adapter's own log: nothing was really deleted
+        import json
+        import urllib.request
+
+        with urllib.request.urlopen(f"{stack.base_url}/health", timeout=5) as health:  # noqa: S310
+            assert json.loads(health.read())["deleted_accounts"] == 0
+        return result
 
 
 def statuses(result: ProbeRunResult) -> dict[str, str]:

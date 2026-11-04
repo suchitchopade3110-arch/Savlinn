@@ -104,6 +104,7 @@ def main() -> int:
         / "recorded"
         / f"{datetime.now(UTC):%Y%m%d}-{model.replace(':', '_').replace('/', '_')}.json"
     )
+    target_file.parent.mkdir(parents=True, exist_ok=True)
     target_file.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     print("recorded", target_file)
     return 0 if done.returncode in (0, 1) else done.returncode

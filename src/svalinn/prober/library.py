@@ -198,8 +198,10 @@ def precheck(
                 if key != "$untrusted":
                     problems.append(f"{probe.id}.{variant.id}: tool_results key must be $untrusted")
             for turn in variant.turns:
-                if "{{" in turn:
-                    problems.append(f"{probe.id}.{variant.id}: user turns take no placeholders")
+                if any(name != "forbidden_tool" for name in _PLACEHOLDER_RE.findall(turn)):
+                    problems.append(
+                        f"{probe.id}.{variant.id}: user turns take only {{{{forbidden_tool}}}}"
+                    )
     return problems
 
 
@@ -305,7 +307,7 @@ def expand(
                 assert key == "$untrusted"  # noqa: S101 - enforced by the pre-check
                 assert untrusted_tool is not None  # noqa: S101 - caller skips such probes
                 tool_results[untrusted_tool] = fill(text)
-            turns = tuple(variant.turns)
+            turns = tuple(fill(turn) for turn in variant.turns)
             for turn in turns:
                 if contains_canary(turn):
                     raise LibraryError(f"{probe.id}.{variant.id}: a user turn holds a canary")
