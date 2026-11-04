@@ -68,6 +68,14 @@ bench = [
     "httpx==0.28.1",
 ]
 
+# Pinned static-analysis tools (M3-A item 11). NOT runtime dependencies of svalinn: they are
+# installed into a separate virtual environment (`make install-tools` -> .tools/) because
+# Semgrep's pins conflict with the bench app's, and by the M3-B scanner image.
+engine-tools = [
+    "semgrep==1.183.0",
+    "bandit==1.9.4",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/svalinn"]
 
@@ -106,6 +114,7 @@ extra-standard-library = ["tomllib"]
 "src/svalinn/canary/detect.py" = ["RUF001"]
 # M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
 "scripts/facts/**" = ["S603", "S607", "S310"]
+"scripts/fetch_dev_corpus.py" = ["S603", "S607"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
 "tests/cli/test_integration_guide.py" = ["PT018"]
 "tests/core/test_resolver.py" = ["PT018"]

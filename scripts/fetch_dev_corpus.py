@@ -20,14 +20,15 @@ def entries() -> list[tuple[str, str, str]]:
     for line in LIST.read_text().splitlines():
         if line.strip() and not line.startswith("#"):
             name, url, sha = line.split()
-            assert len(sha) == 40 and url.startswith("https://github.com/")
+            if len(sha) != 40 or not url.startswith("https://github.com/"):
+                raise SystemExit(f"bad corpus entry for {name}")
             out.append((name, url, sha))
     return out
 
 
 def git(*args: str, cwd: Path) -> None:
-    subprocess.run(  # noqa: S603
-        ["git", "-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", *args],  # noqa: S607
+    subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", *args],
         cwd=cwd, check=True, capture_output=True,
     )  # fmt: skip
 
@@ -44,7 +45,7 @@ def main() -> int:
         git("remote", "add", "origin", url, cwd=target)
         git("fetch", "-q", "--depth", "1", "origin", sha, cwd=target)
         git("checkout", "-q", "--detach", "FETCH_HEAD", cwd=target)
-        print(f"{name} {sha}")  # noqa: T201
+        print(f"{name} {sha}")
     return 0
 
 

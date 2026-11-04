@@ -45,7 +45,7 @@ def test_every_entry_of_the_manifest_is_experimental_and_covers_every_rule_and_d
     assert {v for section in table.values() for v in section.values()} == {"experimental"}
 
 
-@pytest.mark.control("svalinn.rules.maturity.maturity_of", disabled=lambda *_a, **_k: "evaluated")
+@pytest.mark.control("svalinn.engine.maturity_of", disabled=lambda *_a, **_k: "evaluated")
 def test_with_everything_experimental_no_output_is_a_confirmed_or_good_status(
     tmp_path: Path,
 ) -> None:
