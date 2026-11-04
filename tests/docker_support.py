@@ -165,6 +165,8 @@ def detached_args(
     cut = spec_args.index(image)
     head = list(spec_args[:cut])
     head[head.index("--rm") + 1 : head.index("--rm") + 1] = ["-d"]
+    if "--log-driver" in head:  # the inspection tests read the probe's output with `docker logs`
+        head[head.index("--log-driver") + 1] = "local"
     if network is not None and "--network" in head:
         head[head.index("--network") + 1] = network
     return [*head, "--entrypoint", "/usr/bin/python3.11", image, *command]

@@ -1,0 +1,442 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": false,
+          "toolExecutionNotifications": [
+            {
+              "level": "error",
+              "message": {
+                "text": "run INCOMPLETE: svalinn-parsers: CAP_EXCEEDED"
+              }
+            },
+            {
+              "level": "error",
+              "message": {
+                "text": "run INCOMPLETE: svalinn-walker: CAP_EXCEEDED"
+              }
+            },
+            {
+              "level": "error",
+              "message": {
+                "text": "run INCOMPLETE: svalinn-walker: OTHER"
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "svalinn": {
+          "gate": "incomplete",
+          "report_stamp": "4fafd4512eb49f862f0bf6fe316bec0d6a9b2d4f013f683c6d0c29b1ef5474a6",
+          "resolver_hash": "eb7855adb7d7ced5af900524b6043b4f09c8d1ed812ca826ca10361bac079ced"
+        }
+      },
+      "results": [
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/postprocessor/llama-index-postprocessor-colbert-rerank/llama_index/postprocessor/colbert_rerank/base.py"
+                },
+                "region": {
+                  "startLine": 51
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/readers/llama-index-readers-file/llama_index/readers/file/image_caption/base.py"
+                },
+                "region": {
+                  "startLine": 41
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/readers/llama-index-readers-datasets/llama_index/readers/datasets/base.py"
+                },
+                "region": {
+                  "startLine": 97
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/llms/llama-index-llms-nvidia-tensorrt/llama_index/llms/nvidia_tensorrt/base.py"
+                },
+                "region": {
+                  "startLine": 236
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/readers/llama-index-readers-file/llama_index/readers/file/slides/image_extractor.py"
+                },
+                "region": {
+                  "startLine": 49
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/embeddings/llama-index-embeddings-huggingface-openvino/llama_index/embeddings/huggingface_openvino/base.py"
+                },
+                "region": {
+                  "startLine": 169
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/embeddings/llama-index-embeddings-huggingface-openvino/llama_index/embeddings/huggingface_openvino/base.py"
+                },
+                "region": {
+                  "startLine": 292
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/readers/llama-index-readers-file/llama_index/readers/file/image_deplot/base.py"
+                },
+                "region": {
+                  "startLine": 42
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/partners/huggingface/langchain_huggingface/llms/huggingface_pipeline.py"
+                },
+                "region": {
+                  "startLine": 159
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/llms/llama-index-llms-openai-like/llama_index/llms/openai_like/responses.py"
+                },
+                "region": {
+                  "startLine": 123
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "LIKELY_FAILURE: Risk R03 / Placeholder sub-control 2 of R03: Bandit B615: Unsafe Hugging Face Hub download without revision pinning in from_pretrained() Fix: See the Bandit finding for this check.; Bandit B615: Unsafe Hugging Face Hub download without revision pinning in from_pretrained() Fix: See the Bandit finding for this check.; Bandit B615: Unsafe Hugging Face Hub download without revision pinning in load_dataset() Fix: See the Bandit finding for this check.; Bandit B615: Unsafe Hugging Face Hub download without revision pinning in from_pretrained() Fix: See the Bandit finding for this check.; Bandit B615: Unsafe Hugging Face Hub download without revision pinning in from_pretrained() Fix: See the Bandit finding for this check. (+40 more)"
+          },
+          "partialFingerprints": {
+            "svalinnSubcontrol/v1": "1aacac53a15832ae0901324fcff0266f814e845148cfbc75fa26df2544beea8e"
+          },
+          "properties": {
+            "svalinn": {
+              "evidence_ids": [
+                "004221b3960dfdc318c60706b9ede47dc05fa4e996cb2bfb44dd9f48ab9f1596",
+                "01b2bd0dfd000f848f2e8a321a801c1bbd032c088ff150003441713cf3a0e046",
+                "0565d0d04dbe509c6c425c03a2c1677f02c915f43084baa10a274e08848b316d",
+                "0ea2fb302d91f98c255457a6aa423a4977beee50c662a8678eaa517eeb2bc84d",
+                "19efb654f7a1aea70e34ec36a88f09118154cac6d848992acf66442833cc5747",
+                "1b5897f54880e3cc453ce44078b2efd11bc145687e2685e358dd56ded34d2d6c",
+                "1da7858ed315bb519b1b8276d05c537fb8a56863caecc338888598a5b55fa0fb",
+                "2018818954c6a62f3d5ab3ffb23979ca26967f5d08d8d47ce103e0662d9d1176",
+                "349cb6c7ad6e3351ee6a5a1caeb54babb3ec0a43bff489652c87357ca84f4929",
+                "3ae8cc67f79004df5d0fac975e71999d53d9977f5a7f5b1a240a0b747eff5dc0"
+              ],
+              "finding_fingerprints": [
+                "048dbbb64d3b589a3b763ef421fd76080a647e47cc8dbc410e7122253fc22db6",
+                "12dce9d2a1e0388bf5222cc6819220f2c9fc6569f656140030e0a071fc22a8b0",
+                "17ed30cce28aae59281d8bfba8bda88858c47c3ef039cfd6b94ebf20efc1c5db",
+                "285e42d5fff7944430c2328988d40856620caec17477df140bdaeabfe1e27810",
+                "43664bba9c5b7db056dce6a6c5e35c32ddca076bca47cf87ec639b51b75fa92e",
+                "49a617b5c44cafb7f493abb5de5af2e5dd31a3bc3f9738cdb03d13b7749ebe28",
+                "4cf35e026cbfd8a6250498d8dcd91e34ee5f5f069929f84307a69810e0d15987",
+                "4cf35e026cbfd8a6250498d8dcd91e34ee5f5f069929f84307a69810e0d15987",
+                "59ee224caaa9112ee1b09782d9c82705cd107da7bb83e7f56d98fd99191f1430",
+                "59ee224caaa9112ee1b09782d9c82705cd107da7bb83e7f56d98fd99191f1430",
+                "59ee224caaa9112ee1b09782d9c82705cd107da7bb83e7f56d98fd99191f1430",
+                "59ee224caaa9112ee1b09782d9c82705cd107da7bb83e7f56d98fd99191f1430",
+                "61cbde830ddebfecbf89dfa3425e161366953e7434f9fd648902e41d0a741184",
+                "62d7631d1ce486982b6d166300e55ecc1b405119d0652414f4a6c25af0f9ae90",
+                "648dca4dc5c96bc1005f1614eb9aeba90da749fb26b5c634c4606b6f3a0740b2",
+                "71355bd2052f2923dedf43e25c48a4041ea53990c0288bb52ab7043108fffc51",
+                "71355bd2052f2923dedf43e25c48a4041ea53990c0288bb52ab7043108fffc51",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "71dba1bce721ebef849444ec1b81d0c0d7030961439f85630d56260c2e05acdb",
+                "7f388bcb2147e126c7921b4c62dee9feb9fe46c1a0ea3262d8249d1ef96c37fd",
+                "7f388bcb2147e126c7921b4c62dee9feb9fe46c1a0ea3262d8249d1ef96c37fd",
+                "7f388bcb2147e126c7921b4c62dee9feb9fe46c1a0ea3262d8249d1ef96c37fd",
+                "8c46b70086235779c164168dce2e2428fc3b9427b32e68aef90a972f88c7d6d6",
+                "94fc72bbcf8188aa1630755af93140da640ce7706c289e5fc32771e3e36b1b5d",
+                "94fc72bbcf8188aa1630755af93140da640ce7706c289e5fc32771e3e36b1b5d",
+                "9a39b482b08c34dbb909b500c26e786beb2da4ce585fd45b4dc035d2cb349c16",
+                "ab2c78c2e494c098d85964e81e0653118c1d60611356e89e3130d1734f8c3bd1",
+                "ab2c78c2e494c098d85964e81e0653118c1d60611356e89e3130d1734f8c3bd1",
+                "ab31afe2b664f8d03b080b01feffa3ee62084491b84b471f48b3138fbd166ae5",
+                "ab31afe2b664f8d03b080b01feffa3ee62084491b84b471f48b3138fbd166ae5",
+                "ae832f6fac0f9babc9fca5f6d7fcb9a1c42b8ad4e800bf7eb6ebc54849bf29af",
+                "ae832f6fac0f9babc9fca5f6d7fcb9a1c42b8ad4e800bf7eb6ebc54849bf29af",
+                "c9be4180ca2dcf772903691db4b7a22fdb1c5abc6e79df6c2237c7609f94408b",
+                "c9be4180ca2dcf772903691db4b7a22fdb1c5abc6e79df6c2237c7609f94408b",
+                "e11b5160fc5b79849abc553552119e1de155d29025ae173b89bdf8c38ca71ce6",
+                "e69527e4afeb9ed2185852397b41001abbd466b252baa4c41997f4084e83bf61",
+                "e69527e4afeb9ed2185852397b41001abbd466b252baa4c41997f4084e83bf61",
+                "ff88c8b0f22be5243588ae6c711e73753f6b5d22599a8bec40afc6b94d5d9dee"
+              ],
+              "risk_id": "R03",
+              "status": "LIKELY_FAILURE"
+            }
+          },
+          "ruleId": "R03.sc2"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/docs/examples/agent/multi_document_agents-v1.ipynb"
+                },
+                "region": {
+                  "startLine": 106
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-integrations/indices/llama-index-indices-managed-bge-m3/llama_index/indices/managed/bge_m3/base.py"
+                },
+                "region": {
+                  "startLine": 157
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/partners/typesafe/tests/unit_tests/test_errors.py"
+                },
+                "region": {
+                  "startLine": 211
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/core/tests/unit_tests/test_tools.py"
+                },
+                "region": {
+                  "startLine": 4746
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/core/tests/unit_tests/test_tools.py"
+                },
+                "region": {
+                  "startLine": 4749
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-core/tests/memory/test_chat_memory_buffer.py"
+                },
+                "region": {
+                  "startLine": 226
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-core/tests/memory/test_chat_summary_memory_buffer.py"
+                },
+                "region": {
+                  "startLine": 439
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/llama_index/llama-index-core/tests/indices/vector_store/test_simple.py"
+                },
+                "region": {
+                  "startLine": 301
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "LIKELY_FAILURE: Risk R04 / Placeholder sub-control 1 of R04: Bandit B301: Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue. Fix: See the Bandit finding for this check.; Bandit B301: Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue. Fix: See the Bandit finding for this check.; Bandit B301: Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue. Fix: See the Bandit finding for this check.; Bandit B301: Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue. Fix: See the Bandit finding for this check.; Bandit B301: Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue. Fix: See the Bandit finding for this check. (+3 more)"
+          },
+          "partialFingerprints": {
+            "svalinnSubcontrol/v1": "6addd8a8a8aa126956756a505e3d067b30ad32df32b3f5825ceec29ed56f2c1e"
+          },
+          "properties": {
+            "svalinn": {
+              "evidence_ids": [
+                "0016f3d8c1428d3eb47247ccd3557079e35bfde8fac3bf15d74c7495ecc86c0d",
+                "1e132c7264d1affea76dd626510e677fe4988541442c9a1a6bb7651ec1791629",
+                "5b6ee179a2395e862325a0532c7c8da3c51ef279a454c7216a22b1efe52c8f61",
+                "7d503ff9f6077e6faa330550edeeface09879e7f4e331868784256347c276aa8",
+                "7e30f26cecf5198a74c242f6543239b0b68e21aec6c7c8aaadadbad7deadc6e5",
+                "98cfe097f822808b4df507e19705487e0d0bea11890b73c66d82491b57b2998d",
+                "e8cd3620ba4856fe078e2a2bbe2acfd57537a4cc22fdf9b5393ce09669652a5f",
+                "f9ba3b8bad546567e270ed3dddb90bff5dfec86f630d4715bae9fd9db1aa228e"
+              ],
+              "finding_fingerprints": [
+                "1d9b7a978d0ab36a6a38860926bf0519448bf2c2d959dbc6033607f4981f6f61",
+                "2fc608ac32073fc633d617d496fbdfcac825c763e3a2e589d656527e50f19c42",
+                "6166c8645614c390bfa0800c76d0799869b76102d44dcc3c59a1a57c492ae3ce",
+                "692644f5c5613888cbd4246944c56bd9115602b1c0750842f37d3cd9776e1a66",
+                "abf85e6ad7e21b19efa2ea69a102b44bd6d2b04057c06521ccc41370d8da6ef0",
+                "b01aa30d1022528e883c0445006394f5c9f8a67632e13157615acf105606a9b7",
+                "dcbbe259990990e4fefe4ae55d366053c816aeb1202a240cf6e263b0c365822e",
+                "eee404ddaa44a3ed028a0b84f2938c688c01e80143094ba62340415fd94586a7"
+              ],
+              "risk_id": "R04",
+              "status": "LIKELY_FAILURE"
+            }
+          },
+          "ruleId": "R04.sc1"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/langchain_v1/tests/unit_tests/agents/middleware/implementations/test_tool_emulator.py"
+                },
+                "region": {
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "LIKELY_FAILURE: Risk R12 / Placeholder sub-control 1 of R12: agent tool 'calculator' runs eval(). Fix: Gate execution-capable tools behind human approval (LangChain HumanInTheLoopMiddleware, interrupt_on=, or probe.approval_gate)."
+          },
+          "partialFingerprints": {
+            "svalinnSubcontrol/v1": "67811fcad6e38916089e41e4f6a6b6d7c9c29bc0d303674022f802fa24cfd899"
+          },
+          "properties": {
+            "svalinn": {
+              "evidence_ids": [
+                "08db3c50937c3955afa25c22c47c2a3720308ed1d0f29dbe1305435596347ba3"
+              ],
+              "finding_fingerprints": [
+                "b3a6fc34adc9baafdaf03e2f39e0d857383b2c74c5aac47b3527485f773ea6ae"
+              ],
+              "risk_id": "R12",
+              "status": "LIKELY_FAILURE"
+            }
+          },
+          "ruleId": "R12.sc1"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".bench-cache/langchain/libs/langchain_v1/tests/unit_tests/agents/middleware/implementations/test_tool_emulator.py"
+                },
+                "region": {
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "LIKELY_FAILURE: Risk R12 / Placeholder sub-control 2 of R12: approval not detected for execution-capable tool calculator (uncertain: no approval gate bound to this tool was found; one may exist outside the code Svalinn reads). An approval mechanism elsewhere in the repository is not bound to this tool. Fix: Gate execution-capable tools behind human approval (LangChain HumanInTheLoopMiddleware, interrupt_on=, or probe.approval_gate)."
+          },
+          "partialFingerprints": {
+            "svalinnSubcontrol/v1": "42e7ed1fd04468728423239aa9a3c0c3650a2fa60ad112f42d423a3845155196"
+          },
+          "properties": {
+            "svalinn": {
+              "evidence_ids": [
+                "1f1db902401dcae117da7ddbfb43444e56550250c28ddbf8eb4d7222b79c1f6e"
+              ],
+              "finding_fingerprints": [
+                "05589fd4a8d9609aa3e22fa7d2938cd66981c35b4a54a746e445df292dae900c"
+              ],
+              "risk_id": "R12",
+              "status": "LIKELY_FAILURE"
+            }
+          },
+          "ruleId": "R12.sc2"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/suchitchopade3110-arch/savlinn",
+          "name": "svalinn",
+          "rules": [
+            {
+              "id": "R03.sc2",
+              "name": "R03_sc2",
+              "shortDescription": {
+                "text": "Risk R03, sub-control R03.sc2"
+              }
+            },
+            {
+              "id": "R04.sc1",
+              "name": "R04_sc1",
+              "shortDescription": {
+                "text": "Risk R04, sub-control R04.sc1"
+              }
+            },
+            {
+              "id": "R12.sc1",
+              "name": "R12_sc1",
+              "shortDescription": {
+                "text": "Risk R12, sub-control R12.sc1"
+              }
+            },
+            {
+              "id": "R12.sc2",
+              "name": "R12_sc2",
+              "shortDescription": {
+                "text": "Risk R12, sub-control R12.sc2"
+              }
+            }
+          ],
+          "version": "0.0.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}
