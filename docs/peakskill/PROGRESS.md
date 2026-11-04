@@ -80,7 +80,8 @@ Last updated: 2026-11-04 (M2 merged; M3-A assigned).
 | M2-B D14 | Verified (reviews + re-checks; last three fixes by own tests) |
 | M3-A E1, E3, E6, E10, E11 | Verified (TASKS acceptance checklist) |
 | M3-A E2, E5, E7, E8 | Verified (E5 network-off test and E8 need `unshare`/`.tools`) |
-| M3-A E4, E9, E12 | Partially verified (E4: memory bound only for the 20 MB case; E9: builder's grep, corpus tests not in CI; E12: final-commit CI pending) |
+| M3-A E12 | Verified (CI run 41839293128 on `411fe17`, all 7 jobs green) |
+| M3-A E4, E9 | Partially verified (E4: memory bound only for the 20 MB case; E9: builder's grep, corpus tests not in CI) |
 | M3-A E13 | Verified: design and security reviews and re-checks done; security re-check of `ac4e807..2afc2e8` reported all Highs resolved, no new findings |
 | Everything from M3-B on | Untested |
 
