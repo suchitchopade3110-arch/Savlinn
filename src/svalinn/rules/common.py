@@ -17,6 +17,7 @@ FIX_TEXT = {
     "S3": "Never pass model output to eval/exec/subprocess/SQL; parse it as data and use an allow-list or parameterised queries.",
     "S4": "Gate execution-capable tools behind human approval (LangChain HumanInTheLoopMiddleware, interrupt_on=, or probe.approval_gate).",
     "SX": "Remove SVALINN_TEST_MODE from production configuration; it disables safety gates only in test environments.",
+    "R1": "Wrap every model client with probe.wrap_openai(), put probe.langchain_middleware() in every create_agent(middleware=[...]), and wrap or declare every tool (probe.tool(), probe.declare()). See examples/INTEGRATION.md.",
     "bandit": "See the Bandit finding for this check.",
 }
 

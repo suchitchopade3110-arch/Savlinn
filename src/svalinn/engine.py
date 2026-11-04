@@ -37,7 +37,14 @@ from svalinn.parsers import (
     load_yaml_all,
     notebook_python,
 )
-from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner, suppress
+from svalinn.rules import (
+    bandit_runner,
+    config_rules,
+    python_rules,
+    r1_coverage,
+    semgrep_runner,
+    suppress,
+)
 from svalinn.rules.common import Finding, line_of, parse_python, record_dict
 from svalinn.rules.corpus import (
     CONFIG_SUFFIXES,
@@ -420,6 +427,7 @@ def scan(
     findings += config_rules.rule_s1(corpus)
     findings += python_rules.rule_s2(corpus)
     findings += python_rules.rule_s4(corpus)
+    findings += r1_coverage.rule_r1(corpus)
     findings += config_rules.rule_sx(corpus)
 
     def remaining() -> int:
