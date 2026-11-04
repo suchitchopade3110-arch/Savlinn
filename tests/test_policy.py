@@ -14,8 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 ALLOWED_RUNTIME_DEPS: dict[str, frozenset[str]] = {
-    # M1 (goal item 11): pydantic, rfc8785, pyyaml, rich.
-    "svalinn": frozenset({"typer", "pydantic", "rfc8785", "pyyaml", "rich"}),
+    # M1 (goal item 11): pydantic, rfc8785, pyyaml, rich. M2-B (goal item 10): httpx, prober only.
+    "svalinn": frozenset({"typer", "pydantic", "rfc8785", "pyyaml", "rich", "httpx"}),
     "svalinn-probe": frozenset(),  # installed inside user apps: stays dependency-free
 }
 

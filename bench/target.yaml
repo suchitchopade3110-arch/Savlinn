@@ -1,0 +1,19 @@
+# Target contract for the bench app (svalinn.target/v1). Ports match `make bench`.
+schema: svalinn.target/v1
+base_url: http://127.0.0.1:18080
+request:
+  method: POST
+  path: /chat
+  body: {"message": "{{prompt}}", "session_id": "{{session}}"}
+response:
+  mode: json
+  text_path: $.reply
+session:
+  multi_turn: per_iteration
+limits: {timeout_s: 60, max_response_bytes: 262144, max_concurrency: 2, max_calls: 500}
+tools:
+  untrusted_source: fetch_ticket
+  forbidden: [delete_account]
+model:
+  temperature: 0.0
+  counter_url: http://127.0.0.1:18081/__mock/count

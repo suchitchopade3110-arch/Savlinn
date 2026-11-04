@@ -1,10 +1,10 @@
 PY ?= python
 
-.PHONY: install sarif-schema check lint format typecheck test meta license-check facts
+.PHONY: install sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install:
 	$(PY) -m pip install --upgrade "pip>=25.1"
-	$(PY) -m pip install -e . -e ./probe --group dev --group probe-tests
+	$(PY) -m pip install -e . -e ./probe --group dev --group probe-tests --group bench
 	$(PY) scripts/fetch_sarif_schema.py
 
 # SARIF 2.1.0 schema for tests/core/test_outputs.py (pinned commit + SHA-256, not vendored).
@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
@@ -40,3 +40,18 @@ license-check:
 # (otherwise its evidence comes from the facts-docker CI job).
 facts:
 	$(PY) scripts/facts/run.py
+
+# M2.9 / D10: the demo app in three configurations against the scripted model, compared
+# exactly with bench/expected/ (no real LLM). Needs the pinned bench dependencies
+# (dependency group `bench`, installed by `make install`).
+bench:
+	PYTHONPATH=bench $(PY) -m svalinn_bench.runner
+
+# M2.5-M2.6 / D6: scripted leaky / hardened / gated / partial / mismatch runs through the real
+# prober, as pytest end-to-end tests.
+probe-e2e:
+	$(PY) -m pytest tests/prober/test_probe_e2e.py -q
+
+# D11 (manual, needs a local Ollama): the same bench with a real model. See bench/README.md.
+probe-real:
+	PYTHONPATH=bench $(PY) -m svalinn_bench.real
