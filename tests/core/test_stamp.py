@@ -143,7 +143,7 @@ def test_s2_restamped_non_report_does_not_verify() -> None:
     from svalinn.core.report import verify_report
 
     body = {
-        "schema": "svalinn.report/v1",
+        "schema": "svalinn.report/v2",
         "svalinn_version": "0.0.0",
         "resolver_hash": "0" * 64,
         "subject": {

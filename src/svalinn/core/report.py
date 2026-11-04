@@ -2,7 +2,7 @@
 
 ``build_report`` merges evidence files, checks every id against the register (unknown ids
 fail closed), splits current from stale evidence, resolves all 37 risks, derives findings
-and the gate, and stamps the result. The JSON form (``svalinn.report/v1``) is the source of
+and the gate, and stamps the result. The JSON form (``svalinn.report/v2``) is the source of
 truth; SARIF, the terminal table and the job summary are rendered from the ``Report`` model.
 
 Determinism (N1): everything without a natural order is sorted; the only clock value is
@@ -44,6 +44,7 @@ from svalinn.core.evidence import (
     describe_validation_error,
 )
 from svalinn.core.gate import Decision, GateResult, ReasonCode, decide, gating
+from svalinn.core.linking import ToolLink, link_tools
 from svalinn.core.register import Register
 from svalinn.core.resolver import (
     RESOLVER_HASH,
@@ -102,6 +103,7 @@ class Row(_Frozen):
     suppressions: int
     reasons: tuple[str, ...]
     incomplete: bool = False  # INCOMPLETE contributions exist even when FAILURE_OBSERVED wins
+    tool_links: tuple[ToolLink, ...] = ()  # report/v2: static and probe evidence per agent tool
 
     @property
     def contradicted(self) -> bool:
@@ -192,7 +194,7 @@ class Stamp(_Frozen):
 class Report(_Frozen):
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
 
-    schema_: Literal["svalinn.report/v1"] = Field(alias="schema")
+    schema_: Literal["svalinn.report/v2"] = Field(alias="schema")
     svalinn_version: str
     generated_at: str
     subject: Subject
@@ -297,7 +299,7 @@ def _target_commit(
     return shas[0] if shas else None
 
 
-def _row(register: Register, result: RiskResult) -> Row:
+def _row(register: Register, result: RiskResult, current: Sequence[Evidence] = ()) -> Row:
     risk = register.risk(result.risk_id)
     app = result.applicability
     titles = {s.id: s.title for s in risk.subcontrols}
@@ -343,6 +345,7 @@ def _row(register: Register, result: RiskResult) -> Row:
         suppressions=result.suppressions,
         reasons=result.reasons,
         incomplete=result.incomplete,
+        tool_links=link_tools(risk.id, current),
     )
 
 
@@ -460,7 +463,7 @@ def build_report(
     image = _image_digest(current, image_digest)
 
     results = [resolve_risk(risk, current, stale, live_markers, claims) for risk in register.risks]
-    rows = tuple(_row(register, res) for res in results)
+    rows = tuple(_row(register, res, current) for res in results)
     findings = _findings(current)
     tools = tools_of(current)
     if baseline is not None:
@@ -603,7 +606,7 @@ def consistency_problems(report: Report) -> list[str]:
     ]
     markers = list(report.incomplete)
     rows = tuple(
-        _row(register, resolve_risk(risk, current, stale, markers, claims))
+        _row(register, resolve_risk(risk, current, stale, markers, claims), current)
         for risk in register.risks
     )
     if rows != report.rows:

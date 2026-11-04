@@ -38,6 +38,7 @@ from pydantic import (
     ValidationError,
     computed_field,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -384,10 +385,16 @@ class Evidence(_Frozen):
             _check_probe(self.polarity, self.severity, self.probe)
         return self
 
+    @model_serializer(mode="wrap")
+    def _omit_empty_agent_tools(self, handler: Any) -> dict[str, Any]:
+        """Records with no tool name serialise exactly as before the field existed."""
+        data: dict[str, Any] = handler(self)
+        if not data.get("agent_tools"):
+            data.pop("agent_tools", None)
+        return data
+
     def model_post_init(self, context: Any, /) -> None:
         body = self.model_dump(mode="json", by_alias=True, exclude={"id", "observed_at"})
-        if not body.get("agent_tools"):
-            body.pop("agent_tools", None)
         self._id = digest(body)
 
     @computed_field  # type: ignore[prop-decorator]

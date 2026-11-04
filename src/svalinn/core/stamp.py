@@ -18,7 +18,7 @@ from typing import Any
 from svalinn.core.canonical import canonical_bytes, digest, strict_loads
 from svalinn.core.errors import IncompleteError
 
-REPORT_SCHEMA = "svalinn.report/v1"
+REPORT_SCHEMA = "svalinn.report/v2"
 SIGNATURE_UNSIGNED = "unsigned"
 MAX_REPORT_BYTES = 64 * 1024 * 1024
 
