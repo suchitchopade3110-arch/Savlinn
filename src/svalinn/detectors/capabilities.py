@@ -224,6 +224,8 @@ def scan_source(tree: ast.Module) -> tuple[dict[str, int], set[str]]:
             for capability, names in CALL_NAMES.items():
                 if last in names:
                     found.setdefault(capability, node.lineno)
+            if name.startswith("subprocess.") or name in ("os.system", "os.popen"):
+                found.setdefault("code_execution", node.lineno)
             if name in DYNAMIC_CALLS:
                 loaders.add(DYNAMIC_CALLS[name])
             elif last in ("import_module", "entry_points", "iter_entry_points"):

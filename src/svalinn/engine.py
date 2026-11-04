@@ -190,8 +190,9 @@ def _records(
     commit: str,
     pack: str,
     observed: datetime,
+    maturity_path: Path | None = None,
 ) -> list[dict[str, Any]]:
-    table = load_maturity()
+    table = load_maturity(maturity_path) if maturity_path else load_maturity()
     out: list[dict[str, Any]] = []
     for f in findings:
         mat = maturity_of(f.maturity_section, f.maturity_key or f.rule, table)
@@ -251,6 +252,7 @@ def scan(
     limits: WalkLimits = DEFAULT_LIMITS,
     run_tools: bool = True,
     tools: frozenset[str] = frozenset({"semgrep", "bandit"}),
+    maturity_path: Path | None = None,
     semgrep_bin: str | None = None,
     bandit_bin: str | None = None,
 ) -> ScanResult:
@@ -317,7 +319,7 @@ def scan(
     pack = rule_pack_digest()
     observed = _observed_at()
     capabilities = detect(corpus)
-    records = _records(findings, capabilities, sha, pack, observed)
+    records = _records(findings, capabilities, sha, pack, observed, maturity_path)
     unique = {json.dumps(r, sort_keys=True): r for r in records}
     ordered = [unique[k] for k in sorted(unique)]
     file_dict: dict[str, Any] = {
