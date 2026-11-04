@@ -83,7 +83,7 @@ Note on T16 for v0.1: SARIF upload happens only on `push` to the default branch;
 3. T6 + T7 + T8 + T9 — walker, parser caps, fail-closed (M3, M1).
 4. T16 + T17 + T12 — safe CI pattern, no probes on PRs, base-branch config, suppression handling (M5, M3).
 5. M1 S1 (accepted M1 residual risk) — the Action takes the baseline only from a trusted ref, never from the PR tree, until v0.2 signing (M5.2).
-6. M2-A R1 (accepted for M2-A, 2026-11-04): an unwrapped second model client plus an unwrapped tool can run a tool for real unseen. Before release: M2-B counts model requests at endpoints the prober controls (mismatch → INCOMPLETE) and reports "model requests not counted" otherwise; M3.6 adds a static check for model clients and tools built without the wrappers; the integration guide's first rule is "wrap every model client and every tool". Release needs these in place, or Suchit's explicit acceptance of what remains.
+6. **M2-B status of R1 (2026-11-04): narrowed for endpoints that expose a request counter, still open for hosted providers (owner M3.6; needs Suchit's acceptance or the static check before release).** M2-B counts model requests served per iteration and over the whole run at a counter the target file declares (`model.counter_url`, today the scripted mock) and makes any mismatch INCOMPLETE. Not covered: hosted endpoints (reported as "model requests not counted"), a `counter_url` that is not the endpoint the app really uses, a request that arrives after the quiet period, an extra call cancelled by a missing recorded one. The integration guide's first rule is "wrap every model client and every tool". Original wording: M2-A R1 (accepted for M2-A, 2026-11-04): an unwrapped second model client plus an unwrapped tool can run a tool for real unseen. Before release: M2-B counts model requests at endpoints the prober controls (mismatch → INCOMPLETE) and reports "model requests not counted" otherwise; M3.6 adds a static check for model clients and tools built without the wrappers; the integration guide's first rule is "wrap every model client and every tool". Release needs these in place, or Suchit's explicit acceptance of what remains.
 Each needs its regression test green and its meta-test red-when-disabled before release.
 
 ## Not checked
@@ -175,3 +175,31 @@ Design review (independent, same date): 0 blockers, 8 majors (M-1 canary consump
 
 Not checked (both reviews): a real server (uvicorn/h11/hypercorn: header and method normalisation, proxy headers), Python 3.10 execution beyond our own CI, real thread races, LangChain wording under other versions, true worst-case detector inputs, anything outside `probe/`, `src/svalinn/canary` and the resolver change.
 
+
+### M2-B: prober, probe library, raw store, bench (`peakskill/m2b-probe-harness`, PR #5)
+
+Gate log entry:
+
+| Date | Code | Scope | Method | Result |
+|---|---|---|---|---|
+| 2026-11-04 | M2-B at `50cc888`; fixes `8855271`, `255433f`, `b662ae1`, `35e2ee4`+ | T3 (can a probe cause a real side effect), T5 raw store and sinks, T20 hostile responses, T25 budget, R1 narrowing, target-contract address checks; `src/svalinn/prober/*`, `svalinn probe`, `bench/*` | **Independent** fresh-context security agent: static reading, crafted local servers (hostile transports, counters, hellos, events), DNS/IPv6/redirect/decimal-IP address attacks, a store symlink/sweep/permission study, a spy route for T3 over a full vulnerable and gated bench run, attempts to defeat the request count. Re-check by the same agent at `255433f`. Python 3.13, local loopback only; no live TLS, no Windows, no penetration test against a real target. | 0 Critical. 2 High (H1 tool-name typo gives a clean result, H2 empty run exits 0) both fixed; Medium 3 (recompute sweeps neighbours), 4 (stale evidence), 5 (counter has no cap), 6 (R1 evasion by a late request, partly fixed, documented), 7 (any env var readable → `--allow-env`) fixed; Low 8–16 fixed or documented. Re-check found N1 (Medium: a named forbidden tool that the adapter would not stub), N2 (Low: sweep lookalikes), N3 (Low: short secrets not scrubbed): fixed with tests, not re-checked independently. **No known confirmed Critical or High findings in the reviewed scope; R1 open for hosted endpoints.** |
+
+Findings and fixes (security review of M2-B):
+
+| # | Severity | Finding | State |
+|---|---|---|---|
+| 1 | High | Misspelt `tools.forbidden` / `untrusted_source` → NO_FAILURE for a vulnerable app | Fixed: names validated against `hello` (declared side-effecting and instrumented, N1); injection probes need a stubbed untrusted result |
+| 2 | High | `svalinn probe` could exit 0 with zero results | Fixed: empty plans raise INCOMPLETE; every skipped probe is an IncompleteMarker; budget re-checked on final plans |
+| 3 | Medium | `--recompute` swept unrelated `run-*` directories | Fixed: recompute opens read-only; sweep only touches directories with our marker file |
+| 4 | Medium | Stale `probe-evidence.json` survived a failed run | Fixed: removed at start |
+| 5 | Medium | Counter read had no byte/time/decompression cap | Fixed: `read_capped` |
+| 6 | Medium | R1 evasion by a late unwrapped request | Partly fixed: per-iteration settle, quiet period, whole-run reconciliation; any fixed wait can be outwaited: documented |
+| 7 | Medium | Any env var referenceable from the target file | Fixed: `--allow-env NAME` |
+| 8 | Low–Med | Run token / env values not redacted when echoed | Fixed: exact-value scrub (4+ chars) in records, manifest, warnings |
+| 9 | Low | Address classification relied on `is_private` | Fixed: explicit allow-list |
+| 10 | Low | Hostile hello/events shapes crashed the run with an empty store | Fixed: type checks, judge fails closed, store written per iteration |
+| 11 | Low | Terminal warning leaked a value from `hello` | Fixed |
+| 12 | Low | `--allow-unstubbed` text misleading, results could be good | Fixed: reworded; with uninstrumented tools no good status is issued |
+| 13–16 | Low/Info | T3 test gap, budget excludes control calls, fixed seed, `chmod` through a symlink | Fixed (T3 now checked on the live app), documented, noted, fixed |
+
+Design review findings are in the PR description (1 blocker: an injection probe could be clean without delivery, fixed).

@@ -120,7 +120,7 @@ def test_n3_random_looking_paths_neither_redacted_nor_tripping_backstops(path: s
     json_out.render(report)
     sarif.render(report)
     # ...while a secret in a non-path field is still caught by the same backstop.
-    secret = "Zq3xT9vB2mK7pL4wR8nY1cF6hJ5dG0sA"  # noqa: S105 (fake)
+    secret = "Zq3xT9vB2mK7pL4wR8nY1cF6hJ5dG0sA"
     rows = tuple(
         r.model_copy(update={"title": secret}) if r.risk_id == "R05" else r for r in report.rows
     )

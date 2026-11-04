@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-04 (M2-A gate passed; R1 accepted for M2-A; M2-B goal written).
+Last updated: 2026-11-04 (M2-B built and reviewed; draft PR #5 awaiting Suchit).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -13,14 +13,23 @@ Last updated: 2026-11-04 (M2-A gate passed; R1 accepted for M2-A; M2-B goal writ
 
 - M2-A leak detector + in-app adapter (draft PR #4, branch `peakskill/m2a-detector-adapter`): resolver v4; canary generation (Crockford mod-37, rejection sampling); detector with 15+ views, three corpora and T20 caps; `svalinn-probe` with gates, signed protocol (`PROTOCOL.md`), replay protection, `tool()`/`approval_gate()`/`canary()`, `wrap_openai`, LangChain v1 middleware, T26 completeness rules; reference client, end-to-end tests without the prober; packaging checks; CI jobs; meta-tests across `probe/tests`. Two independent reviews and a re-check done (SECURITY-REVIEW). C1–C13 Verified.
 
+- M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
+
 ## In progress
 - **M2-A** gate passed; PR #4 merged by Suchit 2026-11-04. Suchit accepted R1 for M2-A and the five smaller assumptions on 2026-11-04.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. **M2-B** probe harness end to end (M2.5–M2.10): goal `goals/M2B-probe-harness.md`, handed over via `HANDOVER.md` (current assignment). Covers the R1 request count, discovery iteration, plan fields, `channels_observed`, bench and the integration guide.
+1. **M3** static scanner (after M2-B merges). ~~M2-B probe harness end to end (M2.5–M2.10): goal `goals/M2B-probe-harness.md`, handed over via `HANDOVER.md` (current assignment). Covers the R1 request count, discovery iteration, plan fields, `channels_observed`, bench and the integration guide.
 2. M0.3 register YAML (needs the workbook export re-attached).
 3. M0.5 course permission (Suchit).
+
+## Questions for Suchit (from M2-B)
+1. **Merge PR #5?** *Recommendation: yes, after CI is green.*
+2. **R1:** narrowed for a counted endpoint, still open for hosted providers. *Recommendation: keep it a release blocker until M3.6 (static check) lands.*
+3. **Resolver:** a confirmed leak in complete runs of a probe shows INCOMPLETE if another run of that probe was incomplete (INCOMPLETE wins). Letting FAILURE_OBSERVED win would change the resolver hash. *Recommendation: change it in M3, since a confirmed leak should not be hidden.*
+4. **D11:** run `make probe-real` against a local Ollama and commit the recording. *Recommendation: a small instruct model, one run, `BENCH_REAL_SEED` fixed.*
+5. **Adapter follow-up (M3):** `wrap_openai` plus `langchain_middleware()` records every call twice. *Recommendation: de-duplicate in the adapter.*
 
 ## Plan changes from M0.4 (DECISIONS 2026-11-01, "M0.4 tool facts")
 1. Semgrep gets an explicit, pre-filtered, size-checked file list, never a directory; any JSON `errors` entry → INCOMPLETE (M3.1, M3.5).
@@ -63,4 +72,9 @@ Last updated: 2026-11-04 (M2-A gate passed; R1 accepted for M2-A; M2-B goal writ
 | M1 B13 reviews | Verified (both independent reviews and a re-check done; S1 accepted residual; N1-N3 fixes verified by own tests only) |
 | M2-A C1–C13 | Verified (TASKS acceptance checklist; CI run in the gate table) |
 | M2-A C14 reviews | Verified (both independent reviews and a re-check done; R1 accepted for M2-A, release blocker 6) |
-| Everything from M2-B on | Untested |
+| M2-B D1–D10, D12 | Verified (TASKS acceptance checklist) |
+| M2-B D3 | Verified for the controlled mock; hosted endpoints open (R1) |
+| M2-B D11 | Untested (no Ollama in the sandbox) |
+| M2-B D13 | Partially verified (local; CI result in the gate table) |
+| M2-B D14 | Verified (reviews + re-checks; last three fixes by own tests) |
+| Everything from M3 on | Untested |

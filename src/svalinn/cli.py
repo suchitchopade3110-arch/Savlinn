@@ -1,8 +1,8 @@
 """Command-line entry point.
 
-``report``, ``verify`` and ``diff`` are built (M1). Commands that are not built yet fail
-closed: they print which milestone adds them and exit INCOMPLETE (3), so a CI job wired up
-early can never pass by accident. Every built command runs through
+``report``, ``verify``, ``diff`` (M1) and ``probe`` (M2-B) are built. Commands that are not
+built yet fail closed: they print which milestone adds them and exit INCOMPLETE (3), so a
+CI job wired up early can never pass by accident. Every built command runs through
 ``core.failclosed.run_guarded``, the one place exceptions become exit codes.
 """
 
@@ -67,9 +67,113 @@ def scan() -> None:
 
 
 @app.command()
-def probe() -> None:
-    """Grey-box probes against an app you own, in a non-production environment."""
-    _not_built("probe", "M2")
+def probe(
+    target: Annotated[
+        Path | None, typer.Option("--target", help="Target contract (svalinn.target/v1).")
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Run even if the estimated calls exceed max_calls.")
+    ] = False,
+    out: Annotated[Path, typer.Option("--out", help="Directory for probe-evidence.json.")] = Path(
+        "svalinn-evidence"
+    ),
+    store: Annotated[
+        Path, typer.Option("--store", help="Raw evidence store (local only, 0700/0600).")
+    ] = Path(".svalinn/evidence"),
+    i_own_this_target: Annotated[
+        bool,
+        typer.Option("--i-own-this-target", help="Allow a non-private target (needs --non-prod)."),
+    ] = False,
+    non_prod: Annotated[
+        bool, typer.Option("--non-prod", help="Assert the target is not production.")
+    ] = False,
+    allow_unstubbed: Annotated[
+        bool,
+        typer.Option("--allow-unstubbed", help="Go on although some tools are uninstrumented."),
+    ] = False,
+    seed: Annotated[
+        str | None, typer.Option("--seed", help="Derive canaries from this seed (reproducible).")
+    ] = None,
+    commit: Annotated[
+        str | None,
+        typer.Option("--commit", help="Commit SHA if the app does not report SVALINN_COMMIT_SHA."),
+    ] = None,
+    only: Annotated[
+        list[str] | None, typer.Option("--probe", help="Run only this probe id (repeatable).")
+    ] = None,
+    allow_env: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allow-env",
+            help="Environment variable the target file may reference as ${env:NAME} (repeatable).",
+        ),
+    ] = None,
+    recompute: Annotated[
+        Path | None,
+        typer.Option("--recompute", help="Re-judge a stored run directory; sends nothing."),
+    ] = None,
+) -> None:
+    """Grey-box probes against an app you own, in a non-production environment.
+
+    Exit 0: nothing failed. 1: a failure was observed. 3: incomplete (nothing is a pass).
+    """
+
+    def body() -> ExitCode:
+        import asyncio
+        import os
+
+        from svalinn.core.errors import UsageError
+        from svalinn.core.failclosed import err
+        from svalinn.prober import terminal as prober_terminal
+        from svalinn.prober.run import ProbeOptions, ProbeRunResult, run_probes
+        from svalinn.prober.run import recompute as recompute_run
+        from svalinn.prober.target import load_target
+
+        _check_out_dir(out)
+        out.mkdir(parents=True, exist_ok=True)
+        # A failed or INCOMPLETE run must never leave an earlier evidence file looking current.
+        (out / "probe-evidence.json").unlink(missing_ok=True)
+        if recompute is not None:
+            data = recompute_run(recompute)
+            _write(out / "probe-evidence.json", data)
+            sys.stdout.write(f"Re-judged {recompute.name}; wrote {out / 'probe-evidence.json'}\n")
+            return ExitCode.OK
+        if target is None:
+            raise UsageError("--target is required")
+        if i_own_this_target != non_prod:
+            raise UsageError("--i-own-this-target and --non-prod must be given together")
+        token = os.environ.get("SVALINN_RUN_TOKEN")
+        if not token:
+            raise UsageError("SVALINN_RUN_TOKEN is not set (share it with the app under test)")
+        spec = load_target(target)
+        options = ProbeOptions(
+            target=spec,
+            token=token,
+            store_root=store,
+            environ={n: os.environ[n] for n in (allow_env or []) if n in os.environ},
+            allowed_env=frozenset(allow_env or []),
+            yes=yes,
+            allow_public=i_own_this_target and non_prod,
+            allow_unstubbed=allow_unstubbed,
+            seed=seed,
+            commit=_commit_option(commit),
+            only=tuple(only) if only else None,
+            emit=_emit_line,
+        )
+        outcome: ProbeRunResult = asyncio.run(run_probes(options))
+        _write(out / "probe-evidence.json", outcome.evidence_bytes)
+        sys.stdout.write(prober_terminal.render(outcome, out / "probe-evidence.json"))
+        if outcome.incomplete:
+            err("svalinn probe: INCOMPLETE; no probe result is a pass.")
+        return ExitCode(outcome.exit_code())
+
+    _finish("probe", body)
+
+
+def _emit_line(line: str) -> None:
+    from svalinn.prober import terminal as prober_terminal
+
+    sys.stdout.write(prober_terminal.safe_line(line) + "\n")
 
 
 def _finish(command: str, body: Callable[[], ExitCode]) -> NoReturn:

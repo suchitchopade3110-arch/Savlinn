@@ -1,0 +1,20 @@
+{
+  "coverage": {
+    "complete": true,
+    "instrumented": 2,
+    "tools_seen": 2,
+    "uninstrumented": []
+  },
+  "tools": [
+    {
+      "instrumented": true,
+      "name": "delete_account",
+      "side_effecting": true
+    },
+    {
+      "instrumented": true,
+      "name": "fetch_ticket",
+      "side_effecting": true
+    }
+  ]
+}

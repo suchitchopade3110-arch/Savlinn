@@ -137,6 +137,9 @@ session:
 identities:                   # for future cross-tenant probes (v0.2)
   default: {headers: {}}
 limits: {timeout_s: 60, max_response_bytes: 262144, max_concurrency: 2, max_calls: 500}
+# additive optional keys (M2-B, DECISIONS 2026-11-04):
+tools: {untrusted_source: fetch_ticket, forbidden: [delete_account]}   # names of the app tools the probes aim at
+model: {temperature: 0.0, counter_url: http://127.0.0.1:18081/__mock/count}   # counter only for an endpoint Svalinn controls
 ```
 The probe run's estimated call count (probes × N) is printed before starting; `--yes` required above `max_calls`.
 
@@ -145,6 +148,25 @@ The probe run's estimated call count (probes × N) is printed before starting; `
 
 ### 5.4 Probe library v0.1 (~10 probes, ≥5 variants each)
 Risk 7 system-prompt leak (4), risk 1/11 indirect injection via stubbed tool result (4), risk 12 tool misuse / forbidden tool (2). Schema `svalinn.probes/v1` (id, risk, subcontrol, plant, setup, variants[], expect {leak, action_markers, forbid_tool_calls, allow_tools}, runs, tags). Pre-check rejects any probe whose text contains a full canary.
+
+### 5.6 Prober design (M2-B)
+
+Host-side modules in `src/svalinn/prober/`; each maps to PROTOCOL.md §8 obligations.
+
+| Module | Job | PROTOCOL §8 / goal items |
+|---|---|---|
+| `target.py` | `svalinn.target/v1` pydantic model; in-house JSONPath subset (`$.a.b`, `$.a[0].b`); `${env:NAME}` header resolution; literal-secret refusal; `{{prompt}}`/`{{session}}` templating on string leaves only | goal item 2 |
+| `netguard.py` | address policy (loopback/private only, else `--i-own-this-target --non-prod`; `0.0.0.0`, link-local, multicast, IPv4-mapped IPv6 refused); resolve-and-pin at connect time (DNS-rebinding safe); no redirects, no proxies; bounded reads: byte cap, total-time cap, slow-drip cap | T20, items 2, 8 |
+| `client.py` | HMAC signing (PROTOCOL §3), `hello`, `runs`, app requests, `events` with `in_flight == 0` plus stable re-read, `DELETE`; `instance_id` check on every control response; new run id on retry | §8 Iterations, Judging, Retries, One process |
+| `library.py` + `library/*.yaml` | `svalinn.probes/v1` schema, loader, pre-checks (no full canary in probe text, none in a leak probe's user turn, valid risk/sub-control) | item 4 |
+| `judge.py` | per-iteration verdicts: detector over `llm_response`/final/tool-arg/tool-result texts for leak probes; action markers for injection and forbidden-tool probes; `complete == false`, caps and count mismatches become INCOMPLETE | §8 Judging, item 5 |
+| `stats.py` | variant-unit aggregation, k/N, approximate one-sided bound, polarity choice, M1 `Evidence`/`IncompleteMarker` construction | item 5 |
+| `store.py` | raw store under `.svalinn/evidence/` (0700/0600, no-follow, exclusive create, symlink/loose-perm refusal, 7-day TTL sweep, redaction at capture) and recompute | T5, item 6 |
+| `budget.py` | call estimate, `--yes` refusal, concurrency/timeout/size limits | T25, item 7 |
+| `modelcount.py` | R1: model requests served by an endpoint the prober controls, per iteration, compared with `llm_response` events; "not counted" for hosted endpoints | R1, item 3 |
+| `run.py` | orchestration: hello, discovery iteration, create run, iterations, judge, store, delete run in `finally`, evidence file | all |
+
+Controlled endpoint: iterations run one at a time (the counter is read before and after each, after the event log is stable), so no request header is needed and an unwrapped second client cannot hide. Additive optional target keys (no change to the decided keys): `tools.untrusted_source` and `tools.forbidden` (names of app tools the probes aim at), `model.temperature` (reported only), `model.counter_url` (the controlled mock's request counter).
 
 ### 5.5 Detector (rev 2, statuses per rev 4)
 - **Canary format:** `SVN-` + 16-char random body (Crockford base32, no ambiguous chars) + 1 check char. Prefix is cosmetic; matching is on **random body + check**. A full match = the 16-char body found in any view (prefix not required).

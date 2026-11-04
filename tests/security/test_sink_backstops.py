@@ -20,7 +20,7 @@ from svalinn.core.errors import RedactionError
 from svalinn.core.outputs import json_out, sarif, summary, terminal
 
 runner = CliRunner()
-SECRET = "sk-proj-FAKEfake0123456789abcdefABCDEF"  # noqa: S105 (obviously fake)
+SECRET = "sk-proj-FAKEfake0123456789abcdefABCDEF"
 
 
 def _off(text: str) -> None:
