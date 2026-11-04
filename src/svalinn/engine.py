@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -280,6 +281,16 @@ def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_
     corpus.configs[entry.path] = Config(entry.path, parsed, corpus.texts[entry.path].lines)
 
 
+IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+def _subject(commit: str, image_digest: str | None) -> dict[str, Any]:
+    subject: dict[str, Any] = {"commit_sha": commit, "sha_source": "scanned"}
+    if image_digest is not None:
+        subject["image_digest"] = image_digest
+    return subject
+
+
 def _records(
     findings: list[Finding],
     capabilities: list[CapabilityResult],
@@ -287,6 +298,7 @@ def _records(
     pack: str,
     observed: datetime,
     maturity_path: Path | None = None,
+    image_digest: str | None = None,
 ) -> list[dict[str, Any]]:
     table = load_maturity(maturity_path) if maturity_path else load_maturity()
     out: list[dict[str, Any]] = []
@@ -300,6 +312,7 @@ def _records(
                 ruleset_sha=pack,
                 maturity=mat,
                 observed_at=observed,
+                image_digest=image_digest,
             )
         )
     for cap in capabilities:
@@ -312,7 +325,7 @@ def _records(
             "polarity": "CAPABILITY_PRESENT" if cap.present else "CAPABILITY_NOT_DETECTED",
             "maturity": mat,
             "severity": "note",
-            "subject": {"commit_sha": commit, "sha_source": "scanned"},
+            "subject": _subject(commit, image_digest),
             "tool": {
                 "name": TOOL_NAME,
                 "version": __version__,
@@ -395,7 +408,16 @@ def scan(
     semgrep_bin: str | None = None,
     bandit_bin: str | None = None,
     budgets: Budgets | None = None,
+    image_digest: str | None = None,
+    limit_memory: bool = True,
 ) -> ScanResult:
+    """Scan a checkout. ``image_digest`` is recorded in every record's subject (a container can't
+    know its own digest: the host passes the one it resolved). The address-space limit is set
+    here, not only in ``main()``, so every caller gets it (M3-A open item)."""
+    if limit_memory:
+        _limit_memory()
+    if image_digest is not None and not IMAGE_DIGEST.fullmatch(image_digest):
+        raise UsageError("--image-digest must look like sha256:<64 lowercase hex>")
     root_s = os.fspath(root)
     budgets = budgets or Budgets()
     started = time.monotonic()
@@ -497,7 +519,7 @@ def scan(
     pack = rule_pack_digest()
     observed = _observed_at()
     capabilities = detect(corpus)
-    records = _records(findings, capabilities, sha, pack, observed, maturity_path)
+    records = _records(findings, capabilities, sha, pack, observed, maturity_path, image_digest)
     unique = {json.dumps(r, sort_keys=True): r for r in records}
     ordered = [unique[k] for k in sorted(unique)]
     file_dict: dict[str, Any] = {
@@ -562,9 +584,9 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--out", required=True)
     scan_p.add_argument("--commit", default=None)
     scan_p.add_argument("--no-tools", action="store_true", help="skip Semgrep and Bandit")
+    scan_p.add_argument("--image-digest", default=None, help="recorded in the evidence subject")
     args = parser.parse_args(argv)
     out = Path(args.out)
-    _limit_memory()
     try:
         if out.is_dir() and not out.is_symlink():
             raise UsageError("--out is a directory")
@@ -573,7 +595,12 @@ def main(argv: list[str] | None = None) -> int:
             len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
         ):
             raise UsageError("--commit must be 40 lowercase hex characters")
-        result = scan(args.root, commit=args.commit, run_tools=not args.no_tools)
+        result = scan(
+            args.root,
+            commit=args.commit,
+            run_tools=not args.no_tools,
+            image_digest=args.image_digest,
+        )
         if not out.parent.is_dir():
             raise UsageError("the directory for --out does not exist")
         _write(out, result.data)

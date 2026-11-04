@@ -1,0 +1,9 @@
+*
+!docker/
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!src/
+**/__pycache__
+**/*.pyc

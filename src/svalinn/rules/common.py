@@ -78,6 +78,7 @@ def record_dict(
     ruleset_sha: str,
     maturity: str,
     observed_at: datetime,
+    image_digest: str | None = None,
 ) -> dict[str, Any]:
     record: dict[str, Any] = {
         "schema": "svalinn.evidence/v1",
@@ -87,7 +88,11 @@ def record_dict(
         "polarity": finding.polarity,
         "maturity": maturity,
         "severity": finding.severity,
-        "subject": {"commit_sha": commit, "sha_source": "scanned"},
+        "subject": {
+            "commit_sha": commit,
+            "sha_source": "scanned",
+            **({"image_digest": image_digest} if image_digest else {}),
+        },
         "tool": {
             "name": finding.tool,
             "version": tool_version,

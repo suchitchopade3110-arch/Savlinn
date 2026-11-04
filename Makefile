@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: image image-test policy-check bench-static install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -62,3 +62,12 @@ install-tools:
 	$(PY) -m venv .tools
 	.tools/bin/python -m pip install --quiet --upgrade "pip>=25.1"
 	.tools/bin/python -m pip install --quiet --group engine-tools
+
+# M3-B: the hardened scanner image (docker/scanner.Dockerfile), built locally or in CI only.
+# Pushing it anywhere is publishing (M5). `svalinn scan` uses this tag until M5 pins a digest.
+IMAGE ?= svalinn-scanner:dev
+# BUILD_CA=/path/ca.pem lets the build trust a TLS-inspecting proxy (a BuildKit secret, never in a layer).
+BUILD_CA ?=
+image:
+	docker build -f docker/scanner.Dockerfile $(if $(BUILD_CA),--secret id=ca$(comma)src=$(BUILD_CA)) -t $(IMAGE) .
+comma := ,
