@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import secrets
+import secrets as secrets_mod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -34,6 +34,7 @@ from svalinn.core.canonical import strict_loads
 from svalinn.core.errors import IncompleteError, UsageError
 from svalinn.core.escape import strip_controls
 from svalinn.core.evidence import EvidenceFile, Severity
+from svalinn.core.redact import redact
 from svalinn.prober import budget, jsonpath, netguard
 from svalinn.prober.client import (
     InstanceChanged,
@@ -56,7 +57,7 @@ from svalinn.prober.modelcount import (
 )
 from svalinn.prober.netguard import GuardedTransport, ReadLimits, ResponseCap, resolve
 from svalinn.prober.stats import build_evidence_file
-from svalinn.prober.store import STORE_SCHEMA, RawStore, RunStore, redact_tree
+from svalinn.prober.store import STORE_SCHEMA, RawStore, redact_tree
 from svalinn.prober.target import Target
 
 DISCOVERY_PROBE = "svn-discovery"
@@ -84,9 +85,10 @@ class _Fatal(IncompleteError):
 @dataclass
 class ProbeOptions:
     target: Target
-    token: str
+    token: str = field(repr=False)
     store_root: Path
-    environ: Mapping[str, str] = field(default_factory=dict)
+    environ: Mapping[str, str] = field(default_factory=dict, repr=False)
+    allowed_env: frozenset[str] | None = None  # None: every name in ``environ`` is allowed
     yes: bool = False
     allow_public: bool = False
     allow_unstubbed: bool = False
@@ -99,6 +101,7 @@ class ProbeOptions:
     emit: Callable[[str], None] = lambda _line: None
     read_limits: ReadLimits | None = None
     poll_s: float = 0.05
+    quiet_s: float = 1.5  # wait after the last iteration before the final model-request count
     events_deadline_s: float = 30.0
     chunk: int = CHUNK
 
@@ -132,7 +135,21 @@ def serialise(evidence: EvidenceFile) -> bytes:
 
 
 def _safe(text: object, limit: int = 80) -> str:
-    return strip_controls(str(text))[:limit]
+    return redact(strip_controls(str(text)))[:limit]
+
+
+def scrub(node: Any, literals: list[str]) -> Any:
+    """Redact the exact secrets this run knows (the run token and every environment value put
+    into a header) wherever the app echoed them, on top of the pattern rules."""
+    if isinstance(node, str):
+        for value in literals:
+            node = node.replace(value, "[REDACTED:run-secret]")
+        return node
+    if isinstance(node, dict):
+        return {scrub(k, literals): scrub(v, literals) for k, v in node.items()}
+    if isinstance(node, list):
+        return [scrub(v, literals) for v in node]
+    return node
 
 
 def _slug(probe: str, iteration: int) -> str:
@@ -191,7 +208,9 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
     if len(opts.token.encode("utf-8")) < MIN_TOKEN_BYTES:
         raise UsageError("SVALINN_RUN_TOKEN must be at least 32 bytes (set it in both processes)")
     library = opts.library or load_library()
-    seed = opts.seed or secrets.token_hex(16)
+    if opts.seed:
+        opts.emit("note: a fixed --seed makes canaries reproducible; do not use it in shared CI")
+    seed = opts.seed or secrets_mod.token_hex(16)
     base_run = "svn-" + hashlib.sha256(seed.encode()).hexdigest()[:12]
     declared_forbidden = tuple(target.tools.forbidden)
     # -- 1. budget, before any call --------------------------------------------------------
@@ -203,7 +222,10 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
         raise IncompleteError("no probe can run against this target")
 
     header = target.resolve_headers(opts.environ)
+    secrets = [opts.token, *(v for v in header.values() if len(v) >= 8)]
+    secrets += [m for v in header.values() for m in [v.split(" ", 1)[-1]] if len(m) >= 8]
     store = RawStore(opts.store_root).open()
+    run_store = store.create_run(base_run)
     app_limits = opts.read_limits or ReadLimits(
         timeout_s=target.limits.timeout_s, max_bytes=target.limits.max_response_bytes
     )
@@ -221,6 +243,7 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
     abort = asyncio.Event()
     fatal: list[BaseException] = []
     records: dict[tuple[str, int], dict[str, Any]] = {}
+    global_mismatch: str | None = None
     async with httpx.AsyncClient(
         transport=transport,
         trust_env=False,
@@ -237,6 +260,8 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
         counter = opts.counter
         if counter is None and target.model.counter_url:
             counter = HttpCounter(http, target.model.counter_url)
+        discovery_llm: list[int] = []
+        count_start = await settled_total(counter) if counter else 0
         sem = asyncio.Semaphore(1 if counter else target.limits.max_concurrency)
 
         # -- 2. hello ----------------------------------------------------------------------
@@ -259,6 +284,12 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
             needed.extend(target.tools.forbidden)
         for probe_id, why in sorted(skipped.items()):
             warnings.append(f"probe {probe_id} not run: {why}")
+        if not plans:
+            raise IncompleteError("no probe can run against this app; nothing was tested")
+        final = budget.estimate(plans)
+        if final.calls != estimate.calls:
+            opts.emit(final.line(target.limits.max_calls))
+        budget.check(final, max_calls=target.limits.max_calls, yes=opts.yes)
         commit = hello.get("commit_sha") if isinstance(hello.get("commit_sha"), str) else None
         commit = commit or opts.commit
         if commit is None:
@@ -381,15 +412,13 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                         except IncompleteError:
                             record["incomplete"].append("model_counter_unavailable")
                 # redact at capture: judge and store see the same, redacted, data
-                redacted = redact_tree(record)
+                redacted = scrub(redact_tree(record), secrets)
                 record.clear()
                 record.update(redacted)
+                run_store.write_json(_slug(plan.probe.id, plan.iteration), record)
 
-        run_store: RunStore | None = None
         first = True
         try:
-            run_dir_id = base_run
-            run_store = store.create_run(run_dir_id)
             chunks = [plans[i : i + opts.chunk] for i in range(0, len(plans), opts.chunk)] or [[]]
             for index, chunk_plans in enumerate(chunks):
                 run_id = base_run if index == 0 else f"{base_run}-c{index}"
@@ -419,7 +448,15 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                 run_id = await _create_run(client, run_id, payload, created_runs)
                 if first:
                     hello = await _discover(
-                        client, post_turn, run_id, hello, opts, warnings, target, needed
+                        client,
+                        post_turn,
+                        run_id,
+                        hello,
+                        opts,
+                        warnings,
+                        target,
+                        needed,
+                        discovery_llm,
                     )
                     first = False
                 try:
@@ -430,8 +467,25 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                     break
         finally:
             await _delete_all(client, created_runs, warnings)
-    assert run_store is not None  # noqa: S101
+        if counter is not None and not fatal:
+            # Whole-run reconciliation: requests that arrive between iterations, after the last
+            # one or during discovery are not inside any per-iteration window.
+            await asyncio.sleep(opts.quiet_s)
+            total_served = await settled_total(counter) - count_start
+            seen = sum(discovery_llm) + sum(
+                1
+                for rec in records.values()
+                for e in (rec.get("events") or {}).get("events", [])
+                if isinstance(e, dict) and e.get("type") == "llm_response"
+            )
+            if total_served != seen:
+                global_mismatch = (
+                    f"model requests served ({total_served}) differ from the model calls the "
+                    f"adapter recorded ({seen}) over the whole run"
+                )
     run_incomplete = _safe(fatal[0], 200) if fatal else None
+    if global_mismatch:
+        run_incomplete = global_mismatch
 
     # -- 5. store, judge, aggregate ----------------------------------------------------------
     observed = datetime.now(UTC).replace(microsecond=0)
@@ -449,6 +503,7 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
         warnings,
     )
     manifest["run_incomplete"] = run_incomplete
+    stored = set(run_store.names())
     for plan in plans:
         record = records.get((plan.probe.id, plan.iteration))
         if record is None:
@@ -463,7 +518,8 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                 "incomplete": ["not_run"],
             }
             records[(plan.probe.id, plan.iteration)] = record
-        run_store.write_json(_slug(plan.probe.id, plan.iteration), record)
+        if _slug(plan.probe.id, plan.iteration) not in stored:
+            run_store.write_json(_slug(plan.probe.id, plan.iteration), redact_tree(record))
     run_store.write_json("manifest.json", manifest)
     results, evidence = judge_and_build(manifest, records, library)
     data = serialise(evidence)
@@ -512,6 +568,7 @@ async def _discover(
     warnings: list[str],
     target: Target,
     needed_tools: list[str],
+    discovery_llm: list[int],
 ) -> dict[str, Any]:
     """One benign iteration so the adapter has seen the app's model request, then re-read
     ``hello`` (PROTOCOL §2.1: coverage is "as of now")."""
@@ -524,6 +581,13 @@ async def _discover(
         raise IncompleteError("the discovery request failed; is the app running?") from exc
     if not 200 <= status < 300:
         raise IncompleteError("the discovery request was not answered with 2xx; check the target")
+    discovery_llm.append(
+        sum(
+            1
+            for e in events.get("events", [])
+            if isinstance(e, dict) and e.get("type") == "llm_response"
+        )
+    )
     if "no_model_call" in (events.get("status") or {}).get("reasons", []):
         raise IncompleteError(
             "the discovery request did not reach a wrapped model client; wrap every model client"
@@ -537,13 +601,17 @@ async def _discover(
         )
     coverage = again.get("coverage") or {}
     if coverage.get("complete") is not True:
-        names = ", ".join(_safe(n, 40) for n in (coverage.get("uninstrumented") or [])[:8])
+        listed = coverage.get("uninstrumented")
+        names = ", ".join(_safe(n, 40) for n in (listed if isinstance(listed, list) else [])[:8])
         message = f"tools without instrumentation: {names or 'unknown'}"
         if not opts.allow_unstubbed:
             raise IncompleteError(
                 message + ". Wrap every tool with probe.tool() or pass --allow-unstubbed."
             )
-        warnings.append(message + " (--allow-unstubbed given; their iterations stay INCOMPLETE)")
+        warnings.append(
+            message + " (--allow-unstubbed given: an uninstrumented tool may run for real; "
+            "only a call the adapter notices makes an iteration INCOMPLETE)"
+        )
     return again
 
 
@@ -573,7 +641,7 @@ def _manifest(
         for t in hello.get("tools", [])
         if isinstance(t, dict)
     ][:100]
-    coverage = hello.get("coverage") if isinstance(hello.get("coverage"), dict) else {}
+    coverage: dict[str, Any] = hello["coverage"] if isinstance(hello.get("coverage"), dict) else {}
     manifest: dict[str, Any] = {
         "schema": STORE_SCHEMA,
         "run_id": run_id,
@@ -599,6 +667,9 @@ def _manifest(
         "declared": declared,
         "skipped": skipped,
         "allow_unstubbed": opts.allow_unstubbed,
+        "uninstrumented": [str(n)[:64] for n in (coverage.get("uninstrumented") or [])][:20]
+        if isinstance(coverage.get("uninstrumented"), list)
+        else [],
         "warnings": warnings,
         "seed_fingerprint": hashlib.sha256(seed.encode()).hexdigest()[:16],
     }
@@ -623,7 +694,7 @@ def judge_and_build(
 def recompute(run_dir: Path, library: Library | None = None) -> bytes:
     """Re-judge a stored run. The verdicts (and the evidence bytes) equal the original's."""
     library = library or load_library()
-    run = RawStore(run_dir.parent).open().open_run_path(run_dir)
+    run = RawStore(run_dir.parent).open(sweep=False).open_run_path(run_dir)
     manifest = run.read_json("manifest.json")
     if not isinstance(manifest, dict) or manifest.get("schema") != STORE_SCHEMA:
         raise IncompleteError("the stored run has an unknown format")

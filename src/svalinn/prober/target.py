@@ -233,7 +233,10 @@ class Target(_Strict):
             def sub(match: re.Match[str], header: str = name) -> str:
                 var = match.group(1)
                 if var not in environ:
-                    raise UsageError(f"header {header}: environment variable {var} is not set")
+                    raise UsageError(
+                        f"header {header}: environment variable {var} is not set or not allowed "
+                        "(pass --allow-env NAME)"
+                    )
                 value = environ[var]
                 if "\r" in value or "\n" in value:
                     raise UsageError(f"environment variable {var} holds control characters")

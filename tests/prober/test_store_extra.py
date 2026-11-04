@@ -22,6 +22,7 @@ def test_sweep_leaves_foreign_names_alone(tmp_path: Path) -> None:
     root.mkdir(mode=0o700)
     (root / "notes").mkdir()
     (root / "run-x").mkdir()
+    (root / "run-x" / "manifest.json").write_text("{}")
     old = time.time() - 30 * 24 * 3600
     for name in ("notes", "run-x"):
         os.utime(root / name, (old, old))
@@ -53,3 +54,18 @@ def test_a_full_run_produces_a_store_of_0600_files(tmp_path: Path) -> None:
     files = list(Path(result.run_dir).iterdir())
     assert len(files) == 6 and all(mode(f) == 0o600 for f in files)
     assert mode(result.run_dir) == 0o700
+
+
+def test_recompute_never_sweeps_its_neighbours(tmp_path: Path) -> None:
+    from hostile_server import HostileApp, drive
+
+    from svalinn.prober.run import recompute
+
+    with HostileApp("normal") as app:
+        result = drive(app, tmp_path)
+    old = Path(result.run_dir).parent / "run-older"
+    old.mkdir()
+    (old / "manifest.json").write_text("{}")
+    os.utime(old, (time.time() - 99 * 24 * 3600,) * 2)
+    recompute(result.run_dir)
+    assert old.exists()  # recompute opens the store read-only: it deletes nothing

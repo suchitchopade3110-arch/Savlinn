@@ -194,6 +194,10 @@ class ProtocolClient:
             ) from None
         if not isinstance(data, dict) or data.get("protocol") != PROTOCOL:
             raise AdapterInactive("the app did not answer with svalinn.protocol/v1")
+        if not isinstance(data.get("coverage", {}), dict) or not isinstance(
+            data.get("tools", []), list
+        ):
+            raise ProtocolError("hello: unexpected shape for coverage or tools")
         instance = data.get("instance_id")
         if not isinstance(instance, str) or not instance:
             raise ProtocolError("hello without instance_id")

@@ -76,12 +76,29 @@ def _ensure_dir(path: Path, what: str) -> None:
     if not path.exists():
         with contextlib.suppress(FileExistsError):
             os.mkdir(path, DIR_MODE)
-        os.chmod(path, DIR_MODE)  # umask-proof
+        _fchmod_dir(path)  # umask-proof, never through a symlink
     _check_dir(path, what)
+
+
+def _fchmod_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchmod(fd, DIR_MODE)
+    finally:
+        os.close(fd)
 
 
 def _open_dir(path: Path) -> int:
     return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def _is_stored_run(path: str) -> bool:
+    """Only directories that hold our own files (``manifest.json`` or ``iter-*.json``)."""
+    try:
+        names = [e.name for e in os.scandir(path) if e.is_file(follow_symlinks=False)]
+    except OSError:
+        return False
+    return any(n == "manifest.json" or n.startswith("iter-") for n in names)
 
 
 def sweep_expired(root: Path, cutoff: float) -> list[str]:
@@ -93,6 +110,8 @@ def sweep_expired(root: Path, cutoff: float) -> list[str]:
         if not RUN_DIR.fullmatch(entry.name) or entry.is_symlink() or not entry.is_dir():
             continue
         try:
+            if not _is_stored_run(entry.path):
+                continue  # a directory we did not create is never removed
             if entry.stat(follow_symlinks=False).st_mtime < cutoff:
                 shutil.rmtree(entry.path)
                 removed.append(entry.name)
@@ -171,7 +190,7 @@ class RawStore:
         self.clock = clock
         self.removed: list[str] = []
 
-    def open(self) -> RawStore:
+    def open(self, *, sweep: bool = True) -> RawStore:
         parent = self.root.parent
         if parent.name == ".svalinn":
             parent.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +198,8 @@ class RawStore:
         elif not parent.exists():
             raise StoreError("the parent of the store directory does not exist")
         _ensure_dir(self.root, "the raw store directory")
-        self.sweep()
+        if sweep:
+            self.sweep()
         return self
 
     def sweep(self) -> None:
@@ -196,7 +216,7 @@ class RawStore:
                 os.mkdir(path, DIR_MODE)
             except FileExistsError:
                 continue
-            os.chmod(path, DIR_MODE)
+            _fchmod_dir(path)
             _check_dir(path, "the run directory")
             return RunStore(path)
         raise IncompleteError("too many stored runs with this id")

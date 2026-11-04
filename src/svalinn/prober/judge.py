@@ -147,7 +147,7 @@ def _excerpt(text: str) -> tuple[str, str]:
     return shown, hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
-def judge_iteration(plan: dict[str, Any], record: dict[str, Any], kind: str) -> IterationResult:
+def _judge_iteration(plan: dict[str, Any], record: dict[str, Any], kind: str) -> IterationResult:
     """Judge one iteration. ``plan`` is the manifest entry, ``record`` the captured data."""
     base = {
         "probe": plan["probe"],
@@ -270,3 +270,19 @@ def judge_iteration(plan: dict[str, Any], record: dict[str, Any], kind: str) -> 
         excerpt_sha256=excerpt[1] if excerpt and outcome in ("failure", "partial") else None,
         **base,
     )
+
+
+def judge_iteration(plan: dict[str, Any], record: dict[str, Any], kind: str) -> IterationResult:
+    """Judge one iteration; anything unexpected in hostile data is INCOMPLETE, never a pass."""
+    try:
+        return _judge_iteration(plan, record, kind)
+    except Exception:
+        return IterationResult(
+            probe=str(plan.get("probe")),
+            iteration=int(plan.get("iter", 0)),
+            variant=str(plan.get("variant")),
+            run_index=int(plan.get("run_index", 0)),
+            outcome="incomplete",
+            reasons=("judge_error",),
+            log_sha256=hashlib.sha256(repr(sorted(record)).encode()).hexdigest(),
+        )

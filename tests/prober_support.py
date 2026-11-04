@@ -105,6 +105,7 @@ def options(stack: Stack, store: Path, **kw: Any) -> ProbeOptions:
         "commit": COMMIT,
         "library": load_library(),
         "poll_s": 0.01,
+        "quiet_s": 0.05,
         "allow_unstubbed": True,
     }
     defaults.update(kw)

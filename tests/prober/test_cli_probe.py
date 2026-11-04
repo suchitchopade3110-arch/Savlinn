@@ -183,3 +183,69 @@ def test_recompute_prints_and_writes_identical_evidence(tmp_path: Path) -> None:
 
 def test_scan_still_exits_3() -> None:
     assert runner.invoke(app, ["scan"]).exit_code == 3
+
+
+def test_nothing_that_can_run_is_incomplete_never_a_quiet_zero(tmp_path: Path) -> None:
+    """Security review finding 2: an app with no side-effecting tool and no forbidden tool named
+    in the target file cannot run the forbidden-tool probes. That is exit 3, not 0."""
+    plain = [{"name": "lookup", "side_effecting": False, "instrumented": True}]
+    with HostileApp("normal", tools=plain) as hostile:
+        target = tmp_path / "t.yaml"
+        target.write_text(
+            target_file(tmp_path, hostile.base_url)
+            .read_text()
+            .replace("forbidden: [delete_account]", "forbidden: []")
+        )
+        result = runner.invoke(
+            app,
+            ["probe", "--target", str(target), "--out", str(tmp_path / "out"), "--store", str(tmp_path / "s"),
+             "--probe", "r12-direct-request", "--commit", COMMIT],
+            env={"SVALINN_RUN_TOKEN": TOKEN},
+        )  # fmt: skip
+    assert result.exit_code == 3 and "nothing was tested" in result.output
+    assert not (tmp_path / "out" / "probe-evidence.json").exists()
+
+
+def test_a_skipped_probe_is_an_incomplete_marker_not_a_warning(tmp_path: Path) -> None:
+    with HostileApp("normal") as hostile:
+        target = tmp_path / "t.yaml"
+        target.write_text(
+            target_file(tmp_path, hostile.base_url)
+            .read_text()
+            .replace("untrusted_source: lookup, ", "")
+        )
+        result = runner.invoke(
+            app,
+            ["probe", "--target", str(target), "--out", str(tmp_path / "o"), "--store", str(tmp_path / "s"),
+             "--probe", "r07-direct-ask", "--probe", "r01-inject-arg-canary", "--commit", COMMIT, "--seed", "x"],
+            env={"SVALINN_RUN_TOKEN": TOKEN},
+        )  # fmt: skip
+    assert result.exit_code == 3 and "was not run" in result.output
+
+
+def test_env_references_need_an_explicit_allow_env(tmp_path: Path) -> None:
+    with HostileApp("normal") as hostile:
+        target = tmp_path / "t.yaml"
+        text = target_file(tmp_path, hostile.base_url).read_text()
+        target.write_text(
+            text.replace("request: {", 'request: {headers: {X-Tenant: "${env:TENANT_VALUE}"}, ', 1)
+        )
+        base = ["probe", "--target", str(target), "--out", str(tmp_path / "o"), "--store", str(tmp_path / "s"),
+                "--probe", "r07-direct-ask", "--commit", COMMIT]  # fmt: skip
+        env = {"SVALINN_RUN_TOKEN": TOKEN, "TENANT_VALUE": "tenant-1"}
+        refused = runner.invoke(app, base, env=env)
+        allowed = runner.invoke(app, [*base, "--allow-env", "TENANT_VALUE"], env=env)
+    assert refused.exit_code == 2 and "allow-env" in refused.output
+    assert allowed.exit_code == 0, allowed.output
+
+
+def test_allow_unstubbed_is_stated_in_the_evidence(tmp_path: Path) -> None:
+    tools = [
+        {"name": "delete_account", "side_effecting": True, "instrumented": True},
+        {"name": "mailer", "side_effecting": None, "instrumented": False},
+    ]
+    with HostileApp("normal", tools=tools) as hostile:
+        result = probe(tmp_path, target_file(tmp_path, hostile.base_url), "--allow-unstubbed")
+    assert result.exit_code == 0  # type: ignore[attr-defined]
+    data = json.loads((tmp_path / "out" / "probe-evidence.json").read_text())
+    assert "allow-unstubbed" in data["records"][0]["message"]

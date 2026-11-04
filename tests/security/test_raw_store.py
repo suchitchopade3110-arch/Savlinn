@@ -13,7 +13,7 @@ from hostile_server import HostileApp, drive
 
 from svalinn.core.errors import UsageError
 from svalinn.prober import terminal
-from svalinn.prober.store import RawStore, StoreError
+from svalinn.prober.store import RawStore, StoreError, sweep_expired
 
 FAKE_KEY = "sk-" + "Zq8" * 11  # obviously fake, but shaped like a provider key
 FAKE_URL = "https://admin:hunter2hunter2@db.internal.example/x"
@@ -75,7 +75,11 @@ def test_old_runs_are_swept_on_open_and_symlinks_are_not_followed(tmp_path: Path
     root = tmp_path / ".svalinn" / "evidence"
     store = RawStore(root).open()
     old, fresh = store.create_run("old"), store.create_run("fresh")
-    old.write_json("a.json", {})
+    old.write_json("manifest.json", {})
+    mine = root / "run-experiment-2024"  # not ours: no manifest, no iteration files
+    mine.mkdir()
+    (mine / "notes.txt").write_text("keep")
+    os.utime(mine, (time.time() - 99 * 24 * 3600,) * 2)
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "keep.txt").write_text("keep")
@@ -87,6 +91,7 @@ def test_old_runs_are_swept_on_open_and_symlinks_are_not_followed(tmp_path: Path
     assert not old.path.exists() and fresh.path.exists()
     assert reopened.removed == ["run-old"]
     assert (outside / "keep.txt").read_text() == "keep"
+    assert (mine / "notes.txt").read_text() == "keep"
 
 
 @pytest.mark.control("svalinn.prober.run.redact_tree")
@@ -107,3 +112,50 @@ def test_planted_secrets_are_absent_from_the_store_and_every_sink_but_canaries_r
     canary = next(iter(result.manifest["plans"]))["canaries"]["system_prompt"]
     assert canary in blob  # synthetic canaries are never redacted: verdicts recompute exactly
     assert result.evidence.records[0].polarity.value == "LEAK_FULL"
+
+
+@pytest.mark.control("svalinn.prober.store._is_stored_run", disabled=lambda *_a: True)
+def test_the_sweep_never_removes_a_directory_that_is_not_a_stored_run(tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    root.mkdir(mode=0o700)
+    (root / "run-experiment-2024").mkdir()
+    (root / "run-experiment-2024" / "data.csv").write_text("precious")
+    os.utime(root / "run-experiment-2024", (time.time() - 99 * 24 * 3600,) * 2)
+    assert sweep_expired(root, time.time() - 1) == []
+    assert (root / "run-experiment-2024" / "data.csv").read_text() == "precious"
+
+
+@pytest.mark.control("svalinn.prober.run.scrub")
+def test_the_run_token_and_substituted_env_values_are_redacted_when_the_app_echoes_them(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from hostile_server import HostileApp
+    from prober_support import COMMIT, target
+    from support import TOKEN
+
+    from svalinn.prober.library import load_library
+    from svalinn.prober.run import ProbeOptions, run_probes
+
+    secret = "hunter2-internal-password-value"
+    with HostileApp("normal", text=lambda c: f"{c} token={TOKEN} pw={secret}") as app:
+        spec = target(
+            "",
+            base=f"""
+schema: svalinn.target/v1
+base_url: {app.base_url}
+request: {{path: /chat, headers: {{X-Tenant: "${{env:TENANT_PW}}"}}, body: {{"message": "{{{{prompt}}}}"}}}}
+response: {{mode: json, text_path: $.reply}}
+tools: {{untrusted_source: lookup, forbidden: [delete_account]}}
+""",
+        )
+        opts = ProbeOptions(
+            target=spec, token=TOKEN, store_root=tmp_path / "s", seed="x", commit=COMMIT,
+            only=("r07-direct-ask",), library=load_library(), poll_s=0.01, quiet_s=0.01,
+            environ={"TENANT_PW": secret},
+        )  # fmt: skip
+        result = asyncio.run(run_probes(opts))
+    blob = b"".join(p.read_bytes() for p in Path(result.run_dir).iterdir()).decode()
+    assert TOKEN not in blob and secret not in blob
+    assert TOKEN not in result.evidence_bytes.decode() and TOKEN not in repr(opts)

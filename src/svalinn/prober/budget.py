@@ -28,7 +28,8 @@ class Estimate:
         return (
             f"Estimated calls to the app: {self.calls} "
             f"({self.probes} probes, {self.variants} variants, {self.iterations} iterations; "
-            f"limit {max_calls})"
+            f"limit {max_calls}; control requests for events, run management and the model "
+            "counter are not counted)"
         )
 
 

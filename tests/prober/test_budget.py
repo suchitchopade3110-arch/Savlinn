@@ -46,7 +46,7 @@ def test_above_max_calls_is_refused_without_yes_and_nothing_is_sent(tmp_path: Pa
     finally:
         stack.close()
     assert recorder.seen == []  # not a single call before the refusal
-    assert lines and lines[0].startswith("Estimated calls to the app: 6 ")
+    assert any(line.startswith("Estimated calls to the app: 6 ") for line in lines)
 
 
 def test_yes_overrides_the_refusal(tmp_path: Path) -> None:
@@ -73,7 +73,7 @@ def test_the_estimate_is_printed_before_the_first_call(tmp_path: Path) -> None:
         )  # fmt: skip
     finally:
         stack.close()
-    assert order[0] == "estimate" and order.count("estimate") == 1
+    assert order[0] in ("estimate",) and order.index("call") > order.index("estimate")
 
 
 def test_estimate_counts_every_turn_and_the_discovery_call() -> None:

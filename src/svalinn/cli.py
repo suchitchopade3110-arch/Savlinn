@@ -101,6 +101,13 @@ def probe(
     only: Annotated[
         list[str] | None, typer.Option("--probe", help="Run only this probe id (repeatable).")
     ] = None,
+    allow_env: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allow-env",
+            help="Environment variable the target file may reference as ${env:NAME} (repeatable).",
+        ),
+    ] = None,
     recompute: Annotated[
         Path | None,
         typer.Option("--recompute", help="Re-judge a stored run directory; sends nothing."),
@@ -143,7 +150,8 @@ def probe(
             target=spec,
             token=token,
             store_root=store,
-            environ=dict(os.environ),
+            environ={n: os.environ[n] for n in (allow_env or []) if n in os.environ},
+            allowed_env=frozenset(allow_env or []),
             yes=yes,
             allow_public=i_own_this_target and non_prod,
             allow_unstubbed=allow_unstubbed,

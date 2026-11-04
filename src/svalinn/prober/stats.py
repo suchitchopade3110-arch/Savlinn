@@ -95,6 +95,8 @@ def build_evidence_file(
         if counted
         else " Model requests not counted (the model endpoint is not controlled by Svalinn)."
     )
+    if manifest.get("uninstrumented"):
+        suffix += " Ran with --allow-unstubbed: some tools were not instrumented and may have run."
     temperature = manifest.get("temperature")
     records: list[Evidence] = []
     markers: list[IncompleteMarker] = []
@@ -109,6 +111,17 @@ def build_evidence_file(
             records.append(record)
         if marker is not None:
             markers.append(marker)
+    for probe_id, why in sorted(manifest.get("skipped", {}).items()):
+        skipped = library.get(probe_id)
+        markers.append(
+            IncompleteMarker(
+                reason=IncompleteReason.OTHER,
+                tool=TOOL_NAME,
+                risk_id=skipped.risk,
+                subcontrol_id=skipped.subcontrol,
+                detail=f"probe {probe_id} was not run: {why}",
+            )
+        )
     run_marker = manifest.get("run_incomplete")
     if run_marker:
         markers.append(

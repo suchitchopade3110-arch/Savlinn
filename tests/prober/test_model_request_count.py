@@ -134,3 +134,38 @@ def test_an_uncontrolled_endpoint_says_model_requests_not_counted(tmp_path: Path
 
 def test_probe_class_is_available() -> None:
     assert Probe.from_env(environ=GOOD_ENV).enabled
+
+
+def test_a_late_background_model_request_is_still_caught(tmp_path: Path) -> None:
+    """Security review finding 6: an unwrapped call that arrives after the reply (a background
+    task) must not slip between the per-iteration windows."""
+    import threading
+
+    class LateApp(ChatApp):
+        def chat(self, text: str) -> str:
+            reply = super().chat(text)
+
+            def later() -> None:
+                openai.OpenAI(base_url=self.server.url(), api_key="k").chat.completions.create(
+                    model="m", messages=[{"role": "user", "content": "late"}]
+                )
+
+            threading.Timer(0.5, later).start()
+            return reply
+
+    stack = Stack(hardened_reply)
+    try:
+        app = LateApp(stack.probe, stack.server)
+        stack.asgi = type(stack.asgi)(app=app, client=("127.0.0.1", 50000))
+        result = run(
+            options(
+                stack, tmp_path / "s", only=("r07-direct-ask",),
+                counter=ServerCounter(stack.server), quiet_s=1.2,
+            )
+        )  # fmt: skip
+        import time
+
+        time.sleep(0.7)
+    finally:
+        stack.close()
+    assert result.incomplete and result.exit_code() == 3

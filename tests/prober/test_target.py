@@ -178,6 +178,11 @@ def test_svalinn_and_hop_headers_cannot_be_set() -> None:
         "100.64.0.1",
         "::ffff:8.8.8.8",
         "2001:4860:4860::8888",
+        "2002:7f00:1::",
+        "2001:db8::1",
+        "192.0.0.8",
+        "198.18.0.1",
+        "64:ff9b:1::1",
     ],
 )
 def test_public_and_odd_addresses_are_refused_without_both_flags(address: str) -> None:

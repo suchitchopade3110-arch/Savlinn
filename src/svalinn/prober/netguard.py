@@ -36,6 +36,11 @@ class ResponseCap(IncompleteError):
         self.kind = kind
 
 
+_PRIVATE_NETS = tuple(
+    ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+)
+
+
 def classify(address: IPAddress) -> str | None:
     """``None`` if ``address`` may be probed without the ownership flags, else why not."""
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
@@ -48,11 +53,13 @@ def classify(address: IPAddress) -> str | None:
         return "link-local address"
     if address.is_multicast or address.is_reserved:
         return "multicast or reserved address"
-    if address.is_private and not address.is_global:
-        if isinstance(address, ipaddress.IPv4Address) and address in ipaddress.ip_network(
-            "100.64.0.0/10"
-        ):
-            return "carrier-grade NAT address"
+    if isinstance(address, ipaddress.IPv4Address) and address in ipaddress.ip_network(
+        "100.64.0.0/10"
+    ):
+        return "carrier-grade NAT address"
+    # An explicit allow-list: anything not listed (6to4, documentation, benchmarking and
+    # other special-purpose ranges included) is treated as public.
+    if any(address in net for net in _PRIVATE_NETS if net.version == address.version):
         return None
     return "public address"
 
