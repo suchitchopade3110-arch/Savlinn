@@ -203,3 +203,7 @@ Findings and fixes (security review of M2-B):
 | 13–16 | Low/Info | T3 test gap, budget excludes control calls, fixed seed, `chmod` through a symlink | Fixed (T3 now checked on the live app), documented, noted, fixed |
 
 Design review findings are in the PR description (1 blocker: an injection probe could be clean without delivery, fixed).
+
+## M3-A static engine (gate log)
+
+Independent security review (fresh-context agent, attacking walker, parsers, tool invocation, B614 downgrade, suppression) at `7598b9a`; fixes in `3a60643` (tools-not-run markers, notebook/script coverage by Semgrep/Bandit, partial tool results ingested, lazy search for the torch override variable, budgets and deadline). Re-check requested at `3a60643`; results are recorded in the PR #6 report. Known limits, documented: test directories are skipped by design, gate detection is repository-wide, notebook line numbers refer to the joined code text, SX is dormant while experimental.

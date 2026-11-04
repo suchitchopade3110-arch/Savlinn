@@ -16,7 +16,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - Probe harness (M2.5–M2.10): `svalinn probe` with the `svalinn.target/v1` contract, a signed protocol client, ten clean-room probes (system-prompt leak, indirect injection through a stubbed tool result, forbidden tool) with at least five variants each, variant-unit statistics with `channels_observed`, a local raw evidence store (0700/0600, 7-day TTL, redacted at capture), request counting at a controlled model endpoint (R1 narrowed), hostile-response caps and a call budget (`httpx` is the only new runtime dependency).
 - `svalinn-bench`: demo app (FastAPI + LangChain `create_agent`) in vulnerable, hardened and gated configurations with a scripted model and exact expected outcomes (`make bench`, `make probe-e2e`), `examples/INTEGRATION.md`, `scripts/time_to_first_finding.sh`.
 
+- Static engine (M3-A): hostile-repository walker (no symlink following, caps, archives and nested .git ignored), capped parsers (YAML/JSON/TOML/JSONC/notebooks/requirements), capability detectors, rules S1a, S1b, S2, S4, SX, Semgrep rule S3 and version-aware Bandit ingestion (B301, B614, B615) in a separate pinned `engine-tools` group, suppressions kept as metadata only, `rules/maturity.yaml` (all experimental), rule-pack digest, `python -m svalinn.engine scan <root> --out <file>`. Unrun tools, caps and unparsed inputs are INCOMPLETE markers; `svalinn scan` still exits 3.
+
 ### Changed
+- Resolver v5: a confirmed FAILURE_OBSERVED outranks INCOMPLETE at row level with an `incomplete` flag; the run still exits 3 and no baseline is written. New `RESOLVER_HASH`.
+- `svalinn-probe` no longer double-counts a model call recorded by both `wrap_openai` and `langchain_middleware()`.
 - Resolver v4: experimental and Bandit evidence can no longer produce CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED or FEATURE_NOT_DETECTED (they resolve to NOT_ASSESSED and contribute nothing to worst-wins). New `RESOLVER_HASH`: baselines written before this are refused by `svalinn diff`.
 - `make meta` also covers `probe/tests`; the meta-test mechanism lives in the repository-root `conftest.py`.
 - `svalinn report`, `svalinn verify`, `svalinn diff` and `svalinn probe` are implemented; `scan` and `register validate` still exit 3.

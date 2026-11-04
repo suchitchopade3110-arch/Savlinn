@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M3-A static engine** (`goals/M3A-static-engine.md`, branch `peakskill/m3a-static-engine`) · Pass: 0 · Last verified commit: M2-B merged in PR #5 (`46a1a72`); lead re-ran `make check` (1030), `make meta` (273) and `make bench` (BENCH OK) on it, 2026-11-04
+- Current milestone: **M3-A static engine** (`goals/M3A-static-engine.md`, branch `peakskill/m3a-static-engine`) · Pass: 1 (review fixes at `3a60643`, re-checks pending) · Last verified commit before this milestone: M2-B merged in PR #5 (`46a1a72`); lead re-ran `make check` (1030), `make meta` (273) and `make bench` (BENCH OK) on it, 2026-11-04
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).

@@ -78,4 +78,5 @@ Last updated: 2026-11-04 (M2 merged; M3-A assigned).
 | M2-B D11 | Untested (no Ollama in the sandbox) |
 | M2-B D13 | Partially verified (local; CI result in the gate table) |
 | M2-B D14 | Verified (reviews + re-checks; last three fixes by own tests) |
-| Everything from M3 on | Untested |
+| M3-A E1–E13 | In progress: engine, rules, tests and both review rounds under way; final states are in the PR #6 report |
+| Everything from M3-B on | Untested |
