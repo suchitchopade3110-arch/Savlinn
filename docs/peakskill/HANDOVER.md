@@ -6,13 +6,13 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `docs/peakskill/goals/M2A-detector-and-adapter.md` |
-| Milestone | M2, first half (M2-A): leak detector + in-app adapter (M2.1–M2.4) |
-| Branch | `peakskill/m2a-detector-adapter` |
-| Gate | Independent design review + independent security review (T1, T3, T20, T24, T26) |
-| Assigned | 2026-11-03 |
+| Goal file | `docs/peakskill/goals/M2B-probe-harness.md` |
+| Milestone | M2, second half (M2-B): prober, probe library, raw store, hostile-LLM mock, bench, integration (M2.5–M2.10) |
+| Branch | `peakskill/m2b-probe-harness` |
+| Gate | Independent design review + independent security review (T3, T5, T20, T25, R1 narrowing) |
+| Assigned | 2026-11-04 |
 
-Previous: M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
+Previous: M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 
 ## Copy-paste prompt
 
@@ -55,7 +55,7 @@ You need Python 3.11+ and network access to PyPI and GitHub. You never need LLM 
 5. **Never weaken a test to make it pass**, and never skip a test that should fail.
 6. **No real secrets** in code, fixtures, logs or commits. Use synthetic canaries and obviously fake keys.
 7. **CI changes are least-privilege**: `permissions: contents: read`, `persist-credentials: false`, actions pinned by full commit SHA (reuse the SHAs in `.github/workflows/ci.yml`), no `pull_request_target`, no `${{ github.event.* }}` inside `run:`.
-8. **Git:** identity `suchitchopade3110-arch <suchitchopade3110@gmail.com>`. Small commits whose subject starts with the task ID (`M1.2: …`). Stage by path, never `git add -A`. End every commit message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+8. **Git:** identity `suchitchopade3110-arch <suchitchopade3110@gmail.com>`. Small commits whose subject starts with the task ID (`M1.2: …`). Stage by path, never `git add -A`. End every commit message with the co-author attribution your session specifies (for example `Co-Authored-By: Claude <model> <noreply@anthropic.com>`), naming the model that actually did the work.
 9. **State files:** update `TASKS.md` (Status block, acceptance checklist, gate table), `PROGRESS.md` and `DECISIONS.md` as you go, not only at the end. Every decision gets a line in the form `date · decision · reason · reversible?`.
 
 ## 5. What you may and may not do

@@ -2,12 +2,12 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M2-A detector + adapter** (`goals/M2A-detector-and-adapter.md`, branch `peakskill/m2a-detector-adapter`, draft PR #4) · Pass: 2 of 5 (pass 1 `ac7740f`; review fixes `db92061`..`5c4043b`) · Attempts: none failed 3 times · Last verified commit: `5c4043b` (see the gate table). **Waiting on Suchit:** one High-class residual (R1, SECURITY-REVIEW) needs acceptance or a decision; the PR stays draft until then.
+- Current milestone: **M2-A detector + adapter**, gate passed with R1 accepted for M2-A by Suchit (2026-11-04); PR #4 merged 2026-11-04. Current assignment: **M2-B** (`goals/M2B-probe-harness.md`, branch `peakskill/m2b-probe-harness`).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
-- M2-A progress: M2.1–M2.4 built and verified (C1–C13 Verified, C14 Partially verified: both independent reviews and a re-check done, R1 open). Not started: M2-B.
-- Next task: Suchit's decision on R1, then merge M2-A; then **M2-B** (M2.5–M2.10, goal to be written; it must include the model-request count of PROTOCOL §8). Suchit answered the open M1 questions on 2026-11-03 (DECISIONS). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
+- Next task: **M2-B** (M2.5–M2.10) via `HANDOVER.md` → `goals/M2B-probe-harness.md`. M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -63,7 +63,7 @@ Gate: independent review + security review (T1, T3, T5, T20, T24, T25). **Demo m
 | M3.3 | Rules S1a, S1b, S2, S3, S4, SX with fix text | Each: ≥5 positive + ≥5 negative fixtures; S2 revision-pinned case downgraded; S4 gate absence reported as uncertain | `pytest tests/rules` |
 | M3.4 | Version-aware Bandit ingestion (B614 torch ≥ 2.6 filter, B615, B301) | torch 2.6 lockfile fixture downgrades B614 to note (never drops it) unless `weights_only=False`, `pickle_module=` or `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` is present; Bandit run with `--ini <ours>`; capped at LIKELY_FAILURE (M0.4 F2, F3) | `pytest tests/rules/test_bandit_ingest.py` |
 | M3.5 | Suppression handling (T12) | `nosemgrep`/`nosec`/`.semgrepignore`/`.gitignore`/single and multiple `.bandit` fixtures still produce findings (Semgrep gets an explicit file list; Bandit gets `--ini`); fixtures from `scripts/facts/fixtures/` reused; count reported (M0.4 F1, F2) | `pytest tests/security/test_suppression.py` |
-| M3.6 | Static ↔ probe linking | S4 tool finding links to the probe result for the same tool name; report shows "control detected" vs "enforcement observed" side by side | `pytest tests/core/test_linking.py` |
+| M3.6 | Static ↔ probe linking | S4 tool finding links to the probe result for the same tool name; report shows "control detected" vs "enforcement observed" side by side; R1: model clients and tools constructed without `wrap_openai` / `langchain_middleware()` / `tool()` are flagged (LIKELY_FAILURE on R12/T26 sub-control) | `pytest tests/core/test_linking.py` |
 | M3.7 | Hardened image + egress (T11, T22) + N2/N10 policy checks + N5 benchmark | docker inspect assertions; 0 outbound connections; `--memory` ≥ tmpfs size + scanner working set (tmpfs is charged to `--memory`) and exit 137 / OOMKilled → INCOMPLETE (M0.4 F6); policy checks fail on violations; 100 kLOC < 5 min | `make image-test policy-check bench-static` |
 Gate: independent review + security review (untrusted input).
 
@@ -134,7 +134,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M2-A C11 packaging | CI `svalinn-probe (py3.10)` installs only `./probe` and imports it; subprocess test blocks LangChain/OpenAI/svalinn imports; module-level imports are stdlib only; zero dependencies; `tests/test_policy.py` passes; the pinned group installs and its tests pass on 3.10 locally and in CI job `svalinn-probe + pinned LangChain/OpenAI` | Verified |
 | M2-A C12 meta-tests | `make meta`: 222 tests (62 M1 + new) go red with an assertion failure when their control is disabled; collection refuses an unmarked test under `tests/security`; `test_meta_coverage.py` checks every adapter security file; independent mutation run (≈75 mutations) found two surviving gaps, both closed | Verified |
 | M2-A C13 checks and scope | `make check` 849 passed locally on 3.13; CI run 41681787450 on `83356ef` (code identical to `5c4043b`): 6 jobs green; `git diff --stat origin/main`: only `src/svalinn/canary`, `src/svalinn/core/resolver.py` (+tests), `probe/`, `tests/canary`, `tests/security`, plus the allowed Makefile/CI/pyproject/conftest/docs | Verified (CI result in gate table) |
-| M2-A C14 independent reviews | Design review and security review by fresh-context agents at `ac7740f`, re-checked at `b650a41` (design) and `b650a41` (security) with follow-ups at `0c34c41`, `5c4043b`. 0 blockers, 0 Critical; all 8 design majors and Highs H2, H3, H4 fixed; H1 partly (see R1). **Open:** R1 (an app with both an unwrapped second model client and an unwrapped tool is invisible) needs Suchit's acceptance; design re-check said no blocker or major remains | Partially verified |
+| M2-A C14 independent reviews | Design review and security review by fresh-context agents at `ac7740f`, re-checked at `b650a41` (design) and `b650a41` (security) with follow-ups at `0c34c41`, `5c4043b`. 0 blockers, 0 Critical; all 8 design majors and Highs H2, H3, H4 fixed; H1 partly (see R1). R1 (an app with both an unwrapped second model client and an unwrapped tool is invisible) **accepted by Suchit for M2-A on 2026-11-04**, kept as v0.1 release blocker 6; design re-check said no blocker or major remains | Verified |
 
 ## Gate table
 | Milestone | Verified at (commit) | Review | Result |
@@ -143,7 +143,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M0.7 | 035962c (was 9e20c1f) | own pass, not independent; security checklist own, not independent | Passed (1 attempt on lint: ruff isort treated `tomllib` as third-party under py310 target; fixed with `extra-standard-library`) |
 | M0.4 | 66b10d6 (CI 41316566194 ci + 41316566007 facts-docker green) | own pass, not independent (investigation, mechanical); security checklist own, not independent | Passed (pass 1; fixes during the run were to the check scripts, none to a failing criterion) |
 | M1 | `79d2a2c` (pass 1 `ecfee72` merged as PR #2, CI 41321210402 green; fixes in PR #3) | independent design review + independent security review + independent re-check of the security fixes | Passed at `79d2a2c` (PR #3; CI run 41621716437 at `0d163ed`, which contains it: 5 jobs green); S1 accepted as residual risk |
-| M2-A | `5c4043b` (pass 1 `ac7740f`; code `5c4043b`; CI run 41681787450 on `83356ef`: 6 jobs green) | independent design review + independent security review, each with a re-check | **Not passed yet:** C1–C13 Verified; C14 waits on Suchit for R1 (SECURITY-REVIEW). No open blocker, major or Critical |
+| M2-A | `5c4043b` (pass 1 `ac7740f`; code `5c4043b`; CI run 41681787450 on `83356ef`: 6 jobs green) | independent design review + independent security review, each with a re-check | **Passed** (2026-11-04): C1–C14 Verified; R1 accepted for M2-A by Suchit, release blocker 6. No open blocker, major or Critical |
 | M2-B–M5 | — | — | — |
 
 ## Parallelisable

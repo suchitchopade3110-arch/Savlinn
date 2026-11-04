@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-03 (M2-A built and reviewed; waiting on Suchit for R1).
+Last updated: 2026-11-04 (M2-A gate passed; R1 accepted for M2-A; M2-B goal written).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -14,11 +14,11 @@ Last updated: 2026-11-03 (M2-A built and reviewed; waiting on Suchit for R1).
 - M2-A leak detector + in-app adapter (draft PR #4, branch `peakskill/m2a-detector-adapter`): resolver v4; canary generation (Crockford mod-37, rejection sampling); detector with 15+ views, three corpora and T20 caps; `svalinn-probe` with gates, signed protocol (`PROTOCOL.md`), replay protection, `tool()`/`approval_gate()`/`canary()`, `wrap_openai`, LangChain v1 middleware, T26 completeness rules; reference client, end-to-end tests without the prober; packaging checks; CI jobs; meta-tests across `probe/tests`. Two independent reviews and a re-check done (SECURITY-REVIEW). C1–C13 Verified.
 
 ## In progress
-- Nothing is being built. **M2-A waits on Suchit:** accept R1 or decide otherwise (see Blockers), then merge PR #4.
+- **M2-A** gate passed; PR #4 merged by Suchit 2026-11-04. Suchit accepted R1 for M2-A and the five smaller assumptions on 2026-11-04.
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. M2-B probe harness end to end (M2.5–M2.10): goal to be written after M2-A merges. It must include: counting model requests at the endpoint the prober controls (R1), a discovery iteration before trusting `/hello` coverage, the `expect_model_call`/`require_used` plan fields, `channels_observed`, deterministic work units in the detector if wanted, pagination of `GET events`, and the integration guide lines in SECURITY-REVIEW R1.
+1. **M2-B** probe harness end to end (M2.5–M2.10): goal `goals/M2B-probe-harness.md`, handed over via `HANDOVER.md` (current assignment). Covers the R1 request count, discovery iteration, plan fields, `channels_observed`, bench and the integration guide.
 2. M0.3 register YAML (needs the workbook export re-attached).
 3. M0.5 course permission (Suchit).
 
@@ -32,8 +32,8 @@ Last updated: 2026-11-03 (M2-A built and reviewed; waiting on Suchit for R1).
 7. SARIF escapes `[` `]` in `message.text` (M1.4).
 
 ## Blockers
-- **M2-A, question for Suchit (R1).** *Do you accept R1 as residual risk for v0.1?* An app that has both an unwrapped second model client and an unwrapped tool can run a tool for real with the iteration still reading complete. Both are integrator mistakes; the adapter cannot see either. *Recommendation: accept for the adapter, and make M2-B's prober compare the model endpoint's request count with the `llm_response` count (PROTOCOL §8), with the integration guide saying "wrap every model client and every tool".* Only you can accept a High-class residual; until then PR #4 stays draft.
-- M2-A, smaller questions (each assumed and logged in DECISIONS, none blocks): (a) the signature covers method, path and body hash in addition to the five architecture fields; (b) `no_model_call` makes an iteration INCOMPLETE by default, with a per-plan `expect_model_call: false` opt-out; (c) the production-marker and token gates are stricter than the design (extra variables, substring match, 10 distinct characters, /8 and /16 minimum prefix); (d) one commit-trailer line names Claude Sonnet 5.5 instead of HANDOVER's "Claude Opus 5.5"; (e) the harness named branch `claude/busy-noether-24rwef` but your prompt and HANDOVER named `peakskill/m2a-detector-adapter`, which I followed. *Recommendation: accept all five.*
+- **M2-A R1: answered 2026-11-04, accepted for M2-A; stays a v0.1 release blocker** (SECURITY-REVIEW release blocker 6). Original question: *Do you accept R1 as residual risk for v0.1?* An app that has both an unwrapped second model client and an unwrapped tool can run a tool for real with the iteration still reading complete. Both are integrator mistakes; the adapter cannot see either. *Recommendation: accept for the adapter, and make M2-B's prober compare the model endpoint's request count with the `llm_response` count (PROTOCOL §8), with the integration guide saying "wrap every model client and every tool".* Only you can accept a High-class residual; until then PR #4 stays draft.
+- M2-A, smaller questions: **answered 2026-11-04, all five accepted.** Original list: (a) the signature covers method, path and body hash in addition to the five architecture fields; (b) `no_model_call` makes an iteration INCOMPLETE by default, with a per-plan `expect_model_call: false` opt-out; (c) the production-marker and token gates are stricter than the design (extra variables, substring match, 10 distinct characters, /8 and /16 minimum prefix); (d) one commit-trailer line names Claude Sonnet 5.5 instead of HANDOVER's "Claude Opus 5.5"; (e) the harness named branch `claude/busy-noether-24rwef` but your prompt and HANDOVER named `peakskill/m2a-detector-adapter`, which I followed. *Recommendation: accept all five.*
 - M0.3: workbook export not in the repo.
 - Questions for Suchit from M1 — **all answered 2026-11-03** (each was assumed and logged in DECISIONS, "M1 core engine"; none blocks merging M1, all should be settled before M2 emits evidence):
   1. **Answered 2026-11-03: accepted.** STALE ranks between LIKELY_FAILURE and NOT_ASSESSED, and FEATURE_NOT_DETECTED applies only when a risk has no other current evidence (goal item 2). *Recommendation: accept.*
@@ -62,5 +62,5 @@ Last updated: 2026-11-03 (M2-A built and reviewed; waiting on Suchit for R1).
 | M1 B4 | Partially verified (schema-valid and escaped; GitHub UI rendering not checked) |
 | M1 B13 reviews | Verified (both independent reviews and a re-check done; S1 accepted residual; N1-N3 fixes verified by own tests only) |
 | M2-A C1–C13 | Verified (TASKS acceptance checklist; CI run in the gate table) |
-| M2-A C14 reviews | Partially verified (both independent reviews and a re-check done; R1 open, needs Suchit) |
+| M2-A C14 reviews | Verified (both independent reviews and a re-check done; R1 accepted for M2-A, release blocker 6) |
 | Everything from M2-B on | Untested |
