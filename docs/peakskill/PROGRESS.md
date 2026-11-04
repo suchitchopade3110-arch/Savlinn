@@ -19,7 +19,10 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 - **M3-B** linking, per-tool S4 gates, R1 static check, hardened scanner image, `svalinn scan .` (M5.1 pulled forward), egress, policy checks, speed and budgets: goal `goals/M3B-linking-and-image.md`, handed over via `HANDOVER.md` (branch `peakskill/m3b-linking-image`).
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
+- M3-B (draft PR #7): linking, per-tool S4 gates, R1 static check, hardened scanner image, `svalinn scan .` (M5.1), egress/policy/benchmark proof, rule misses closed. Two independent reviews done; fixes in `305eb1e` and `265e962`; re-check pending.
+
 ## Next
+0. **M3-B:** CI run on GitHub, re-check of the two fix commits by a fresh reviewer, Suchit's answers below.
 1. **M4** evaluation: pre-registered held-out corpus, Suchit labels S1a/S2/S4 (n ≥ 20 each) and blind-relabels 30% after ≥ 2 weeks, mutation recall, release bar, side-by-side benchmark. Goal to be written after M3-B merges.
 2. Suchit: run `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
 3. M0.3 register YAML (needs the workbook export re-attached).
@@ -40,6 +43,12 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 5. `wrap_openai` rebinds `with_raw_response`; guide uses `ChatOpenAI(client=, async_client=)`, never `root_client=` alone (M2.3, M2.10).
 6. tmpfs is charged to `--memory`: size the cap for both; exit 137 → INCOMPLETE (M3.7).
 7. SARIF escapes `[` `]` in `message.text` (M1.4).
+
+## Questions for Suchit (from M3-B)
+1. **N10 and the Debian base:** the image's distroless base ships GPL-family Debian packages (libreadline8, base-files, netbase, libgcc-s1, ...). They are on an explicit acknowledged list. *Recommendation: read N10 as the Python/bundled closure plus a reviewed base list.*
+2. **Python budget (16 MiB):** llama_index (355 kLOC) hits it because notebooks count as Python source; transformers hits it by design. Peak memory was 1.3 GiB, far under the 4.3 GiB cgroup. *Recommendation: count only extracted code-cell text for notebooks; keep 16 MiB for source.*
+3. **Image digest recorded** is the local image ID until M5 publishes. *Recommendation: accept.*
+4. **Branch:** built on `claude/laughing-dijkstra-jdktsy`, not `peakskill/m3b-linking-image`. *Recommendation: merge from this branch.*
 
 ## Blockers
 - **M2-A R1: answered 2026-11-04, accepted for M2-A; stays a v0.1 release blocker** (SECURITY-REVIEW release blocker 6). Original question: *Do you accept R1 as residual risk for v0.1?* An app that has both an unwrapped second model client and an unwrapped tool can run a tool for real with the iteration still reading complete. Both are integrator mistakes; the adapter cannot see either. *Recommendation: accept for the adapter, and make M2-B's prober compare the model endpoint's request count with the `llm_response` count (PROTOCOL §8), with the integration guide saying "wrap every model client and every tool".* Only you can accept a High-class residual; until then PR #4 stays draft.
