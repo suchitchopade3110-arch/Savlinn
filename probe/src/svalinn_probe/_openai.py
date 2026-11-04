@@ -134,7 +134,9 @@ def record_safely(probe: Probe, kwargs: dict[str, Any], result: Any) -> None:
     recorded as a truncated response, which makes the iteration INCOMPLETE."""
     try:
         record_response(probe, kwargs, result)
+        _state.note_model_call_recorded()
     except Exception:
+        _state.note_model_call_recorded()
         with contextlib.suppress(Exception):
             probe._state.record(
                 "llm_response",

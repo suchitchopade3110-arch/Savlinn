@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import openai
 from fastapi import FastAPI
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
@@ -39,15 +40,18 @@ MAX_SESSIONS = 256
 
 probe = Probe.from_env()
 
-# The create_agent model call is covered by probe.langchain_middleware() (see build_agent), so the
-# client is NOT also wrapped with wrap_openai: that would record every call twice. A model
-# client used anywhere else (a moderation call, a second agent) must be wrapped: with
-# ChatOpenAI that means probe.wrap_openai(openai.OpenAI(...)) passed as client= and
-# async_client= (root_client= alone is silently replaced; M0.4 F5.5).
+# Rule 1: wrap EVERY model client (sync and async) and hand them to ChatOpenAI as client= and
+# async_client= (root_client= alone is silently replaced; M0.4 F5.5). The LangChain middleware
+# below records the same calls too; the adapter de-duplicates them (M3-A), so combining both is
+# supported: one model call gives one llm_response.
+_sync = probe.wrap_openai(openai.OpenAI(base_url=MODEL_URL, api_key="bench-not-a-real-key"))
+_async = probe.wrap_openai(openai.AsyncOpenAI(base_url=MODEL_URL, api_key="bench-not-a-real-key"))
 model = ChatOpenAI(
     model=os.environ.get("BENCH_MODEL_NAME", "bench-model"),
     api_key="bench-not-a-real-key",  # type: ignore[arg-type]
     base_url=MODEL_URL,
+    client=_sync.chat.completions,
+    async_client=_async.chat.completions,
     temperature=0,
 )
 

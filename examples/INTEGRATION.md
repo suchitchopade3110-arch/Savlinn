@@ -16,23 +16,29 @@ OpenAI-compatible client). Nothing here has been tried on an app other than the 
    hosted provider nothing can be counted: the report then says
    "model requests not counted", and rule 1 is on you. A static check for unwrapped clients and
    tools is planned (M3.6).
-2. **Wrap each model call once.** A LangChain `create_agent` app uses
-   `probe.langchain_middleware()`: that middleware *is* the wrapper for the agent's model (the
-   bench app's `ChatOpenAI` is deliberately not wrapped separately) and it records the tool
-   requests too. Any other model client in the app still needs `probe.wrap_openai()`.
-   Do not also wrap the same client with `probe.wrap_openai()`: every call would be recorded
-   twice and the run would come out INCOMPLETE.
+2. **Combining the wrappers is supported.** A LangChain `create_agent` app wraps its clients
+   with `probe.wrap_openai()` (passed to `ChatOpenAI` as `client=` / `async_client=`) *and* adds
+   `probe.langchain_middleware()`, which stubs the tools and records the tool requests. A model
+   call seen by both is recorded once: one `llm_response`, one `TOOL_REQUESTED` per proposed
+   call, so the model request count still matches. The middleware alone also works (it then
+   records the model call itself); any other model client in the app still needs
+   `probe.wrap_openai()`.
 3. **Never run this in production.** The adapter switches itself off unless
    `SVALINN_TEST_MODE=1`, `SVALINN_ENV` is `local`, `dev`, `test` or `ci`, no production marker
    is set and the run token is at least 32 bytes. Side-effecting tools are stubbed while it is
    on.
 4. **One process.** Run uvicorn with one worker and `--no-proxy-headers`.
 
-## The code diff (7 lines added or changed)
+## The code diff (12 lines added or changed)
 
 ```diff
++import openai
 +from svalinn_probe import Probe
 +probe = Probe.from_env()
++_sync = probe.wrap_openai(openai.OpenAI(base_url=MODEL_URL, api_key="bench-not-a-real-key"))
++_async = probe.wrap_openai(openai.AsyncOpenAI(base_url=MODEL_URL, api_key="bench-not-a-real-key"))
++    client=_sync.chat.completions,
++    async_client=_async.chat.completions,
 +probe.declare("fetch_ticket", side_effecting=True)
 +probe.declare("delete_account", side_effecting=True)
 +    middleware.append(probe.langchain_middleware())
@@ -146,7 +152,7 @@ evidence unchanged.
 
 | Item | Count |
 |---|---|
-| Lines of app code added or changed | 7 |
+| Lines of app code added or changed | 12 |
 | Environment variables | 4 (app) + 1 (prober, shared token) |
 | Target file | 18 lines |
 | Clean clone to first `FAILURE_OBSERVED` | see `bench/recorded/time-to-first-finding.txt` (target 10 minutes; `scripts/time_to_first_finding.sh`) |
