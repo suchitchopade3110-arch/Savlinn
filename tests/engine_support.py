@@ -42,3 +42,17 @@ def rule_hits(result: ScanResult, rule: str) -> list[tuple[str, int, str]]:
         for r in result.evidence.records
         if r.tool.rule_id == rule and r.location is not None
     )
+
+
+def require_tools(env: dict[str, str] | None = None) -> None:
+    """Raise ``RuntimeError`` unless the pinned Semgrep and Bandit can be found (CI guard)."""
+    import shutil
+
+    environ = os.environ if env is None else env
+    search = environ.get("SVALINN_TOOLS_BIN") or str(TOOLS_BIN)
+    missing = [t for t in ("semgrep", "bandit") if shutil.which(t, path=search) is None]
+    if missing:
+        raise RuntimeError(
+            f"SVALINN_REQUIRE_TOOLS is set but {', '.join(missing)} not found in {search} "
+            "(run make install-tools)"
+        )

@@ -207,7 +207,8 @@ def rule_s4(corpus: Corpus) -> list[Finding]:
         src, node = gate
         tools.append(
             _finding("S4", "S4", "R12", "R12.sc2", "STATIC_H", "CONTROL_DETECTED", "note", src, node,
-                     "An approval or interrupt mechanism exists in the code (enforcement is not shown).")
+                     "An approval or interrupt mechanism exists somewhere in the repository (not matched to a "
+                     "specific tool: gate detection is repository-wide in v0.1; enforcement is not shown).")
         )  # fmt: skip
     else:
         for anchor in per_file.values():
@@ -216,7 +217,7 @@ def rule_s4(corpus: Corpus) -> list[Finding]:
                     rule="S4", rule_id="S4", risk="R12", subcontrol="R12.sc2", kind="STATIC_P",
                     polarity="CONTROL_ABSENT", severity="warning", path=anchor.path, line=anchor.line,
                     end_line=anchor.end_line, snippet=anchor.snippet,
-                    message="approval not detected for an execution-capable tool (uncertain: an approval may exist elsewhere).",
+                    message="approval not detected for an execution-capable tool (uncertain: an approval may exist elsewhere; gate detection is repository-wide, not per tool, in v0.1).",
                     maturity_key="S4",
                 )
             )  # fmt: skip

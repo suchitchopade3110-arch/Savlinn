@@ -84,3 +84,46 @@ def test_a_bad_manifest_is_refused(tmp_path: Path) -> None:
     with pytest.raises(IncompleteError):
         maturity.load_maturity(bad)
     assert maturity.maturity_of("rules", "unknown-rule") == "experimental"  # the safe side
+
+
+def _entries() -> list[tuple[str, str]]:
+    table = load_maturity()
+    return [
+        (section, key) for section in ("rules", "detectors", "external") for key in table[section]
+    ]
+
+
+@pytest.mark.parametrize(("section", "key"), _entries())
+def test_each_manifest_entry_alone_controls_its_own_maturity(
+    tmp_path: Path, section: str, key: str
+) -> None:
+    """Flip one entry at a time: only that entry reads back as evaluated (no entry is ignored,
+    none leaks into another)."""
+    lines = MATURITY_FILE.read_text().splitlines()
+    inside = ""
+    out = []
+    for line in lines:
+        if line and not line.startswith((" ", "#")) and line.endswith(":"):
+            inside = line[:-1]
+        if inside == section and line.strip() == f"{key}: experimental":
+            line = line.replace("experimental", "evaluated")
+        out.append(line)
+    flipped = tmp_path / "m.yaml"
+    flipped.write_text("\n".join(out) + "\n")
+    table = load_maturity(flipped)
+    for other_section, other_key in _entries():
+        expected = "evaluated" if (other_section, other_key) == (section, key) else "experimental"
+        assert maturity.maturity_of(other_section, other_key, table) == expected
+
+
+@pytest.mark.parametrize("rule", ["S1a", "S1b", "S2", "S4", "SX"])
+def test_flipping_a_rule_changes_its_records_in_a_scan(tmp_path: Path, rule: str) -> None:
+    flipped = tmp_path / "maturity.yaml"
+    flipped.write_text(
+        MATURITY_FILE.read_text().replace(f"  {rule}: experimental", f"  {rule}: evaluated")
+    )
+    result = scan_files(tmp_path / "r", RICH, maturity_path=flipped)
+    mats = {r.tool.rule_id: r.maturity.value for r in result.evidence.records}
+    if rule in mats:  # the fixture may not trigger every rule
+        assert mats[rule] == "evaluated"
+    assert all(v == "experimental" for k, v in mats.items() if k != rule)

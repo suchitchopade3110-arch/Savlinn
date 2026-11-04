@@ -69,3 +69,11 @@ def test_engine_tools_are_pinned_in_a_group_and_are_not_runtime_dependencies() -
     assert sorted(group) == sorted(f"{name}=={version}" for name, version in PINNED.items())
     runtime = dependency_names(data["project"]["dependencies"])
     assert not runtime & {"semgrep", "bandit"}
+
+
+def test_require_tools_guard_fails_when_a_tool_is_missing(tmp_path: Path) -> None:
+    import pytest
+    from engine_support import require_tools
+
+    with pytest.raises(RuntimeError, match="SVALINN_REQUIRE_TOOLS"):
+        require_tools({"SVALINN_TOOLS_BIN": str(tmp_path)})
