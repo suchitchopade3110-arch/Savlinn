@@ -48,7 +48,7 @@ from svalinn.core.register import Register
 from svalinn.core.resolver import (
     RESOLVER_HASH,
     RiskResult,
-    record_problems,
+    invalid_combination,
     record_status,
     resolve_risk,
 )
@@ -69,6 +69,7 @@ class SubcontrolRow(_Frozen):
     evidence_ids: tuple[Hex64, ...]
     stale_evidence_ids: tuple[Hex64, ...]
     reasons: tuple[str, ...]
+    incomplete: bool = False
 
 
 class Flags(_Frozen):
@@ -100,6 +101,7 @@ class Row(_Frozen):
     channels_observed: tuple[str, ...]
     suppressions: int
     reasons: tuple[str, ...]
+    incomplete: bool = False  # INCOMPLETE contributions exist even when FAILURE_OBSERVED wins
 
     @property
     def contradicted(self) -> bool:
@@ -323,6 +325,7 @@ def _row(register: Register, result: RiskResult) -> Row:
                 evidence_ids=s.evidence_ids,
                 stale_evidence_ids=s.stale_evidence_ids,
                 reasons=s.reasons,
+                incomplete=s.incomplete,
             )
             for s in result.subcontrols
         ),
@@ -339,6 +342,7 @@ def _row(register: Register, result: RiskResult) -> Row:
         channels_observed=result.channels_observed,
         suppressions=result.suppressions,
         reasons=result.reasons,
+        incomplete=result.incomplete,
     )
 
 
@@ -346,7 +350,7 @@ def _findings(current: list[Evidence]) -> tuple[Finding, ...]:
     out = []
     for record in current:
         status = record_status(record)
-        if status not in FINDING_STATUSES or record_problems(record):
+        if status not in FINDING_STATUSES or invalid_combination(record):
             continue
         if record.subcontrol_id is None:  # pragma: no cover (finding polarities always have one)
             continue

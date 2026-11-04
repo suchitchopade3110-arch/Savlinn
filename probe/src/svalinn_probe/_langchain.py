@@ -181,15 +181,19 @@ def build(probe: Probe) -> Any:
         def wrap_model_call(self, request: Any, handler: Any) -> Any:
             record_tools(state, request)
             derive_rejections(state, getattr(request, "messages", None))
-            response = handler(request)
-            record_response(state, response)
+            with _state.model_scope() as seen:
+                response = handler(request)
+            if not seen:  # a wrapped client already recorded this very call: record it once
+                record_response(state, response)
             return response
 
         async def awrap_model_call(self, request: Any, handler: Any) -> Any:
             record_tools(state, request)
             derive_rejections(state, getattr(request, "messages", None))
-            response = await handler(request)
-            record_response(state, response)
+            with _state.model_scope() as seen:
+                response = await handler(request)
+            if not seen:
+                record_response(state, response)
             return response
 
         # tool calls

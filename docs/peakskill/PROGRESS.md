@@ -78,4 +78,14 @@ Last updated: 2026-11-04 (M2 merged; M3-A assigned).
 | M2-B D11 | Untested (no Ollama in the sandbox) |
 | M2-B D13 | Partially verified (local; CI result in the gate table) |
 | M2-B D14 | Verified (reviews + re-checks; last three fixes by own tests) |
-| Everything from M3 on | Untested |
+| M3-A E1, E3, E6, E10, E11 | Verified (TASKS acceptance checklist) |
+| M3-A E2, E5, E7, E8 | Verified (E5 network-off test and E8 need `unshare`/`.tools`) |
+| M3-A E12 | Verified (CI run 41839293128 on `411fe17`, all 7 jobs green) |
+| M3-A E4, E9 | Partially verified (E4: memory bound only for the 20 MB case; E9: builder's grep, corpus tests not in CI) |
+| M3-A E13 | Verified: design and security reviews and re-checks done; security re-check of `ac4e807..2afc2e8` reported all Highs resolved, no new findings |
+| Everything from M3-B on | Untested |
+
+## Suchit's answers, 2026-11-04 (M3-A questions)
+1. S4 repository-wide gate detection: accepted for M3-A; per-tool detection added as TASKS M3.8 (before M4 evaluates S4); limit stated in the finding text and docs.
+2. 16 MiB Python budget and 10 GiB `RLIMIT_AS`: accepted for v0.1; TASKS M3.9: benchmark must show 100 kLOC and one large real repo stay under them, and cap-hit markers must name the cap and value.
+3. Re-check of `ac4e807..2afc2e8`: done; all Highs resolved, none new (LOW items listed in TASKS E13).

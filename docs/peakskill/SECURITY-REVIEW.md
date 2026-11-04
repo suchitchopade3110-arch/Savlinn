@@ -203,3 +203,7 @@ Findings and fixes (security review of M2-B):
 | 13–16 | Low/Info | T3 test gap, budget excludes control calls, fixed seed, `chmod` through a symlink | Fixed (T3 now checked on the live app), documented, noted, fixed |
 
 Design review findings are in the PR description (1 blocker: an injection probe could be clean without delivery, fixed).
+
+## M3-A static engine (gate log)
+
+Independent security review (fresh-context agent, attacking walker, parsers, tool invocation, B614 downgrade, suppression) at `7598b9a`; fixes in `3a60643` (tools-not-run markers, notebook/script coverage by Semgrep/Bandit, partial tool results ingested, lazy search for the torch override variable, budgets and deadline). Re-check at `3a60643`: High findings fixed except unbounded memory. Second re-check of `ac4e807..2afc2e8` (2026-11-04): memory (16 MiB budget, `RLIMIT_AS` 10 GiB in the CLI), dev-only/unrecognised torch pins and `--out` directory all resolved; no new findings; no Critical or High open. Open LOW: the memory limit is set by the CLI only (M3-B must also set a cgroup limit, TASKS M3.9); S4 misses `getattr(...)()` and `__import__(...)`; S2 misses `**{...}` and `trust_remote_code=1`. Known limits, documented: test directories are skipped by design, gate detection is repository-wide, notebook line numbers refer to the joined code text, SX is dormant while experimental.

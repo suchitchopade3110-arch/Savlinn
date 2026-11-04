@@ -50,7 +50,7 @@ def render(outcome: ProbeRunResult, evidence_path: Path) -> str:
     if outcome.incomplete and outcome.failed:
         lines.append(
             "note: a failure was observed in complete runs, but the run is INCOMPLETE overall, "
-            "so the exit code is 3 and the report shows INCOMPLETE for those sub-controls."
+            "so the exit code is 3; the report shows FAILURE_OBSERVED with an incomplete flag."
         )
     for marker in outcome.evidence.incomplete:
         lines.append(f"INCOMPLETE: {safe_line(marker.detail)}")

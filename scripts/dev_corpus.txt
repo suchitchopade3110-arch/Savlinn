@@ -1,0 +1,14 @@
+# Dev corpus for the M3.2 capability detectors (M3-A E9): public repositories at pinned commits.
+# Never vendored; fetched by scripts/fetch_dev_corpus.py. M4's held-out evaluation corpus must be
+# DISJOINT from this list (docs/peakskill/facts/M3-dev-corpus.md).
+# name  url  sha
+mcp-adapters  https://github.com/langchain-ai/langchain-mcp-adapters.git  52a4535f3eb4b98f386836e4d9b8c4cadf99afca
+crewai-examples  https://github.com/crewAIInc/crewAI-examples.git  da94a91e691e1cf5b3151416bb15b5b62729bea8
+rag-from-scratch  https://github.com/langchain-ai/rag-from-scratch.git  1fdb7d0e4f1d3e731c8397332452715512f18667
+gpt-researcher  https://github.com/assafelovic/gpt-researcher.git  3582a6841fe7dc801e2a34e34ee408641aea9bce
+mem0  https://github.com/mem0ai/mem0.git  753496cf1435d76c3a711f3af51303f7fdcb6420
+chat-langchain  https://github.com/langchain-ai/chat-langchain.git  fd18b8727012a94a1539e017812cca991412cc08
+ai-chatbot  https://github.com/vercel/ai-chatbot.git  a8989b522fa3672a2ae52f053105e40993b36ca1
+openai-quickstart  https://github.com/openai/openai-quickstart-python.git  ec8890d101bdc17d66512d94a76b5e7131d188a1
+anthropic-quickstarts  https://github.com/anthropics/anthropic-quickstarts.git  8ef47d719eba5379ff8f38133f5defcc499e856f
+open-canvas  https://github.com/langchain-ai/open-canvas.git  0310cecd51f31b3d37a52d6d1060137da3405280

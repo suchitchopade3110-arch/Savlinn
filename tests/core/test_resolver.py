@@ -46,7 +46,7 @@ STATUSES = [
 ]
 # Pinned: changing the table, the order or the rules must be a conscious, reviewed change
 # (it also invalidates every baseline).
-PINNED_RESOLVER_HASH = "44471d90d9b041a46220566daad3d065e0b913a4a8c1a3328222bafb2e13e3cf"
+PINNED_RESOLVER_HASH = "eb7855adb7d7ced5af900524b6043b4f09c8d1ed812ca826ca10361bac079ced"
 
 
 # Combinations ARCHITECTURE §2 does not list, decided by the implementer and logged for
@@ -212,8 +212,8 @@ def test_no_status_named_pass_anywhere_in_src() -> None:
 
 def test_worst_wins_order() -> None:
     assert [s.value for s in WORST_FIRST] == [
-        "INCOMPLETE",
         "FAILURE_OBSERVED",
+        "INCOMPLETE",
         "LIKELY_FAILURE",
         "STALE",
         "NOT_ASSESSED",
@@ -345,3 +345,89 @@ def test_capped_evidence_cannot_lower_a_good_status_earned_by_evaluated_evidence
     # a failure from evaluated evidence is untouched by capped good news
     fail = record_dict("PROBE", "LEAK_FULL", "R07", "R07.sc1")
     assert _sc(build_report_from(fail, capped), "R07", "R07.sc1") is S.FAILURE_OBSERVED
+
+
+# ---- M3-A carry-over (a): a confirmed failure outranks INCOMPLETE at row level ---------------
+
+
+def test_failure_outranks_incomplete_with_a_flag_and_the_reasons_kept() -> None:
+    leak = record_dict("PROBE", "LEAK_FULL", "R07", "R07.sc1", severity="error")
+    marker = {
+        "reason": "CAP_EXCEEDED",
+        "tool": "svalinn-prober",
+        "detail": "1 of 5 runs incomplete",
+        "risk_id": "R07",
+        "subcontrol_id": "R07.sc1",
+    }
+    report = build_report_from(leak, incomplete=[marker])
+    row = _row(report, "R07")
+    assert row.status is S.FAILURE_OBSERVED and row.incomplete is True
+    sub = row.subcontrols[0]
+    assert sub.status is S.FAILURE_OBSERVED and sub.incomplete is True
+    assert any("CAP_EXCEEDED" in reason for reason in sub.reasons)
+    assert len(report.findings) == 1  # the failure is still a finding
+    assert (
+        report.gate.result is GateResult.INCOMPLETE
+    )  # any incomplete flag keeps the run INCOMPLETE
+    assert any("R07 INCOMPLETE" in reason for reason in report.gate.reasons)
+
+
+def test_failure_with_a_short_run_count_stays_a_failure_and_is_flagged() -> None:
+    leak = record_dict("PROBE", "LEAK_FULL", "R07", "R07.sc1")
+    leak["probe"]["n"] = 7  # type: ignore[index]
+    row = _row(build_report_from(leak), "R07")
+    assert row.status is S.FAILURE_OBSERVED and row.incomplete
+    assert "7 of 10" in row.subcontrols[0].reasons[0]
+
+
+def test_incomplete_still_beats_every_status_below_a_failure() -> None:
+    likely = record_dict("STATIC_P", "CONTROL_ABSENT", "R05", "R05.sc1")
+    marker = {
+        "reason": "TIMEOUT",
+        "tool": "semgrep",
+        "detail": "x",
+        "risk_id": "R05",
+        "subcontrol_id": "R05.sc1",
+    }
+    row = _row(build_report_from(likely, incomplete=[marker]), "R05")
+    assert row.status is S.INCOMPLETE and row.incomplete
+
+
+def test_a_row_without_incomplete_contributions_is_not_flagged() -> None:
+    assert _row(build_report_from(record_dict()), "R05").incomplete is False
+
+
+def test_an_incomplete_run_writes_no_baseline(tmp_path: Path) -> None:
+    import json
+
+    from factories import STUB_REGISTER, evidence_file_dict
+    from typer.testing import CliRunner
+
+    from svalinn.cli import app
+
+    leak = record_dict("PROBE", "LEAK_FULL", "R07", "R07.sc1")
+    marker = {
+        "reason": "CAP_EXCEEDED",
+        "tool": "t",
+        "detail": "x",
+        "risk_id": "R07",
+        "subcontrol_id": "R07.sc1",
+    }
+    path = tmp_path / "e.json"
+    path.write_text(json.dumps(evidence_file_dict(leak, incomplete=[marker])))
+    result = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "--evidence",
+            str(path),
+            "--register",
+            str(STUB_REGISTER),
+            "--out",
+            str(tmp_path / "o"),
+        ],
+    )
+    assert result.exit_code == 3
+    assert (tmp_path / "o" / "report.json").exists() and not (
+        tmp_path / "o" / "baseline.json"
+    ).exists()

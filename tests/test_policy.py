@@ -57,3 +57,23 @@ def test_meta_check_catches_a_disallowed_dependency() -> None:
     """The check must be able to fail: a generative-AI client is flagged."""
     reqs = ["typer>=0.15", "OpenAI[datalib]>=1.0", "Lang_Chain ; python_version>'3'"]
     assert disallowed(reqs, ALLOWED_RUNTIME_DEPS["svalinn"]) == {"openai", "lang-chain"}
+
+
+def test_engine_tools_are_pinned_in_a_group_and_are_not_runtime_dependencies() -> None:
+    """M3-A item 11: Semgrep and Bandit are in the pinned `engine-tools` group only, and the
+    versions equal the ones the engine insists on (svalinn.rules.tools.PINNED)."""
+    from svalinn.rules.tools import PINNED
+
+    data = tomllib.loads(PYPROJECTS["svalinn"].read_text(encoding="utf-8"))
+    group = data["dependency-groups"]["engine-tools"]
+    assert sorted(group) == sorted(f"{name}=={version}" for name, version in PINNED.items())
+    runtime = dependency_names(data["project"]["dependencies"])
+    assert not runtime & {"semgrep", "bandit"}
+
+
+def test_require_tools_guard_fails_when_a_tool_is_missing(tmp_path: Path) -> None:
+    import pytest
+    from engine_support import require_tools
+
+    with pytest.raises(RuntimeError, match="SVALINN_REQUIRE_TOOLS"):
+        require_tools({"SVALINN_TOOLS_BIN": str(tmp_path)})

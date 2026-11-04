@@ -30,6 +30,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: make install
       - run: make check
+        env:
+          SVALINN_REQUIRE_TOOLS: "1"
 
   probe-min-python:
     name: svalinn-probe (py3.10)

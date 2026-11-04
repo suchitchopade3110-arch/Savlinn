@@ -16,7 +16,7 @@ def block(kind: str) -> str:
 
 def test_every_added_line_of_the_diff_is_in_the_bench_app_and_they_are_counted() -> None:
     added = [ln[1:] for ln in block("diff").splitlines() if ln.startswith("+")]
-    assert len(added) == 7 and "(7 lines added or changed)" in GUIDE
+    assert len(added) == 12 and "(12 lines added or changed)" in GUIDE
     for line in added:
         assert line in APP, line
     for line in (ln[1:] for ln in block("diff").splitlines() if ln.startswith("-")):

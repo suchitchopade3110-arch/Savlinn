@@ -1,0 +1,21 @@
+# One manifest for the maturity of every rule, detector and ingested tool (M3-A item 2).
+# EVERY ENTRY IS `experimental` in v0.1 until M4's evaluation says otherwise; only M4 may set
+# `evaluated`. Experimental evidence can show LIKELY_FAILURE but never FAILURE_OBSERVED,
+# CONTROL_DETECTED or FEATURE_NOT_DETECTED (resolver maturity cap).
+schema: svalinn.maturity/v1
+rules:
+  S1a: experimental
+  S1b: experimental
+  S2: experimental
+  S3: experimental
+  S4: experimental
+  SX: experimental
+detectors:
+  rag: experimental
+  agents_tools: experimental
+  memory: experimental
+  multi_agent: experimental
+  code_execution: experimental
+  frontier_model: experimental
+external:
+  bandit: experimental

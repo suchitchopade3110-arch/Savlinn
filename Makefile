@@ -1,8 +1,8 @@
 PY ?= python
 
-.PHONY: install sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
-install:
+install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
 	$(PY) -m pip install -e . -e ./probe --group dev --group probe-tests --group bench
 	$(PY) scripts/fetch_sarif_schema.py
@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security tests/prober probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
@@ -55,3 +55,10 @@ probe-e2e:
 # D11 (manual, needs a local Ollama): the same bench with a real model. See bench/README.md.
 probe-real:
 	PYTHONPATH=bench $(PY) -m svalinn_bench.real
+
+# M3-A: Semgrep and Bandit in their own virtual environment (.tools/), pinned by the
+# `engine-tools` dependency group. The engine finds them via SVALINN_TOOLS_BIN or .tools/bin.
+install-tools:
+	$(PY) -m venv .tools
+	.tools/bin/python -m pip install --quiet --upgrade "pip>=25.1"
+	.tools/bin/python -m pip install --quiet --group engine-tools

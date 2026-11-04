@@ -66,6 +66,32 @@ _dispatching: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 )
 
 
+#: A list that the OpenAI wrapper appends to while a LangChain model call is in progress, so the
+#: middleware can tell that the same call was already recorded one level down (M3-A item 1b).
+_model_scope: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar(
+    "svalinn_probe_model_scope", default=None
+)
+
+
+@contextlib.contextmanager
+def model_scope() -> Iterator[list[int]]:
+    """Open a scope for one framework-level model call; yields the list of calls recorded
+    inside it by a lower-level wrapper."""
+    seen: list[int] = []
+    token = _model_scope.set(seen)
+    try:
+        yield seen
+    finally:
+        _model_scope.reset(token)
+
+
+def note_model_call_recorded() -> None:
+    """Called by the OpenAI wrapper after it recorded a model call."""
+    seen = _model_scope.get()
+    if seen is not None:
+        seen.append(1)
+
+
 def current_context() -> Context | None:
     return _context.get()
 
