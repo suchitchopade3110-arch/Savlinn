@@ -230,3 +230,11 @@ def test_the_script_exits_1_on_a_violation_and_0_on_a_clean_tree(tmp_path: Path)
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert good.returncode == 0, good.stdout
+
+
+@pytest.mark.parametrize("name", ["A.YML", "Q.QL", "rules.json", "r.semgrep", "noext"])
+def test_odd_file_names_do_not_hide_a_registry_rule(tmp_path: Path, name: str) -> None:
+    body = "# source: https://semgrep.dev/r/python.lang.security.audit.exec-detected\n"
+    if name.lower().endswith(".ql"):
+        body = "from Call c select c\n"
+    assert pc.check_rules_dir(rules_dir(tmp_path, name, body))

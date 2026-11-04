@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from engine_support import rule_hits, scan_files
 
 TOOL = "from langchain_core.tools import tool\n\n\n@tool\ndef run(cmd: str) -> str:\n    {body}\n"
@@ -102,3 +103,54 @@ def test_s2_catches_dict_and_truthy_forms(tmp_path: Path) -> None:
     negatives = {p for p in S2_MISSES if p.startswith("neg")}
     assert positives <= hit, f"missed: {sorted(positives - hit)}"
     assert not hit & negatives, f"false positives: {sorted(hit & negatives)}"
+
+
+# ---- security review: hostile files must cost one rule at most, never the scan ---------------
+
+
+def test_a_very_deep_attribute_chain_does_not_crash_the_engine(tmp_path: Path) -> None:
+    chain = "f()" + ".b" * 2500 + "()"
+    source = f"from langchain_core.tools import tool\n\n\n@tool\ndef t(a):\n    return {chain}\n"
+    result = scan_files(tmp_path, {"app.py": source, "ok.py": "x = eval(input())\n"})
+    assert result.evidence is not None  # the scan finished and wrote evidence
+
+
+def test_a_deep_plus_chain_costs_a_rule_not_the_scan(tmp_path: Path) -> None:
+    source = "import svalinn_probe\nx = " + " + ".join(["1"] * 2500) + "\n"
+    other = "from transformers import AutoModel\nAutoModel.from_pretrained('x', trust_remote_code=True)\n"
+    result = scan_files(tmp_path, {"app.py": source, "b.py": other})
+    assert any(r.tool.rule_id == "S2" for r in result.evidence.records)  # other findings survive
+
+
+def test_a_rule_that_overflows_leaves_a_marker_and_keeps_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from svalinn.rules import r1_coverage
+
+    def boom(_corpus: object) -> list[object]:
+        raise RecursionError
+
+    monkeypatch.setattr(r1_coverage, "rule_r1", boom)
+    result = scan_files(
+        tmp_path,
+        {
+            "b.py": "from transformers import AutoModel\nAutoModel.from_pretrained('x', trust_remote_code=True)\n"
+        },
+    )
+    assert any(r.tool.rule_id == "S2" for r in result.evidence.records)
+    details = [m.detail for m in result.evidence.incomplete]
+    assert any("rule R1" in d and "recursion limit of" in d for d in details), details
+
+
+def test_r1_does_not_blow_up_on_cyclic_names(tmp_path: Path) -> None:
+    import time
+
+    source = (
+        "import svalinn_probe\nfrom langchain.agents import create_agent\n"
+        "a = [b] * 100\nb = [a] * 100\nc = [a] * 100\n"
+        "create_agent('m', [], middleware=a)\n"
+        + "".join("import openai\nclient = openai.OpenAI()\n" for _ in range(1500))
+    )
+    started = time.monotonic()
+    scan_files(tmp_path, {"app.py": source})
+    assert time.monotonic() - started < 20

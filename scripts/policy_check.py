@@ -367,17 +367,16 @@ def check_rules_dir(rules: Path) -> list[str]:
     problems = []
     for path in sorted(p for p in rules.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
         rel = path.relative_to(rules)
-        if path.name in CODEQL_NAMES or path.suffix in CODEQL_SUFFIXES:
+        suffix = path.suffix.lower()
+        if path.name.lower() in CODEQL_NAMES or suffix in CODEQL_SUFFIXES:
             problems.append(f"N10 [rules] {rel}: a CodeQL pack or query")
             continue
-        if path.suffix not in (".yaml", ".yml", ".py", ".md", ".txt", ".bandit", ".ql", ""):
-            continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        if path.suffix in (".yaml", ".yml") and REGISTRY_ID.search(text):
+        if suffix in (".yaml", ".yml") and REGISTRY_ID.search(text):
             problems.append(f"N10 [rules] {rel}: a registry-style rule id")
-        if path.suffix in (".yaml", ".yml", ".txt", ".md") and REGISTRY_MARKERS.search(text):
+        if REGISTRY_MARKERS.search(text):
             problems.append(f"N10 [rules] {rel}: a Semgrep-registry URL or licence header")
-        if path.suffix in (".yaml", ".yml") and CODEQL_MARKERS.search(text):
+        if suffix in (".yaml", ".yml", ".json", ".semgrep") and CODEQL_MARKERS.search(text):
             problems.append(f"N10 [rules] {rel}: CodeQL query markers")
     return problems
 

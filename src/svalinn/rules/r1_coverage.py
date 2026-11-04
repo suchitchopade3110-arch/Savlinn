@@ -85,6 +85,23 @@ class _Module:
         # name -> every expression assigned / appended / extended into it anywhere in the module
         self.contents: dict[str, list[ast.expr]] = {}
         self._collect()
+        # one pass: which call is an argument of wrap_openai, and what each call is assigned to
+        # (a per-call walk of the module is quadratic on a hostile file)
+        self.wrapped_args: set[int] = set()
+        self.assigned: dict[int, str] = {}
+        for node in ast.walk(src.tree):
+            if isinstance(node, ast.Call) and self.is_probe_call(node, "wrap_openai"):
+                self.wrapped_args.update(id(a) for a in node.args)
+            elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                names = [dotted(t) for t in node.targets if dotted(t)]
+                if names:
+                    self.assigned.setdefault(id(node.value), names[0])
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.value, ast.Call)
+                and dotted(node.target)
+            ):
+                self.assigned.setdefault(id(node.value), dotted(node.target))
 
     def _is_probe_ctor(self, node: ast.expr) -> bool:
         if isinstance(node, ast.Call):
@@ -123,11 +140,21 @@ class _Module:
 
     @staticmethod
     def elements(value: ast.expr) -> list[ast.expr]:
-        if isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            return list(value.elts)
-        if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
-            return [*_Module.elements(value.left), *_Module.elements(value.right)]
-        return [value]
+        """Items of a list display or ``a + b`` chain, iteratively (a hostile file can nest
+        thousands of ``+`` levels)."""
+        out: list[ast.expr] = []
+        stack = [value]
+        budget = 10_000
+        while stack and budget:
+            budget -= 1
+            node = stack.pop()
+            if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+                out.extend(node.elts)
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+                stack.extend([node.right, node.left])
+            else:
+                out.append(node)
+        return out
 
     def is_probe_call(self, call: ast.Call, method: str) -> bool:
         """``probe.<method>(...)`` on a Probe variable, or ``svalinn_probe...<method>(...)``."""
@@ -148,8 +175,16 @@ class _Module:
         return self._search(self.elements(expr), method, depth=4)
 
     def _search(self, items: list[ast.expr], method: str, depth: int) -> bool | None:
+        """Breadth-first over names, each name once (a cycle or a fan-out can't multiply work)."""
         unknown = False
-        for item in items:
+        seen: set[str] = set()
+        queue = list(items)
+        steps = 0
+        while queue:
+            steps += 1
+            if steps > 5_000:
+                return None  # too much to follow: not visible
+            item = queue.pop(0)
             if isinstance(item, ast.Starred):
                 item = item.value
                 if isinstance(item, ast.Call):
@@ -158,16 +193,16 @@ class _Module:
             if isinstance(item, ast.Call):
                 if self.is_probe_call(item, method):
                     return True
-                # any other call inside a list is one middleware instance: provably not ours
             elif dotted(item):
-                inner = self.contents.get(dotted(item))
-                if inner is None or depth <= 0:
+                name = dotted(item)
+                if name in seen:
+                    continue
+                seen.add(name)
+                inner = self.contents.get(name)
+                if inner is None or len(seen) > 50:
                     unknown = True
                     continue
-                found = self._search(inner, method, depth - 1)
-                if found:
-                    return True
-                unknown = unknown or found is None
+                queue.extend(inner)
             else:
                 unknown = True
         return None if unknown else False
@@ -185,25 +220,11 @@ def _wrapped_names(mod: _Module) -> set[str]:
 
 
 def _inside_wrap(mod: _Module, target: ast.Call) -> bool:
-    for node in ast.walk(mod.src.tree):
-        if (
-            isinstance(node, ast.Call)
-            and mod.is_probe_call(node, "wrap_openai")
-            and any(arg is target for arg in node.args)
-        ):
-            return True
-    return False
+    return id(target) in mod.wrapped_args
 
 
 def _assigned_to(mod: _Module, target: ast.Call) -> str:
-    for node in ast.walk(mod.src.tree):
-        if isinstance(node, ast.Assign) and node.value is target:
-            for t in node.targets:
-                if dotted(t):
-                    return dotted(t)
-        if isinstance(node, ast.AnnAssign) and node.value is target and dotted(node.target):
-            return dotted(node.target)
-    return ""
+    return mod.assigned.get(id(target), "")
 
 
 def _client_findings(mod: _Module, wrapped: set[str]) -> list[Finding]:

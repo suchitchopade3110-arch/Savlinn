@@ -55,6 +55,8 @@ RUN_TIMEOUT_S = 2100
 DOCKER_PROBE_TIMEOUT_S = 30
 MAX_CAPTURE_BYTES = 64 * 1024
 STOP_GRACE_S = 10
+#: The engine may write at most this much into /out (it needs ~16 MiB at the very most).
+MAX_OUT_BYTES = 64 * 1024 * 1024
 
 
 class DockerUnavailable(IncompleteError):
@@ -94,6 +96,7 @@ def run_args(spec: RunSpec, docker: str = "docker") -> list[str]:
         "--network", "none",
         "--read-only",
         "--cap-drop", "ALL",
+        "--log-driver", "none",  # the daemon must not keep (unbounded) copies of the output
         "--security-opt", "no-new-privileges",
         "--pids-limit", str(limits.pids),
         "--memory", memory,
@@ -253,6 +256,9 @@ def run_container(docker: Docker, spec: RunSpec) -> RunOutcome:
     out_t.start()
     err_t.start()
     timed_out = False
+    over = threading.Event()
+    watch = threading.Thread(target=_watch_out, args=(spec, docker, proc, over), daemon=True)
+    watch.start()
     try:
         proc.wait(timeout=spec.limits.timeout_s)
     except subprocess.TimeoutExpired:
@@ -270,12 +276,41 @@ def run_container(docker: Docker, spec: RunSpec) -> RunOutcome:
         raise
     out_t.join(5)
     err_t.join(5)
+    over.set()
+    if _out_bytes(spec.out_dir) > MAX_OUT_BYTES:
+        return RunOutcome(-2, False, "the engine wrote more than the output limit", "")
     return RunOutcome(
         None if timed_out else proc.returncode,
         timed_out,
         bytes(err_t.data).decode("utf-8", "replace"),
         bytes(out_t.data).decode("utf-8", "replace"),
     )
+
+
+def _out_bytes(out_dir: Path) -> int:
+    """Bytes the engine has put in /out (top level, no symlink followed)."""
+    total = 0
+    try:
+        with os.scandir(out_dir) as entries:
+            for entry in entries:
+                with contextlib.suppress(OSError):
+                    total += entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return 0
+    return total
+
+
+def _watch_out(
+    spec: RunSpec, docker: Docker, proc: subprocess.Popen[bytes], done: threading.Event
+) -> None:
+    """Kill a scan whose output directory grows past ``MAX_OUT_BYTES``: /out is a bind mount, so
+    the tmpfs cap does not apply to it."""
+    while not done.wait(1.0):
+        if proc.poll() is not None:
+            return
+        if _out_bytes(spec.out_dir) > MAX_OUT_BYTES:
+            _stop(docker, spec.name)
+            return
 
 
 def _stop(docker: Docker, name: str) -> None:
@@ -387,6 +422,12 @@ def _failure(outcome: RunOutcome, limits: Limits) -> tuple[IncompleteReason, str
             f"of {limits.memory_mib} MiB (--memory = --memory-swap; {limits.tmpfs_mib} MiB of it "
             "is the /tmp tmpfs), or something stopped it",
         )
+    if code == -2:
+        return (
+            IncompleteReason.CAP_EXCEEDED,
+            f"the scan container wrote more than {MAX_OUT_BYTES} bytes into its output directory "
+            "and was stopped",
+        )
     if code in (125, 126, 127):
         return (
             IncompleteReason.TOOL_ERROR,
@@ -409,22 +450,24 @@ def scan_in_container(
     repo_path = check_path(repo, "the repository path")
     docker = docker or find_docker()
     image_id = resolve_image(docker, image or DEFAULT_IMAGE_REF)
+    epoch = _source_date_epoch()  # validated before anything is created
     outer = Path(tempfile.mkdtemp(prefix="svalinn-scan-"))  # 0700: only this user can enter
-    out_dir = outer / "out"
-    out_dir.mkdir()
-    # The engine runs as uid 65532, not as this user: it must be able to create its file here.
-    # The 0700 parent keeps every other local user out; the container sees only this directory.
-    out_dir.chmod(0o777)
-    spec = RunSpec(
-        image_id=image_id,
-        repo=repo_path,
-        out_dir=check_path(out_dir, "the scratch output directory"),
-        name=f"svalinn-scan-{uuid.uuid4().hex[:16]}",
-        commit=commit,
-        limits=limits,
-        source_date_epoch=_source_date_epoch(),
-    )
+    previous = _install_term_handler()
     try:
+        out_dir = outer / "out"
+        out_dir.mkdir()
+        # The engine runs as uid 65532, not as this user: it must be able to create its file here.
+        # The 0700 parent keeps every other local user out; the container sees only this directory.
+        out_dir.chmod(0o777)
+        spec = RunSpec(
+            image_id=image_id,
+            repo=repo_path,
+            out_dir=check_path(out_dir, "the scratch output directory"),
+            name=f"svalinn-scan-{uuid.uuid4().hex[:16]}",
+            commit=commit,
+            limits=limits,
+            source_date_epoch=epoch,
+        )
         started = time.monotonic()
         outcome = run_container(docker, spec)
         failed = _failure(outcome, limits)
@@ -463,7 +506,29 @@ def scan_in_container(
             )
         return ScanOutcome(evidence, data, image_id, None, tail, summary)
     finally:
-        _cleanup(outer)
+        _restore_term_handler(previous)
+        _cleanup(outer, docker, image_id)
+
+
+def _install_term_handler() -> object:
+    """SIGTERM (a CI cancel, ``kill``) must stop the container and remove the scratch directory
+    like Ctrl-C does: turn it into KeyboardInterrupt while a scan runs."""
+    import signal
+
+    if threading.current_thread() is not threading.main_thread():
+        return None
+
+    def handler(_signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt
+
+    return signal.signal(signal.SIGTERM, handler)
+
+
+def _restore_term_handler(previous: object) -> None:
+    import signal
+
+    if previous is not None and threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, previous)  # type: ignore[arg-type]
 
 
 def _source_date_epoch() -> str | None:
@@ -483,11 +548,30 @@ def _tail(text: str, limit: int = 300) -> str:
     return one[-limit:]
 
 
-def _cleanup(outer: Path) -> None:
-    """Remove the scratch directory. The engine may have left files owned by its own uid; a
-    directory we can't enter is left in place (it is under a 0700 parent) rather than followed."""
+def _cleanup(outer: Path, docker: Docker | None = None, image_id: str | None = None) -> None:
+    """Remove the scratch directory. Files the engine created belong to uid 65532, which a
+    non-root host user can't delete: ask the same image, running as that uid, to empty the
+    directory, then remove the (now empty) tree."""
     with contextlib.suppress(OSError):
         shutil.rmtree(outer)
-    if outer.exists():
-        with contextlib.suppress(OSError):
-            shutil.rmtree(outer, ignore_errors=True)
+    out = outer / "out"
+    if out.exists() and docker is not None and image_id is not None:
+        with contextlib.suppress(Exception):
+            docker.run(
+                ["run", "--rm", "--pull", "never", "--network", "none", "--cap-drop", "ALL",
+                 "--log-driver", "none", "--user", CONTAINER_USER, "--read-only",
+                 "--mount", f"type=bind,source={out},target=/out",
+                 "--entrypoint", "/usr/bin/python3.11", image_id, "-c", _EMPTY_OUT],
+                120,
+            )  # fmt: skip
+    with contextlib.suppress(OSError):
+        shutil.rmtree(outer, ignore_errors=True)
+
+
+_EMPTY_OUT = (
+    "import os, shutil\n"
+    "for n in os.listdir('/out'):\n"
+    "    p = os.path.join('/out', n)\n"
+    "    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) "
+    "else os.unlink(p)\n"
+)

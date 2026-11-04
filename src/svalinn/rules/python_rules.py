@@ -102,26 +102,28 @@ def resolved(name: str, table: dict[str, str]) -> str:
     return f"{origin}.{rest}" if rest else origin
 
 
-def reference(node: ast.AST, table: dict[str, str]) -> str:
+def reference(node: ast.AST, table: dict[str, str], _depth: int = 0) -> str:
     """The dotted name an expression refers to, seeing through ``__import__("os")``,
     ``importlib.import_module("os")`` and ``getattr(<module>, "name")``: ``getattr(os,
     "system")`` is ``os.system``; a non-constant attribute name gives ``<module>.<dynamic>``.
     ``''`` when the expression is not a name Svalinn can follow."""
+    if _depth > 100:  # a hostile file can chain thousands of attributes
+        return ""
     name = dotted(node)
     if name:
         return resolved(name, table)
     if isinstance(node, ast.Attribute):
-        base = reference(node.value, table)
+        base = reference(node.value, table, _depth + 1)
         return f"{base}.{node.attr}" if base else ""
     if isinstance(node, ast.Call):
-        callee = reference(node.func, table)
+        callee = reference(node.func, table, _depth + 1)
         if callee in IMPORT_CALLS and node.args:
             first = node.args[0]
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 return first.value
             return ""
         if callee == "getattr" and len(node.args) >= 2:
-            base = reference(node.args[0], table)
+            base = reference(node.args[0], table, _depth + 1)
             attr = node.args[1]
             if base:
                 if isinstance(attr, ast.Constant) and isinstance(attr.value, str):

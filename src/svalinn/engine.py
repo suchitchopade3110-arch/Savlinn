@@ -124,6 +124,39 @@ class Budgets:
     deadline_s: float = 1800.0
 
 
+def _run_rule(
+    name: str, rule: Any, corpus: Corpus, markers: list[_Marker], started: float, budgets: Budgets
+) -> list[Finding]:
+    """One rule never takes the scan down: a hostile file that overflows the interpreter's
+    recursion limit (or exhausts memory) in a rule costs that rule's findings, is reported as an
+    INCOMPLETE marker naming the limit, and the other rules' findings survive. The scan
+    deadline is checked between rules."""
+    if time.monotonic() - started > budgets.deadline_s:
+        markers.append(
+            _Marker("svalinn-rules", "CAP_EXCEEDED",
+                    f"the scan deadline of {budgets.deadline_s:.0f}s passed before rule {name} ran")
+        )  # fmt: skip
+        return []
+    try:
+        result: list[Finding] = rule(corpus)
+        return result
+    except (RecursionError, MemoryError) as exc:
+        limit = (
+            f"the interpreter recursion limit of {sys.getrecursionlimit()}"
+            if isinstance(exc, RecursionError)
+            else f"the memory limit of {MEMORY_LIMIT} bytes"
+        )
+        markers.append(
+            _Marker("svalinn-rules", "CAP_EXCEEDED",
+                    f"rule {name} hit {limit} on a deeply nested or huge file; its findings are missing")
+        )  # fmt: skip
+    except Exception as exc:
+        markers.append(
+            _Marker("svalinn-rules", "OTHER", f"rule {name} failed ({type(exc).__name__}); its findings are missing")
+        )  # fmt: skip
+    return []
+
+
 def _is_python_script(data: bytes) -> bool:
     first = data.split(b"\n", 1)[0]
     return first.startswith(b"#!") and b"python" in first.lower()
@@ -447,11 +480,14 @@ def scan(
         )  # fmt: skip
 
     findings: list[Finding] = []
-    findings += config_rules.rule_s1(corpus)
-    findings += python_rules.rule_s2(corpus)
-    findings += python_rules.rule_s4(corpus)
-    findings += r1_coverage.rule_r1(corpus)
-    findings += config_rules.rule_sx(corpus)
+    for rule_name, rule in (
+        ("S1", config_rules.rule_s1),
+        ("S2", python_rules.rule_s2),
+        ("S4", python_rules.rule_s4),
+        ("R1", r1_coverage.rule_r1),
+        ("SX", config_rules.rule_sx),
+    ):
+        findings += _run_rule(rule_name, rule, corpus, markers, started, budgets)
 
     def remaining() -> int:
         return max(30, int(budgets.deadline_s - (time.monotonic() - started)))

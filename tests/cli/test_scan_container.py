@@ -108,6 +108,7 @@ def test_run_args_carry_every_hardening_flag(tmp_path: Path) -> None:
     assert _flag(args, "--security-opt") == "no-new-privileges"
     assert _flag(args, "--user") == container.CONTAINER_USER
     assert _flag(args, "--pull") == "never"
+    assert _flag(args, "--log-driver") == "none"  # no unbounded daemon-side copy of the output
     assert int(_flag(args, "--pids-limit")) > 0
     memory = _flag(args, "--memory")
     assert memory == _flag(args, "--memory-swap")  # no swap: the cap is the cap
@@ -476,3 +477,27 @@ def test_scan_with_a_missing_container_runtime_never_imports_the_engine_in_proce
 
 def test_incomplete_error_is_not_a_usage_error() -> None:
     assert not issubclass(IncompleteError, UsageError)
+
+
+def test_a_bad_source_date_epoch_leaves_no_scratch_directory(
+    fake: Path, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "scratch"))
+    (tmp_path / "scratch").mkdir()
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "abc")
+    code, _ = scan_cli(repo, tmp_path / "out")
+    assert code == ExitCode.USAGE_ERROR
+    assert list((tmp_path / "scratch").iterdir()) == []
+
+
+@pytest.mark.control("svalinn.container._out_bytes", disabled=lambda _d: 0)
+def test_an_engine_that_floods_its_output_directory_is_stopped(
+    fake: Path, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(container, "MAX_OUT_BYTES", 1000)
+    monkeypatch.setenv("FAKE_MODE", "bigout")
+    code, output = scan_cli(repo, tmp_path / "out")
+    assert code == ExitCode.INCOMPLETE
+    assert "bytes into its output directory" in output
