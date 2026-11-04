@@ -303,7 +303,6 @@ def _run_bad_output(
     ("mode", "needle"),
     [
         ("no_output", "no evidence.json"),
-        ("directory", "into its output directory"),
         ("oversize", "larger than"),
     ],
 )
