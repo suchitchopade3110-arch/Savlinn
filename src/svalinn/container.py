@@ -366,6 +366,7 @@ class ScanOutcome:
     image_id: str
     failure: str | None = None  # why it is INCOMPLETE, naming the cap, when evidence is a marker
     stderr_tail: str = ""
+    summary: str = ""  # the engine's one-line summary (counts, budget use, peak memory)
 
 
 def _failure(outcome: RunOutcome, limits: Limits) -> tuple[IncompleteReason, str] | None:
@@ -428,6 +429,7 @@ def scan_in_container(
         outcome = run_container(docker, spec)
         failed = _failure(outcome, limits)
         tail = _tail(outcome.stderr or outcome.stdout)
+        summary = _tail(outcome.stdout, 600)
         if failed is not None and outcome.returncode == 3:
             # The engine's own INCOMPLETE: it wrote evidence whose markers name what was hit
             # (a cap, a tool failure) next to whatever it did find. Use that if it is valid.
@@ -440,6 +442,7 @@ def scan_in_container(
                     image_id,
                     f"the engine reported an incomplete scan: {marker}",
                     tail,
+                    summary,
                 )
         if failed is not None:
             reason, detail = failed
@@ -458,7 +461,7 @@ def scan_in_container(
                 detail,
                 tail,
             )
-        return ScanOutcome(evidence, data, image_id, None, tail)
+        return ScanOutcome(evidence, data, image_id, None, tail, summary)
     finally:
         _cleanup(outer)
 

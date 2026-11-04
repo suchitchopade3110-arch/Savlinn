@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: image image-test policy-check bench-static install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -91,3 +91,13 @@ policy-check:
 	  echo "policy-check: no local image $(IMAGE): checking the lock files only (make image first)"; \
 	  $(PY) scripts/policy_check.py --no-image; \
 	fi
+
+# M3-B / F9 (N5, M3.9): ~100 kLOC repo in < 5 min and a large real AI repo under the 16 MiB Python
+# budget and the 10 GiB RLIMIT_AS, through the real container path; results in
+# docs/peakskill/facts/M3-bench-static.md. Fetches pinned commits (network). `bench-static-light`
+# is the small CI repo (does not rewrite the results file).
+bench-static: image
+	$(PY) scripts/bench_static.py
+
+bench-static-light: image
+	$(PY) scripts/bench_static.py --light

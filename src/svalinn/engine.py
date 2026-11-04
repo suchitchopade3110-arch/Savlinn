@@ -244,6 +244,7 @@ def _build_corpus(
                 corpus.unsupported.append(item.path)
             else:
                 corpus.unparsed_python.append(item.path)
+    corpus.budget_use = {"python_bytes": python_bytes, "structured_bytes": structured_bytes}
     # torch pins (lock files, requirements, pyproject) for the B614 downgrade
     versions, problems = find_torch_versions(walked.files, read)
     corpus.lock_versions["torch"] = versions
@@ -544,6 +545,8 @@ def scan(
         "markers": len(markers),
         "symlinks": walked.skipped_count("symlink"),
         "archives": walked.skipped_count("archive"),
+        "python_bytes": corpus.budget_use.get("python_bytes", 0),
+        "structured_bytes": corpus.budget_use.get("structured_bytes", 0),
     }
     return ScanResult(evidence, serialise(evidence), counts)
 
@@ -574,6 +577,19 @@ def _limit_memory() -> None:
             resource.setrlimit(resource.RLIMIT_AS, (wanted, hard))
     except (ImportError, ValueError, OSError):
         pass
+
+
+def _peak_mib() -> str:
+    """Peak resident memory of this process and of its largest child (Semgrep), for the
+    benchmark (M3.9) and for choosing the container's memory limit."""
+    try:
+        import resource
+
+        own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        child = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024
+    except (ImportError, OSError):
+        return "unknown"
+    return f"engine {own} MiB, largest tool {child} MiB"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -612,7 +628,9 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     print(
         f"scanned {result.counts['files']} files; {result.counts['findings']} findings; "
-        f"{result.counts['markers']} incomplete markers; pinned tools {PINNED}"
+        f"{result.counts['markers']} incomplete markers; pinned tools {PINNED}; "
+        f"python source {result.counts['python_bytes']} of {Budgets().max_python_bytes} bytes; "
+        f"peak memory {_peak_mib()}"
     )
     return 3 if result.incomplete else 0
 
