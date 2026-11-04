@@ -21,6 +21,7 @@ from typing import Any
 
 from svalinn.canary import detect as detector
 from svalinn.core.canonical import digest
+from svalinn.core.escape import strip_controls
 from svalinn.core.evidence import Channel
 
 KNOWN_ADAPTER_REASONS = frozenset(
@@ -129,7 +130,10 @@ def _dedupe(items: list[str]) -> list[str]:
 
 
 def _excerpt(text: str) -> tuple[str, str]:
-    return text[:EXCERPT_CHARS], hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+    """A short excerpt with escape sequences and control characters removed (the text came
+    from the app under test), and the SHA-256 of the full text it was cut from."""
+    shown = strip_controls(text[: EXCERPT_CHARS * 2])[:EXCERPT_CHARS]
+    return shown, hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
 def judge_iteration(plan: dict[str, Any], record: dict[str, Any], kind: str) -> IterationResult:

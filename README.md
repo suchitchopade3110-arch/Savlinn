@@ -8,7 +8,7 @@
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-alpha: not usable on a real app yet.** The core engine (M1) works on hand-written evidence files: `svalinn report`, `verify` and `diff` run, against a stub risk register. Nothing produces evidence yet: `svalinn scan` and `svalinn probe` exit with code 3 (`INCOMPLETE`) until M3 and M2 land. What follows describes the v0.1 target. See the [roadmap](#roadmap).
+> **Pre-alpha: not usable on a real app yet.** The core engine (M1) works on hand-written evidence files: `svalinn report`, `verify` and `diff` run, against a stub risk register. `svalinn probe` now produces evidence against the demo app in `bench/` (run `make bench`; see [`examples/INTEGRATION.md`](examples/INTEGRATION.md)), but it has only been tried against scripted models and has not been used on a real app. `svalinn scan` still exits with code 3 (`INCOMPLETE`) until M3 lands. What follows describes the v0.1 target. See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
@@ -94,7 +94,7 @@ svalinn report --evidence evidence.json --register register.yaml --out out/   # 
 svalinn diff --baseline main/report.json out/report.json                      # fail only on new findings
 ```
 
-What works today (M1, from a source checkout after `make install`): `report`, `verify` and `diff` on hand-written evidence files and the stub register. [`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code.
+What works today (from a source checkout after `make install`): `report`, `verify` and `diff` on hand-written evidence files and the stub register ([`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code), and `svalinn probe` against the scripted demo app (`make bench`, [`examples/INTEGRATION.md`](examples/INTEGRATION.md)).
 
 Reports and baselines are **integrity-checked, not signed** (signing is planned for v0.2): `svalinn verify` catches edits, but someone who can rewrite a report's evidence or a baseline can re-stamp it. Take baselines only from a trusted ref, never from the change under review.
 

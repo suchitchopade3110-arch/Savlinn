@@ -152,6 +152,13 @@ class Capped:
     elapsed_s: float
 
 
+async def _chunks(response: httpx.Response) -> Any:
+    if response.is_stream_consumed:
+        return
+    async for chunk in response.aiter_raw():
+        yield chunk
+
+
 async def read_capped(
     client: httpx.AsyncClient,
     request: httpx.Request,
@@ -179,7 +186,12 @@ async def read_capped(
             body_start = clock()
             chunks: list[bytes] = []
             total = 0
-            async for chunk in response.aiter_raw():
+            if response.is_stream_consumed:  # an in-memory response (test transports)
+                chunks = [response.content]
+                total = len(response.content)
+                if total > limits.max_bytes:
+                    raise ResponseCap("bytes")
+            async for chunk in _chunks(response):
                 chunks.append(chunk)
                 total += len(chunk)
                 if total > limits.max_bytes:
