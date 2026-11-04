@@ -2,13 +2,13 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M2-A detector + adapter**, gate passed with R1 accepted for M2-A by Suchit (2026-11-04); PR #4 merged 2026-11-04. Current assignment: **M2-B** (`goals/M2B-probe-harness.md`, branch `peakskill/m2b-probe-harness`).
+- Current milestone: **M3-A static engine** (`goals/M3A-static-engine.md`, branch `peakskill/m3a-static-engine`) · Pass: 0 · Last verified commit: M2-B merged in PR #5 (`46a1a72`); lead re-ran `make check` (1030), `make meta` (273) and `make bench` (BENCH OK) on it, 2026-11-04
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
-- M2-B progress: M2.5–M2.10 built on `peakskill/m2b-probe-harness` (draft PR #5); D1–D10, D12 Verified, D3 Verified for the controlled mock only, D11 Untested (no Ollama), D13 local green / CI result in the gate table, D14 both independent reviews and re-checks done. Waiting for Suchit: merge, R1 (still open for hosted endpoints), the resolver question, D11 recording.
-- Next task: **M3** static scanner after M2-B merges (M3.6 owns the R1 static check). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
+- Next task: **M3-A** via `HANDOVER.md`; then **M3-B** (M3.6–M3.7: linking + R1 static check, hardened image, egress, speed; goal to be written). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -59,7 +59,7 @@ Gate: independent review + security review (T1, T3, T5, T20, T24, T25). **Demo m
 ## M3 — Static scanner (≈4 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M3.1 | Walker + parser caps (T6–T10) | Hostile-repo fixtures: no symlink content in output; bombs/caps → INCOMPLETE within limit; archives ignored; the walker's file-size cap applies before files reach Semgrep (explicit targets bypass `--max-target-bytes`, M0.4 F1.11); any Semgrep JSON `errors` entry → INCOMPLETE | `pytest tests/security/test_walker.py test_parsers.py test_caps.py` |
+| M3.1 | (goal: `goals/M3A-static-engine.md` for M3.1–M3.5) Walker + parser caps (T6–T10) | Hostile-repo fixtures: no symlink content in output; bombs/caps → INCOMPLETE within limit; archives ignored; the walker's file-size cap applies before files reach Semgrep (explicit targets bypass `--max-target-bytes`, M0.4 F1.11); any Semgrep JSON `errors` entry → INCOMPLETE | `pytest tests/security/test_walker.py test_parsers.py test_caps.py` |
 | M3.2 | Detectors per path + notebooks + dynamic-loader withholding | Correct profile on 10 dev-corpus repos (hand-checked table committed) | `pytest tests/detectors` |
 | M3.3 | Rules S1a, S1b, S2, S3, S4, SX with fix text | Each: ≥5 positive + ≥5 negative fixtures; S2 revision-pinned case downgraded; S4 gate absence reported as uncertain | `pytest tests/rules` |
 | M3.4 | Version-aware Bandit ingestion (B614 torch ≥ 2.6 filter, B615, B301) | torch 2.6 lockfile fixture downgrades B614 to note (never drops it) unless `weights_only=False`, `pickle_module=` or `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` is present; Bandit run with `--ini <ours>`; capped at LIKELY_FAILURE (M0.4 F2, F3) | `pytest tests/rules/test_bandit_ingest.py` |

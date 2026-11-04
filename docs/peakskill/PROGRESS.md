@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-04 (M2-B built and reviewed; draft PR #5 awaiting Suchit).
+Last updated: 2026-11-04 (M2 merged; M3-A assigned).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -16,20 +16,21 @@ Last updated: 2026-11-04 (M2-B built and reviewed; draft PR #5 awaiting Suchit).
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
-- **M2-A** gate passed; PR #4 merged by Suchit 2026-11-04. Suchit accepted R1 for M2-A and the five smaller assumptions on 2026-11-04.
+- **M3-A** static engine (M3.1–M3.5) plus two M2-B carry-overs: goal `goals/M3A-static-engine.md`, handed over via `HANDOVER.md` (branch `peakskill/m3a-static-engine`).
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. **M3** static scanner (after M2-B merges). ~~M2-B probe harness end to end (M2.5–M2.10): goal `goals/M2B-probe-harness.md`, handed over via `HANDOVER.md` (current assignment). Covers the R1 request count, discovery iteration, plan fields, `channels_observed`, bench and the integration guide.
-2. M0.3 register YAML (needs the workbook export re-attached).
-3. M0.5 course permission (Suchit).
+1. **M3-B**: static ↔ probe linking + R1 static check (M3.6), hardened image, egress test, policy checks, speed benchmark (M3.7). Goal to be written after M3-A merges.
+2. Suchit: run `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
+3. M0.3 register YAML (needs the workbook export re-attached).
+4. M0.5 course permission (Suchit).
 
-## Questions for Suchit (from M2-B)
-1. **Merge PR #5?** *Recommendation: yes, after CI is green.*
-2. **R1:** narrowed for a counted endpoint, still open for hosted providers. *Recommendation: keep it a release blocker until M3.6 (static check) lands.*
-3. **Resolver:** a confirmed leak in complete runs of a probe shows INCOMPLETE if another run of that probe was incomplete (INCOMPLETE wins). Letting FAILURE_OBSERVED win would change the resolver hash. *Recommendation: change it in M3, since a confirmed leak should not be hidden.*
-4. **D11:** run `make probe-real` against a local Ollama and commit the recording. *Recommendation: a small instruct model, one run, `BENCH_REAL_SEED` fixed.*
-5. **Adapter follow-up (M3):** `wrap_openai` plus `langchain_middleware()` records every call twice. *Recommendation: de-duplicate in the adapter.*
+## Questions for Suchit (from M2-B) — answered 2026-11-04
+1. **Answered: merged 2026-11-04.** **Merge PR #5?** *Recommendation: yes, after CI is green.*
+2. **Answered: kept as release blocker until M3.6.** **R1:** narrowed for a counted endpoint, still open for hosted providers. *Recommendation: keep it a release blocker until M3.6 (static check) lands.*
+3. **Answered: FAILURE_OBSERVED wins, row flagged incomplete, exit stays 3 (M3-A Step 1).** **Resolver:** a confirmed leak in complete runs of a probe shows INCOMPLETE if another run of that probe was incomplete (INCOMPLETE wins). Letting FAILURE_OBSERVED win would change the resolver hash. *Recommendation: change it in M3, since a confirmed leak should not be hidden.*
+4. **Open, Suchit's action.** **D11:** run `make probe-real` against a local Ollama and commit the recording. *Recommendation: a small instruct model, one run, `BENCH_REAL_SEED` fixed.*
+5. **Answered: de-duplicate (M3-A Step 2).** **Adapter follow-up (M3):** `wrap_openai` plus `langchain_middleware()` records every call twice. *Recommendation: de-duplicate in the adapter.*
 
 ## Plan changes from M0.4 (DECISIONS 2026-11-01, "M0.4 tool facts")
 1. Semgrep gets an explicit, pre-filtered, size-checked file list, never a directory; any JSON `errors` entry → INCOMPLETE (M3.1, M3.5).

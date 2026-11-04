@@ -6,13 +6,13 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `docs/peakskill/goals/M2B-probe-harness.md` |
-| Milestone | M2, second half (M2-B): prober, probe library, raw store, hostile-LLM mock, bench, integration (M2.5–M2.10) |
-| Branch | `peakskill/m2b-probe-harness` |
-| Gate | Independent design review + independent security review (T3, T5, T20, T25, R1 narrowing) |
+| Goal file | `docs/peakskill/goals/M3A-static-engine.md` |
+| Milestone | M3, first half (M3-A): walker, parsers, detectors, rules S1a–SX, Bandit, suppressions (M3.1–M3.5) + two M2-B carry-overs |
+| Branch | `peakskill/m3a-static-engine` |
+| Gate | Independent design review + independent security review (T6–T10, T12) |
 | Assigned | 2026-11-04 |
 
-Previous: M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
+Previous: M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 
 ## Copy-paste prompt
 
