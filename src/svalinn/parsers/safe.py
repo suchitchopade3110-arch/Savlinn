@@ -94,9 +94,14 @@ def _check_events(text: str, limits: ParseLimits) -> None:
             if depth > limits.max_depth:
                 raise ParseLimit("cap_depth", f"YAML nested deeper than {limits.max_depth}")
             if aliases > limits.max_aliases or anchors > limits.max_anchors:
-                raise ParseLimit("cap_aliases", "YAML has too many anchors or aliases")
+                raise ParseLimit(
+                    "cap_aliases",
+                    f"YAML has more than {limits.max_aliases} aliases or {limits.max_anchors} anchors",
+                )
             if documents > limits.max_documents:
-                raise ParseLimit("cap_documents", "YAML has too many documents")
+                raise ParseLimit(
+                    "cap_documents", f"YAML has more than {limits.max_documents} documents"
+                )
     except yaml.YAMLError:
         raise ParseLimit("bad_syntax", "YAML syntax error") from None
 
@@ -113,12 +118,18 @@ def load_yaml_all(data: bytes, limits: ParseLimits = DEFAULT, what: str = "YAML"
             node = loader.get_node()
             total += _expanded_size(node, limits.max_nodes, memo)
             if total > limits.max_nodes:
-                raise ParseLimit("cap_expansion", "YAML expands to too many nodes (alias bomb)")
+                raise ParseLimit(
+                    "cap_expansion",
+                    f"YAML expands to more than {limits.max_nodes} nodes (alias bomb)",
+                )
             out.append(loader.construct_document(node))
     except yaml.YAMLError:
         raise ParseLimit("bad_syntax", "YAML syntax error") from None
     except RecursionError:
-        raise ParseLimit("cap_depth", "YAML is nested too deeply") from None
+        raise ParseLimit(
+            "cap_depth",
+            f"YAML is nested deeper than the interpreter limit (cap {limits.max_depth} levels)",
+        ) from None
     finally:
         loader.dispose()
     return out
@@ -198,7 +209,10 @@ def load_json(
     try:
         return json.loads(text)
     except RecursionError:
-        raise ParseLimit("cap_depth", f"{what} is nested too deeply") from None
+        raise ParseLimit(
+            "cap_depth",
+            f"{what} is nested deeper than the interpreter limit (cap {limits.max_depth} levels)",
+        ) from None
     except (ValueError, OverflowError):
         raise ParseLimit("bad_syntax", f"{what} is not valid JSON") from None
 
@@ -209,7 +223,10 @@ def load_toml(data: bytes, limits: ParseLimits = DEFAULT, what: str = "TOML") ->
     try:
         return tomllib.loads(text)
     except RecursionError:
-        raise ParseLimit("cap_depth", f"{what} is nested too deeply") from None
+        raise ParseLimit(
+            "cap_depth",
+            f"{what} is nested deeper than the interpreter limit (cap {limits.max_depth} levels)",
+        ) from None
     except (tomllib.TOMLDecodeError, ValueError, OverflowError):
         raise ParseLimit(
             "bad_syntax", f"{what} is not valid TOML (or has a number too large)"

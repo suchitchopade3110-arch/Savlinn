@@ -131,7 +131,8 @@ def test_a_registry_rule_or_codeql_query_fails_the_check(
     tmp_path: Path, name: str, text: str
 ) -> None:
     found = pc.check_rules_dir(rules_dir(tmp_path, name, text))
-    assert found and all("N10" in p for p in found), found
+    assert found
+    assert all("N10" in p for p in found), found
 
 
 def test_our_own_rule_ids_are_not_flagged(tmp_path: Path) -> None:
