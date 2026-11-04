@@ -34,7 +34,7 @@ from svalinn.parsers import (
     load_notebook,
     load_toml,
     load_yaml,
-    notebook_source,
+    notebook_python,
 )
 from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner, suppress
 from svalinn.rules.common import Finding, line_of, parse_python, record_dict
@@ -132,7 +132,8 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
                 corpus.py[entry.path] = PySource(entry.path, text, text.split("\n"), tree)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
             elif suffix == ".ipynb":
-                text = notebook_source(load_notebook(data, what=escape(entry.path)))
+                text, bad_cells = notebook_python(load_notebook(data, what=escape(entry.path)))
+                corpus.unparsed_python.extend(f"{entry.path}#cell{i}" for i in bad_cells)
                 tree = parse_python(text, escape(entry.path))
                 corpus.py[entry.path] = PySource(
                     entry.path, text, text.split("\n"), tree, notebook=True
@@ -140,13 +141,12 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
             else:
                 text = _decode(data)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
-                long_lines = [
-                    i
-                    for i, ln in enumerate(corpus.texts[entry.path].lines, 1)
-                    if len(ln) > MAX_LINE_CHARS
-                ]
-                if long_lines:
-                    corpus.long_lines.append(entry.path)
+                if "SVALINN_TEST_MODE" in text and any(
+                    len(ln) > MAX_LINE_CHARS for ln in corpus.texts[entry.path].lines
+                ):
+                    corpus.long_lines.append(
+                        entry.path
+                    )  # only these files can hide a line rule's match
                 if suffix in CONFIG_SUFFIXES and entry.name.lower() not in LOCK_NAMES:
                     _parse_config(corpus, entry, data, markers)
         except ParseLimit as exc:

@@ -218,6 +218,8 @@ def scan_source(tree: ast.Module) -> tuple[dict[str, int], set[str]]:
             if _matches(module, prefixes):
                 found.setdefault(capability, line)
     for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "code_interpreter":
+            found.setdefault("code_execution", node.lineno)
         if isinstance(node, ast.Call):
             name = dotted(node.func)
             last = name.rsplit(".", 1)[-1]

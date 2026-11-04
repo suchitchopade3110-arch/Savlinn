@@ -27,12 +27,10 @@ def pack_files() -> list[Path]:
     return [seen[key] for key in sorted(seen)]
 
 
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()  # parse-ok: our own package data
+
+
 def rule_pack_digest() -> str:
-    entries = [
-        [
-            str(p.relative_to(ROOT)),
-            hashlib.sha256(p.read_bytes()).hexdigest(),
-        ]  # parse-ok: package data
-        for p in pack_files()
-    ]
+    entries = [[str(p.relative_to(ROOT)), _sha(p)] for p in pack_files()]
     return digest({"files": entries, "tools": dict(sorted(PINNED.items()))})

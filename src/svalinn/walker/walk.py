@@ -37,7 +37,7 @@ ARCHIVE_SUFFIXES = frozenset(
 SCAN_SUFFIXES = frozenset(
     {
         ".py", ".pyi", ".ipynb", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".cfg", ".ini",
-        ".txt", ".lock", ".env", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".md", ".sh",
+        ".lock", ".env", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".sh", ".txt", ".md",
         ".dockerfile", ".conf", ".properties",
     }
 )  # fmt: skip
@@ -125,6 +125,13 @@ def escape(path: str, limit: int = 200) -> str:
     """A path made safe to print or store: control characters and non-printables escaped."""
     text = path.encode("unicode_escape", "backslashreplace").decode("ascii")
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _must_read(name: str) -> bool:
+    """Files whose content a rule, detector or version check needs: too large is INCOMPLETE."""
+    lower = name.lower()
+    suffix = os.path.splitext(lower)[1]
+    return suffix not in (".txt", ".md") or lower.startswith("requirements")
 
 
 def is_scannable(name: str) -> bool:
@@ -308,9 +315,10 @@ def _file(rel: str, name: str, info: os.stat_result, state: _State) -> None:
         return
     if info.st_size > limits.max_file_bytes:
         result.skipped.append(Skipped(rel, "too_large"))
-        result.incomplete.append(
-            Incomplete(rel, "cap_file_bytes", f"{info.st_size} bytes > {limits.max_file_bytes}")
-        )
+        if _must_read(name):  # a log or a doc that is too big hides no rule's input
+            result.incomplete.append(
+                Incomplete(rel, "cap_file_bytes", f"{info.st_size} bytes > {limits.max_file_bytes}")
+            )
         return
     if result.total_bytes + info.st_size > limits.max_total_bytes:
         state.stop(rel, "cap_total_bytes", f"more than {limits.max_total_bytes} bytes to scan")

@@ -69,7 +69,7 @@ def test_no_in_repo_ignore_file_changes_the_file_list(tmp_path: Path) -> None:
     after = walk(root).paths
     assert before == ["a.py", "app.py", "tests/t.py", "vendor/v.py"]
     # `.bandit` is listed (it is read as data for the suppression count); it hides nothing
-    assert [p for p in after if p != ".bandit"] == before
+    assert [p for p in after if p not in (".bandit", ".gitignore", ".semgrepignore")] == before
 
 
 def test_a_file_replaced_by_a_symlink_after_the_walk_is_refused(tmp_path: Path) -> None:

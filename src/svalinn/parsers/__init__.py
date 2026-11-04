@@ -5,7 +5,7 @@ through these and nothing else: never ``yaml.load``, raw ``json.load``/``json.lo
 A cap hit raises ``ParseLimit``; the engine turns it into an INCOMPLETE marker with the path.
 """
 
-from svalinn.parsers.notebook import load_notebook, notebook_source
+from svalinn.parsers.notebook import load_notebook, notebook_python, notebook_source
 from svalinn.parsers.requirements import Requirement, parse_requirements
 from svalinn.parsers.safe import ParseLimit, load_json, load_toml, load_yaml, load_yaml_all
 
@@ -17,6 +17,7 @@ __all__ = [
     "load_toml",
     "load_yaml",
     "load_yaml_all",
+    "notebook_python",
     "notebook_source",
     "parse_requirements",
 ]

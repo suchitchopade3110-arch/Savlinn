@@ -47,10 +47,31 @@ def notebook_source(cells: list[tuple[int, str]]) -> str:
     return "\n".join(_magic_safe(source) for _index, source in cells) + "\n"
 
 
+def notebook_python(cells: list[tuple[int, str]]) -> tuple[str, list[int]]:
+    """Like ``notebook_source`` but a code cell that is not Python (placeholders such as
+    ``<your-api-key>``, shell cells) is replaced by blank lines of the same count, and its index
+    is returned. Line numbers of the other cells are unchanged."""
+    import ast
+
+    parts: list[str] = []
+    bad: list[int] = []
+    for index, source in cells:
+        text = _magic_safe(source)
+        try:
+            ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            bad.append(index)
+            text = "\n".join("" for _ in source.split("\n"))
+        parts.append(text)
+    return "\n".join(parts) + "\n", bad
+
+
 def _magic_safe(source: str) -> str:
     """Comment out IPython magics and shell escapes so ``ast`` can parse the cell. The line
     count is unchanged."""
     lines = []
+    if source.lstrip().startswith("%%") and not source.lstrip().startswith("%%python"):
+        return "\n".join("# " + line for line in source.split("\n"))  # a whole-cell magic
     for line in source.split("\n"):
         stripped = line.lstrip()
         lines.append("# " + line if stripped.startswith(("%", "!", "?")) else line)
