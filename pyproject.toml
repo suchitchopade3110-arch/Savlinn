@@ -108,6 +108,7 @@ extra-standard-library = ["tomllib"]
 "scripts/facts/**" = ["S603", "S607", "S310"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
 "tests/cli/test_integration_guide.py" = ["PT018"]
+"tests/core/test_resolver.py" = ["PT018"]
 "tests/prober/**" = ["PT018", "E402"]
 "tests/hostile_server.py" = ["PT018", "E402"]
 "tests/prober_support.py" = ["PT018", "E402"]

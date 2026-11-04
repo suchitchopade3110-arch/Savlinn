@@ -49,6 +49,8 @@ class RowLike(Protocol):
     def reasons(self) -> tuple[str, ...]: ...
     @property
     def contradicted(self) -> bool: ...
+    @property
+    def incomplete(self) -> bool: ...
 
 
 class ReasonCode(StrEnum):
@@ -111,7 +113,7 @@ def decide(
     ]
     failed: list[GateReason] = []
     for row in sorted(rows, key=lambda r: r.risk_id):
-        if row.status is Status.INCOMPLETE:
+        if row.status is Status.INCOMPLETE or row.incomplete:
             detail = "; ".join(row.reasons) if row.reasons else "see sub-controls"
             incomplete.append(
                 GateReason(

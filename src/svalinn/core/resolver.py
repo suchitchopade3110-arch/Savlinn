@@ -108,10 +108,12 @@ TABLE: Mapping[tuple[Kind, Polarity, Maturity], Status] = MappingProxyType(
     }
 )
 
-#: Worst first (goal item 2). FEATURE_NOT_DETECTED is risk-level and not ranked.
+#: Worst first (M3-A item 1a: a confirmed failure outranks INCOMPLETE at row level; the row
+#: then carries ``incomplete=True`` and the run still exits 3). FEATURE_NOT_DETECTED is
+#: risk-level and not ranked.
 WORST_FIRST: tuple[Status, ...] = (
-    S.INCOMPLETE,
     S.FAILURE_OBSERVED,
+    S.INCOMPLETE,
     S.LIKELY_FAILURE,
     S.STALE,
     S.NOT_ASSESSED,
@@ -122,7 +124,8 @@ WORST_FIRST: tuple[Status, ...] = (
 _RANK = {status: i for i, status in enumerate(WORST_FIRST)}
 
 RULES_VERSION = (
-    "svalinn.resolver/v4: unlisted-combinations-incomplete; maturity-cap; "
+    "svalinn.resolver/v5: failure-outranks-incomplete-with-flag; "
+    "unlisted-combinations-incomplete; maturity-cap; "
     "experimental-and-external-never-good-statuses; capped-evidence-contributes-nothing; "
     "experimental-detectors-no-applicability; "
     "stale-dropped-then-STALE-if-only-stale; risk=worst-subcontrol; "
@@ -177,20 +180,30 @@ def record_status(record: Evidence) -> Status:
     return TABLE[(record.kind, record.polarity, record.maturity)]
 
 
-def record_problems(record: Evidence) -> tuple[str, ...]:
-    """Reasons this record makes its sub-control or risk INCOMPLETE."""
-    problems = []
+def invalid_combination(record: Evidence) -> tuple[str, ...]:
+    """The record's kind x polarity is not a valid pair: it supports no status at all."""
     if record_status(record) is S.INCOMPLETE:
-        problems.append(
+        return (
             f"evidence {record.id[:12]}: {record.kind.value} x {record.polarity.value} "
-            "is not a valid combination"
+            "is not a valid combination",
         )
+    return ()
+
+
+def count_mismatch(record: Evidence) -> tuple[str, ...]:
+    """A probe whose run count differs from the declared count: the record keeps what it
+    observed (a confirmed failure stays a failure) but the row is flagged incomplete."""
     if record.probe is not None and record.probe.n != record.probe.n_declared:
-        problems.append(
+        return (
             f"evidence {record.id[:12]}: probe ran {record.probe.n} of "
-            f"{record.probe.n_declared} declared runs"
+            f"{record.probe.n_declared} declared runs",
         )
-    return tuple(problems)
+    return ()
+
+
+def record_problems(record: Evidence) -> tuple[str, ...]:
+    """Reasons this record makes its sub-control or risk INCOMPLETE (or flags it incomplete)."""
+    return invalid_combination(record) + count_mismatch(record)
 
 
 def marker_text(marker: IncompleteMarker) -> str:
@@ -204,6 +217,7 @@ class SubcontrolResult:
     evidence_ids: tuple[str, ...]
     stale_evidence_ids: tuple[str, ...]
     reasons: tuple[str, ...]
+    incomplete: bool = False  # an INCOMPLETE contribution exists, even if a failure outranks it
 
 
 @dataclass(frozen=True)
@@ -217,6 +231,7 @@ class RiskResult:
     channels_observed: tuple[str, ...]
     suppressions: int
     reasons: tuple[str, ...]
+    incomplete: bool = False
 
     @property
     def enforcement_observed(self) -> int:
@@ -252,19 +267,26 @@ def resolve_risk(
         statuses: list[Status] = []
         reasons: list[str] = []
         capped_seen = False
+        sc_incomplete = False
         for record in sc_cur:
             problems = record_problems(record)
+            invalid = invalid_combination(record)
             if not problems and is_capped(record):
                 # Heuristic evidence that found "nothing" proves nothing: it must not lower a
                 # good status that evaluated evidence earned (worst-wins would let NOT_ASSESSED
                 # win), so it contributes no status at all.
                 capped_seen = True
                 continue
-            statuses.append(S.INCOMPLETE if problems else record_status(record))
+            if not invalid:
+                statuses.append(record_status(record))
+            if problems:
+                statuses.append(S.INCOMPLETE)
+            sc_incomplete = sc_incomplete or bool(problems)
             reasons.extend(problems)
         for marker in mine:
             if marker.subcontrol_id in (None, sc.id):
                 statuses.append(S.INCOMPLETE)
+                sc_incomplete = True
                 reasons.append(marker_text(marker))
         if statuses:
             status = worst(statuses)
@@ -281,22 +303,28 @@ def resolve_risk(
                 evidence_ids=tuple(r.id for r in sc_cur),
                 stale_evidence_ids=tuple(r.id for r in sc_old),
                 reasons=tuple(sorted(set(reasons))),
+                incomplete=sc_incomplete or status is S.INCOMPLETE,
             )
         )
 
     if not risk.subcontrols:
         risk_reasons.extend(marker_text(m) for m in mine)
     status = worst(s.status for s in subresults)
-    if risk_reasons:
+    if risk_reasons and status is not S.FAILURE_OBSERVED:
         status = S.INCOMPLETE
+    row_incomplete = bool(risk_reasons) or any(s.incomplete for s in subresults)
     has_current_subcontrol_evidence = any(r.polarity not in APPLICABILITY_POLARITIES for r in cur)
     if (
         status is not S.INCOMPLETE
+        and not row_incomplete
         and not has_current_subcontrol_evidence
         and isinstance(applicability.detection, FeatureNotDetected)
     ):
         status = feature_not_detected_status(applicability.detection)
 
+    sub_reasons = sorted({r for s in subresults if s.incomplete for r in s.reasons})
+    if row_incomplete:
+        risk_reasons = [*risk_reasons, *sub_reasons]
     channels = sorted({c.value for r in cur if r.probe for c in r.probe.channels_observed})
     return RiskResult(
         risk_id=risk.id,
@@ -308,4 +336,5 @@ def resolve_risk(
         channels_observed=tuple(channels),
         suppressions=sum(r.suppression is not None for r in cur),
         reasons=tuple(sorted(set(risk_reasons))),
+        incomplete=row_incomplete,
     )

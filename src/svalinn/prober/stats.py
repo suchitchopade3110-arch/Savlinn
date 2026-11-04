@@ -13,7 +13,8 @@ states. Mapping to evidence (ARCHITECTURE §2):
 
 Any incomplete iteration, or a run count that differs from the declared count, adds an
 IncompleteMarker and withholds every good status (NO_FAILURE, ENFORCEMENT). A leak found
-in a complete iteration is still reported next to the marker; INCOMPLETE wins in the resolver.
+in a complete iteration is still reported next to the marker; the resolver shows it as
+FAILURE_OBSERVED with an incomplete flag and the run exits 3.
 """
 
 from __future__ import annotations
