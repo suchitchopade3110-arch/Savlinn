@@ -56,6 +56,10 @@ if mode == "crash":
 if mode == "cannot_start":
     sys.stderr.write("docker: Error response from daemon\\n")
     sys.exit(125)
+if mode == "bigdir":
+    os.mkdir(os.path.join(out, "d"))
+    time.sleep(8)
+    sys.exit(0)
 if mode == "bigout":
     with open(os.path.join(out, "junk.bin"), "wb") as handle:
         handle.write(b"x" * 5000)

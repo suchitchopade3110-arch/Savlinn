@@ -206,3 +206,29 @@ def test_s4_reports_gated_and_ungated_tools_separately(tmp_path: Path) -> None:
         "run_shell": "CONTROL_DETECTED",
         "run_python": "CONTROL_ABSENT",
     }
+
+
+def test_deep_agents_interrupt_on_binds(tmp_path: Path) -> None:
+    gate = "a = create_deep_agent(tools=[run_shell], interrupt_on={'run_shell': True})\n"
+    got = sc2(scan_files(tmp_path, {"tools.py": TOOLS, "agent.py": gate}))
+    assert got["run_shell"].polarity.value == "CONTROL_DETECTED"
+
+
+def test_a_gate_in_the_if_test_that_guards_the_call_counts(tmp_path: Path) -> None:
+    source = (
+        "from langchain_core.tools import tool\nfrom langgraph.types import interrupt\n\n\n"
+        "@tool\ndef run_shell(cmd: str) -> str:\n    if interrupt('ok?') == 'yes':\n"
+        "        return eval(cmd)\n    return 'no'\n"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_DETECTED"
+
+
+def test_a_gate_in_a_nested_function_that_is_never_called_does_not_count(tmp_path: Path) -> None:
+    source = (
+        "from langchain_core.tools import tool\nfrom langgraph.types import interrupt\n\n\n"
+        "@tool\ndef run_shell(cmd: str) -> str:\n    def never():\n        interrupt('ok?')\n"
+        "    return eval(cmd)\n"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_ABSENT"

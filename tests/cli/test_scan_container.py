@@ -303,7 +303,7 @@ def _run_bad_output(
     ("mode", "needle"),
     [
         ("no_output", "no evidence.json"),
-        ("directory", "not a regular file"),
+        ("directory", "into its output directory"),
         ("oversize", "larger than"),
     ],
 )
@@ -501,3 +501,12 @@ def test_an_engine_that_floods_its_output_directory_is_stopped(
     code, output = scan_cli(repo, tmp_path / "out")
     assert code == ExitCode.INCOMPLETE
     assert "bytes into its output directory" in output
+
+
+def test_a_subdirectory_in_the_output_directory_counts_as_over_the_limit(
+    fake: Path, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_MODE", "bigdir")
+    code, output = scan_cli(repo, tmp_path / "out")
+    assert code == ExitCode.INCOMPLETE
+    assert "into its output directory" in output

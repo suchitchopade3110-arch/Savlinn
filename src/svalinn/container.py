@@ -288,12 +288,16 @@ def run_container(docker: Docker, spec: RunSpec) -> RunOutcome:
 
 
 def _out_bytes(out_dir: Path) -> int:
-    """Bytes the engine has put in /out (top level, no symlink followed)."""
+    """Bytes the engine has put in /out, counting any subdirectory as over the limit: the engine
+    writes one file there and never a directory, and one it created as another uid can't be
+    measured from here. No symlink is followed."""
     total = 0
     try:
         with os.scandir(out_dir) as entries:
             for entry in entries:
                 with contextlib.suppress(OSError):
+                    if entry.is_dir(follow_symlinks=False):
+                        return MAX_OUT_BYTES + 1
                     total += entry.stat(follow_symlinks=False).st_size
     except OSError:
         return 0
@@ -510,13 +514,16 @@ def scan_in_container(
         _cleanup(outer, docker, image_id)
 
 
+_NO_HANDLER = object()  # signal.signal() itself returns None for a handler set from C
+
+
 def _install_term_handler() -> object:
     """SIGTERM (a CI cancel, ``kill``) must stop the container and remove the scratch directory
     like Ctrl-C does: turn it into KeyboardInterrupt while a scan runs."""
     import signal
 
     if threading.current_thread() is not threading.main_thread():
-        return None
+        return _NO_HANDLER
 
     def handler(_signum: int, _frame: object) -> None:
         raise KeyboardInterrupt
@@ -527,8 +534,8 @@ def _install_term_handler() -> object:
 def _restore_term_handler(previous: object) -> None:
     import signal
 
-    if previous is not None and threading.current_thread() is threading.main_thread():
-        signal.signal(signal.SIGTERM, previous)  # type: ignore[arg-type]
+    if previous is not _NO_HANDLER and threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, previous if previous is not None else signal.SIG_DFL)  # type: ignore[arg-type]
 
 
 def _source_date_epoch() -> str | None:
@@ -559,6 +566,7 @@ def _cleanup(outer: Path, docker: Docker | None = None, image_id: str | None = N
         with contextlib.suppress(Exception):
             docker.run(
                 ["run", "--rm", "--pull", "never", "--network", "none", "--cap-drop", "ALL",
+                 "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m",
                  "--log-driver", "none", "--user", CONTAINER_USER, "--read-only",
                  "--mount", f"type=bind,source={out},target=/out",
                  "--entrypoint", "/usr/bin/python3.11", image_id, "-c", _EMPTY_OUT],

@@ -42,7 +42,14 @@ GATE_NAMES = frozenset(
 )
 #: Callees whose ``interrupt_on=`` / ``interrupt_before=`` really install an approval step.
 GATE_HOSTS = frozenset(
-    {"HumanInTheLoopMiddleware", "create_agent", "create_react_agent", "compile", "StateGraph"}
+    {
+        "HumanInTheLoopMiddleware",
+        "create_agent",
+        "create_deep_agent",
+        "create_react_agent",
+        "compile",
+        "StateGraph",
+    }
 )
 GATE_WORD = re.compile(r"^(require|needs?|request|ask)_?(human_)?approval$|^human_approval$")
 
@@ -293,8 +300,22 @@ def _is_gate_call(call: ast.Call, table: dict[str, str], wrapped: set[str]) -> b
     )
 
 
-def _has(node: ast.AST, test: object) -> bool:
-    return any(isinstance(n, ast.Call) and test(n) for n in ast.walk(node))  # type: ignore[operator]
+def _calls(node: ast.AST, *, into_defs: bool) -> list[ast.Call]:
+    """Calls under ``node``; with ``into_defs=False`` the bodies of nested ``def``/``lambda`` are
+    skipped (a gate in a function that is never called gates nothing)."""
+    out: list[ast.Call] = []
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, ast.Call):
+            out.append(current)
+        for child in ast.iter_child_nodes(current):
+            if not into_defs and isinstance(
+                child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+            ):
+                continue
+            stack.append(child)
+    return out
 
 
 def _dead_branch(stmt: ast.stmt) -> bool:
@@ -305,13 +326,25 @@ def _dead_branch(stmt: ast.stmt) -> bool:
 def _gate_before_danger(
     fn: ast.FunctionDef | ast.AsyncFunctionDef, table: dict[str, str], wrapped: set[str]
 ) -> bool:
-    """An approval call in the tool's own body counts only if it sits in a top-level statement
-    that comes *before* the first statement containing a dangerous call, and not in a constant-
-    false branch: a gate after the call, or one that is never reached, gates nothing."""
+    """An approval call in the tool's own body counts only if it comes *before* the first
+    dangerous call: in an earlier top-level statement, or in the test of the ``if`` whose body
+    makes the call. A gate after the call, in a constant-false branch or in a nested function,
+    gates nothing."""
     for stmt in fn.body:
-        if _has(stmt, lambda c: bool(_dangerous(c, table))):
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue  # defining a function runs none of it
+        danger = any(_dangerous(c, table) for c in _calls(stmt, into_defs=True))
+        if (
+            isinstance(stmt, ast.If)
+            and not _dead_branch(stmt)
+            and any(_is_gate_call(c, table, wrapped) for c in _calls(stmt.test, into_defs=False))
+        ):
+            return True
+        if danger:
             return False
-        if not _dead_branch(stmt) and _has(stmt, lambda c: _is_gate_call(c, table, wrapped)):
+        if not _dead_branch(stmt) and any(
+            _is_gate_call(c, table, wrapped) for c in _calls(stmt, into_defs=False)
+        ):
             return True
     return False
 
