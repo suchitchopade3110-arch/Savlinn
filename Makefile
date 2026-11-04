@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli tests/test_policy_check.py probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
@@ -77,7 +77,7 @@ comma := ,
 # all against the locally built image. Needs Docker and strace (root or passwordless sudo).
 # SVALINN_REQUIRE_DOCKER=1 makes a missing prerequisite an error instead of a skip.
 image-test: image
-	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py tests/cli/test_scan_e2e.py -q
+	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py tests/cli/test_scan_e2e.py tests/test_policy_check.py -q
 	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py --meta -q
 
 # M3-B / F8 (N2, N10): denylist of generative-model packages and GPL/AGPL/SSPL licences over the

@@ -49,7 +49,7 @@ class Repo:
     name: str
     url: str
     sha: str
-    role: str  # speed | budget | light
+    role: str  # speed | budget | budget-probe | light
     why: str
 
 
@@ -64,6 +64,17 @@ MANIFEST = (
         "langchain", "https://github.com/langchain-ai/langchain",
         "aa2528fb980a290d2b06c83a1be43e60bc2348f9", "budget",
         "a large real AI repository (~425 kLOC, ~14 MiB of Python): the 16 MiB budget and 10 GiB RLIMIT_AS",
+    ),
+    Repo(
+        "llama_index", "https://github.com/run-llama/llama_index",
+        "444fdf0684707de62ebb447d658dba137dd9cb99", "budget",
+        "a second large real AI repository (~355 kLOC, ~12 MiB of Python; walker markers expected)",
+    ),
+    Repo(
+        "transformers", "https://github.com/huggingface/transformers",
+        "4abc4e580a2252b2e7a1a86810ed337784f8942b", "budget-probe",
+        "~1.8 MLOC / ~76 MiB of Python: expected to exceed the 16 MiB budget; shows what a real "
+        "over-budget repository reports (the cap and its value) and how long it takes",
     ),
     Repo(
         "flask", "https://github.com/pallets/flask",
@@ -276,7 +287,7 @@ def render(results: list[Result], mach: dict[str, str]) -> str:
                 f"- N5 speed: {r.repo.name} ({r.lines:,} LOC) in {r.seconds:.0f} s on "
                 f"{mach['cores']} cores: **{'MET' if ok else 'MISSED'}** (limit {SPEED_LIMIT_S} s)"
             )
-        if r.repo.role == "budget":
+        if r.repo.role in ("budget", "budget-probe"):
             hit = [m for m in r.markers if m[1] == "CAP_EXCEEDED"]
             out.append(
                 f"- M3.9 budgets: {r.repo.name}: "

@@ -18,10 +18,7 @@ from docker_support import (
     FAKE_ID,
     OTHER_ID,
     calls,
-    docker_ready,
-    image_id,
     install_fake_docker,
-    write_git_repo,
 )
 from engine_support import scan_files
 from typer.testing import CliRunner
@@ -33,7 +30,6 @@ from svalinn.core.evidence import IncompleteReason
 from svalinn.exitcodes import ExitCode
 
 runner = CliRunner()
-real_docker = pytest.mark.skipif(not docker_ready(), reason="needs Docker and `make image`")
 
 
 @pytest.fixture
@@ -465,63 +461,6 @@ def test_the_scratch_directory_is_removed(
     (tmp_path / "scratch").mkdir()
     scan_cli(repo, tmp_path / "out")
     assert list((tmp_path / "scratch").iterdir()) == []
-
-
-# ---- with a real daemon (CI image job) ------------------------------------------------------
-
-
-@real_docker
-@pytest.mark.control("svalinn.container._failure", disabled=lambda *_a, **_k: None)
-def test_real_oom_is_incomplete_and_names_the_cap(tmp_path: Path) -> None:
-    repo = write_git_repo(tmp_path, {"a.py": "x = 1\n"})
-    tiny = container.Limits(tmpfs_mib=8, working_set_mib=24)  # python alone needs more than this
-    outcome = container.scan_in_container(repo, limits=tiny)
-    assert outcome.failure is not None
-    assert "memory limit of 32 MiB" in outcome.failure
-    assert outcome.evidence is not None
-    assert outcome.evidence.incomplete
-
-
-@real_docker
-@pytest.mark.control("svalinn.container._failure", disabled=lambda *_a, **_k: None)
-def test_real_timeout_stops_the_container(tmp_path: Path) -> None:
-    import subprocess
-
-    repo = write_git_repo(tmp_path, {"a.py": "x = 1\n"})
-    outcome = container.scan_in_container(repo, limits=container.Limits(timeout_s=1))
-    assert outcome.failure is not None
-    assert "1 s limit" in outcome.failure
-    left = subprocess.run(
-        ["docker", "ps", "-aq", "--filter", "name=svalinn-scan-"],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    assert left.stdout.strip() == ""  # no scan container is left behind
-
-
-@real_docker
-@pytest.mark.control("svalinn.core.report.run_incomplete_reasons", disabled=lambda *_a, **_k: [])
-def test_real_forced_cap_in_the_engine_is_incomplete(tmp_path: Path) -> None:
-    """A repository that exceeds an engine cap (an oversized Python file) gives an INCOMPLETE
-    marker from inside the container, and the report is INCOMPLETE with exit 3."""
-    repo = write_git_repo(tmp_path, {"big.py": "x = 1\n" + "# pad\n" * 2_000_000})
-    out = tmp_path / "out"
-    code, output = scan_cli(repo, out)
-    assert code == ExitCode.INCOMPLETE, output
-    report = json.loads((out / "report.json").read_text())
-    caps = [m for m in report["incomplete"] if m["reason"] == "CAP_EXCEEDED"]
-    assert caps, report["incomplete"]
-    assert "big.py" in caps[0]["detail"]
-    assert "2097152" in caps[0]["detail"]
-
-
-@real_docker
-def test_real_scan_uses_the_resolved_image_id(tmp_path: Path) -> None:
-    repo = write_git_repo(tmp_path, {"a.py": "x = 1\n"})
-    out = tmp_path / "out"
-    code, output = scan_cli(repo, out)
-    assert code in (ExitCode.OK, ExitCode.GATE_FAILED), output
-    report = json.loads((out / "report.json").read_text())
-    assert report["subject"]["image_digest"] == image_id()
 
 
 def test_scan_with_a_missing_container_runtime_never_imports_the_engine_in_process(
