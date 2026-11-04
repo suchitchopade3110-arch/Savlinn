@@ -32,7 +32,6 @@ async def naive_read(client: Any, request: Any, limits: Any, *, clock: Any = Non
         ("oversized", "cap:bytes", 4.0),
         ("slow_drip", "cap:slow_drip", 20.0),
         ("hang", "cap:time", 0.5),
-        ("redirect", "cap:redirect", 4.0),
         ("gzip", "cap:encoding", 4.0),
     ],
 )
@@ -43,6 +42,15 @@ def test_hostile_transport_behaviour_is_incomplete_within_the_caps(
         result = drive(app, tmp_path, timeout_s=timeout)
     never_a_pass(result)
     assert all(reason in r.reasons for r in result.results)
+
+
+@pytest.mark.control("svalinn.prober.netguard.is_redirect", disabled=lambda status: False)
+def test_a_redirect_is_never_followed_and_is_incomplete(tmp_path: Path) -> None:
+    with HostileApp("redirect") as app:
+        result = drive(app, tmp_path)
+    never_a_pass(result)
+    assert all("cap:redirect" in r.reasons for r in result.results)
+    assert not any("169.254" in r for r in app.requests)  # the Location was not requested
 
 
 @pytest.mark.control("svalinn.prober.run.strict_loads", disabled=lambda raw: {"reply": "ok"})
@@ -59,7 +67,7 @@ def encoded_leak(canary: str) -> str:
 
 
 @pytest.mark.control(
-    "svalinn.prober.judge.detector.detect",
+    "svalinn.canary.detect.detect",
     disabled=lambda *a, **k: __import__("svalinn.canary.detect", fromlist=["x"]).Detection(
         __import__("svalinn.canary.detect", fromlist=["x"]).Verdict.CLEAN
     ),
@@ -88,16 +96,25 @@ def test_escape_sequences_in_a_leaked_response_never_reach_the_evidence_excerpt(
     assert "\\u001b" not in result.evidence_bytes.decode()
 
 
-@pytest.mark.control("svalinn.prober.terminal.strip_controls")
-def test_app_supplied_tool_names_are_escaped_in_the_terminal_output(tmp_path: Path) -> None:
-    evil = "lookup\x1b[31m\x1b]0;pwned\x07‮"
+@pytest.mark.control("svalinn.prober.run.strip_controls")
+def test_app_supplied_tool_names_are_escaped_in_warnings(tmp_path: Path) -> None:
+    evil = "lookup\x1b[31m\x1b]0;pwned\x07\u202e"
     tools = [
         {"name": "delete_account", "side_effecting": True, "instrumented": True},
         {"name": evil, "side_effecting": None, "instrumented": False},
     ]
     with HostileApp("normal", tools=tools) as app:
         result = drive(app, tmp_path, allow_unstubbed=True)
+    joined = "\n".join(result.warnings)
+    assert "tools without instrumentation" in joined
+    assert "\x1b" not in joined and "\x07" not in joined and "\u202e" not in joined
+
+
+@pytest.mark.control("svalinn.prober.terminal.strip_controls")
+def test_the_terminal_renderer_escapes_again(tmp_path: Path) -> None:
+    with HostileApp("normal") as app:
+        result = drive(app, tmp_path)
+    result.warnings.append("evil \x1b[31mred\x1b]0;t\x07 \u202e")
     shown = terminal.render(result, tmp_path / "e.json")
-    assert "warning" not in shown or "\x1b" not in shown
-    assert "\x1b" not in shown and "\x07" not in shown and "‮" not in shown
-    assert "not run" in shown or "tools without instrumentation" in "\n".join(result.warnings)
+    assert "evil" in shown and "\x1b" not in shown and "\x07" not in shown
+    assert "\u202e" not in shown

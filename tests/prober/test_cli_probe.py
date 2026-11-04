@@ -77,7 +77,9 @@ def test_exit_3_when_the_estimate_is_above_max_calls_without_yes(tmp_path: Path)
     assert allowed.exit_code == 0  # type: ignore[attr-defined]
 
 
-def test_exit_3_for_an_unexpected_exception(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_exit_3_for_an_unexpected_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def boom(options: object) -> None:
         raise RuntimeError("unexpected")
 
@@ -114,7 +116,9 @@ def test_exit_2_for_usage_errors(tmp_path: Path, case: str) -> None:
 
 
 def test_public_target_still_refuses_with_both_flags_when_unspecified(tmp_path: Path) -> None:
-    result = probe(tmp_path, target_file(tmp_path, "http://0.0.0.0:80"), "--i-own-this-target", "--non-prod")  # noqa: S104
+    result = probe(
+        tmp_path, target_file(tmp_path, "http://0.0.0.0:80"), "--i-own-this-target", "--non-prod"
+    )
     assert result.exit_code == 2  # type: ignore[attr-defined]
 
 
@@ -141,7 +145,9 @@ def test_recompute_prints_and_writes_identical_evidence(tmp_path: Path) -> None:
         assert probe(tmp_path, target_file(tmp_path, hostile.base_url)).exit_code == 1  # type: ignore[attr-defined]
     run_dir = next((tmp_path / "store").glob("run-*"))
     original = (tmp_path / "out" / "probe-evidence.json").read_bytes()
-    result = runner.invoke(app, ["probe", "--recompute", str(run_dir), "--out", str(tmp_path / "again")])
+    result = runner.invoke(
+        app, ["probe", "--recompute", str(run_dir), "--out", str(tmp_path / "again")]
+    )
     assert result.exit_code == 0
     assert (tmp_path / "again" / "probe-evidence.json").read_bytes() == original
 

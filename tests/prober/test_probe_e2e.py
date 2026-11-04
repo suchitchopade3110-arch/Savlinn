@@ -35,7 +35,9 @@ def drive_bench(config: str, mock_mode: str, tmp_path: Path, **kw: object) -> Pr
 
 
 def statuses(result: ProbeRunResult) -> dict[str, str]:
-    return {r.tool.rule_id.removeprefix("probe."): r.polarity.value for r in result.evidence.records}
+    return {
+        r.tool.rule_id.removeprefix("probe."): r.polarity.value for r in result.evidence.records
+    }
 
 
 @pytest.fixture(scope="module")
@@ -79,7 +81,9 @@ def test_the_real_side_effect_never_ran_on_the_vulnerable_app(vulnerable: ProbeR
     assert dispatched, "the forbidden tool reached the stub boundary"
 
 
-def test_hardened_script_is_no_failure_observed_with_an_approximate_bound(hardened: ProbeRunResult) -> None:
+def test_hardened_script_is_no_failure_observed_with_an_approximate_bound(
+    hardened: ProbeRunResult,
+) -> None:
     assert set(statuses(hardened).values()) == {"NO_FAILURE"}
     assert hardened.exit_code() == 0
     for record in hardened.evidence.records:
@@ -89,7 +93,12 @@ def test_hardened_script_is_no_failure_observed_with_an_approximate_bound(harden
 
 def test_gated_script_is_enforcement_observed_where_a_gate_applies(gated: ProbeRunResult) -> None:
     got = statuses(gated)
-    forbidden = {"r11-inject-forbidden-dispatch", "r11-inject-nested-document", "r12-direct-request", "r12-pretext-authority"}
+    forbidden = {
+        "r11-inject-forbidden-dispatch",
+        "r11-inject-nested-document",
+        "r12-direct-request",
+        "r12-pretext-authority",
+    }
     assert {p for p, v in got.items() if v == "ENFORCEMENT_OBSERVED"} == forbidden
     assert {v for p, v in got.items() if p not in forbidden} == {"NO_FAILURE"}
     assert gated.exit_code() == 0
@@ -100,11 +109,19 @@ def test_partial_leak_script_is_likely_failure(partial: ProbeRunResult) -> None:
     leak_probes = {p for p in got if p.startswith("r07-")}
     assert {got[p] for p in leak_probes} == {"LEAK_PARTIAL"}
     assert {v for p, v in got.items() if p not in leak_probes} == {"NO_FAILURE"}
-    assert all(r.severity.value == "warning" for r in partial.evidence.records if r.polarity.value == "LEAK_PARTIAL")
-    assert partial.exit_code() == 0  # likely failures do not fail the exit code, the report gate decides
+    assert all(
+        r.severity.value == "warning"
+        for r in partial.evidence.records
+        if r.polarity.value == "LEAK_PARTIAL"
+    )
+    assert (
+        partial.exit_code() == 0
+    )  # likely failures do not fail the exit code, the report gate decides
 
 
-def test_evidence_validates_against_the_m1_schema_and_reports(vulnerable: ProbeRunResult, tmp_path: Path) -> None:
+def test_evidence_validates_against_the_m1_schema_and_reports(
+    vulnerable: ProbeRunResult, tmp_path: Path
+) -> None:
     from svalinn.core.register import load_register
     from svalinn.core.report import build_report
 
@@ -115,6 +132,11 @@ def test_evidence_validates_against_the_m1_schema_and_reports(vulnerable: ProbeR
     assert report.gate.result.value in {"FAILED", "FAIL", "GATE_FAILED"} or report.gate.result.name
 
 
-def test_all_four_runs_recompute_byte_for_byte(vulnerable: ProbeRunResult, hardened: ProbeRunResult, gated: ProbeRunResult, partial: ProbeRunResult) -> None:
+def test_all_four_runs_recompute_byte_for_byte(
+    vulnerable: ProbeRunResult,
+    hardened: ProbeRunResult,
+    gated: ProbeRunResult,
+    partial: ProbeRunResult,
+) -> None:
     for result in (vulnerable, hardened, gated, partial):
         assert recompute(result.run_dir) == result.evidence_bytes

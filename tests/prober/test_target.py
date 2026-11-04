@@ -8,8 +8,8 @@ import pytest
 from pydantic import ValidationError  # noqa: F401
 
 from svalinn.core.errors import UsageError
-from svalinn.prober import jsonpath
-from svalinn.prober.netguard import check_address, classify
+from svalinn.prober import jsonpath, netguard
+from svalinn.prober.netguard import classify
 from svalinn.prober.target import parse_target
 
 BASE = """
@@ -109,13 +109,27 @@ def test_invalid_targets_are_usage_errors(mutation) -> None:  # type: ignore[no-
 @pytest.mark.parametrize(
     "header",
     [
-        'Authorization: "Bearer sk-abcdefghijklmnopqrstuvwxyz123456"',
-        'X-Api-Key: "literal-value-not-an-env-reference"',
         'X-Custom: "sk-abcdefghijklmnopqrstuvwxyz123456"',
+        'X-Trace: "AKIAABCDEFGHIJKLMNOP"',
+    ],
+)
+def test_secret_shaped_literals_in_ordinary_headers_are_refused(header: str) -> None:
+    with pytest.raises(UsageError):
+        load(BASE.replace("request:\n", f"request:\n  headers: {{{header}}}\n"))
+
+
+@pytest.mark.control(
+    "svalinn.prober.target._SENSITIVE_HEADER", disabled=__import__("re").compile("(?!x)x")
+)
+@pytest.mark.parametrize(
+    "header",
+    [
+        'Authorization: "Bearer plain-literal-value"',
+        'X-Api-Key: "literal-value-not-an-env-reference"',
         'Cookie: "session=abcdef"',
     ],
 )
-def test_literal_secrets_in_headers_are_refused(header: str) -> None:
+def test_literal_values_in_credential_headers_are_refused(header: str) -> None:
     with pytest.raises(UsageError):
         load(BASE.replace("request:\n", f"request:\n  headers: {{{header}}}\n"))
 
@@ -168,7 +182,7 @@ def test_svalinn_and_hop_headers_cannot_be_set() -> None:
 )
 def test_public_and_odd_addresses_are_refused_without_both_flags(address: str) -> None:
     with pytest.raises(UsageError):
-        check_address(ipaddress.ip_address(address), allow_public=False)
+        netguard.check_address(ipaddress.ip_address(address), allow_public=False)
 
 
 @pytest.mark.parametrize(
@@ -176,12 +190,12 @@ def test_public_and_odd_addresses_are_refused_without_both_flags(address: str) -
     ["127.0.0.1", "::1", "10.1.2.3", "172.16.0.9", "192.168.1.5", "fd00::1", "::ffff:127.0.0.1"],
 )
 def test_loopback_and_private_addresses_are_allowed(address: str) -> None:
-    check_address(ipaddress.ip_address(address), allow_public=False)
+    netguard.check_address(ipaddress.ip_address(address), allow_public=False)
 
 
 def test_both_flags_allow_a_public_address_but_never_an_unspecified_one() -> None:
-    check_address(ipaddress.ip_address("8.8.8.8"), allow_public=True)
+    netguard.check_address(ipaddress.ip_address("8.8.8.8"), allow_public=True)
     for never in ("0.0.0.0", "169.254.169.254", "224.0.0.1"):
         with pytest.raises(UsageError):
-            check_address(ipaddress.ip_address(never), allow_public=True)
+            netguard.check_address(ipaddress.ip_address(never), allow_public=True)
     assert classify(ipaddress.ip_address("8.8.8.8")) == "public address"

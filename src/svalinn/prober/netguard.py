@@ -152,6 +152,11 @@ class Capped:
     elapsed_s: float
 
 
+def is_redirect(status: int) -> bool:
+    """A 3xx from the app is never followed: it could point at an address the policy forbids."""
+    return 300 <= status < 400
+
+
 async def _chunks(response: httpx.Response) -> Any:
     if response.is_stream_consumed:
         return

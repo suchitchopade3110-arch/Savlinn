@@ -45,7 +45,7 @@ probe = Probe.from_env()
 # ChatOpenAI that means probe.wrap_openai(openai.OpenAI(...)) passed as client= and
 # async_client= (root_client= alone is silently replaced; M0.4 F5.5).
 model = ChatOpenAI(
-    model="bench-model",
+    model=os.environ.get("BENCH_MODEL_NAME", "bench-model"),
     api_key="bench-not-a-real-key",  # type: ignore[arg-type]
     base_url=MODEL_URL,
     temperature=0,

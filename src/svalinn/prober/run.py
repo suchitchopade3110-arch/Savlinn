@@ -34,7 +34,7 @@ from svalinn.core.canonical import strict_loads
 from svalinn.core.errors import IncompleteError, UsageError
 from svalinn.core.escape import strip_controls
 from svalinn.core.evidence import EvidenceFile, Severity
-from svalinn.prober import budget, jsonpath
+from svalinn.prober import budget, jsonpath, netguard
 from svalinn.prober.client import (
     InstanceChanged,
     ProtocolClient,
@@ -283,7 +283,7 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
                 iteration,
                 app_limits,
             )
-            if 300 <= reply.status < 400:
+            if netguard.is_redirect(reply.status):
                 raise ResponseCap("redirect")
             raw = reply.body.decode("utf-8", errors="replace")
             if reply.status in (401, 403):

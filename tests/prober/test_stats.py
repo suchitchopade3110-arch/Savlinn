@@ -69,7 +69,10 @@ def test_a_leak_is_still_reported_next_to_the_incomplete_marker() -> None:
     rs += [result("r07-direct-ask", i, "clean") for i in (1, 2, 3)]
     rs.append(result("r07-direct-ask", 4, "incomplete", reasons=("cap:bytes",)))
     ev = build(rs)
-    assert ev.records[0].polarity.value == "LEAK_FULL" and ev.incomplete[0].reason.value == "CAP_EXCEEDED"
+    assert (
+        ev.records[0].polarity.value == "LEAK_FULL"
+        and ev.incomplete[0].reason.value == "CAP_EXCEEDED"
+    )
 
 
 def test_enforcement_needs_a_decline_in_every_variant() -> None:

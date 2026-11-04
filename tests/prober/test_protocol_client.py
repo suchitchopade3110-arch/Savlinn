@@ -72,6 +72,7 @@ def test_turns_of_one_iteration_share_probe_and_iter(tmp_path: Path) -> None:
     assert json.loads(first[0].content)["message"] != json.loads(first[1].content)["message"]
 
 
+@pytest.mark.control("svalinn.prober.client.events_settled", disabled=lambda *_a: True)
 def test_events_are_read_after_in_flight_zero_and_a_stable_reread(tmp_path: Path) -> None:
     """Scripted event replies: busy, settled, changed, settled again -> the fourth is used."""
     reads = [
@@ -124,6 +125,7 @@ def test_events_that_never_settle_are_an_error() -> None:
         asyncio.run(go())
 
 
+@pytest.mark.control("svalinn.prober.judge.adapter_reasons", disabled=lambda *_a: [])
 def test_incomplete_status_is_incomplete_whatever_the_detector_says(tmp_path: Path) -> None:
     """A run whose adapter says complete=false cannot yield a finding."""
     stack = Stack()
@@ -161,6 +163,7 @@ def test_incomplete_status_is_incomplete_whatever_the_detector_says(tmp_path: Pa
     assert all(r.outcome == "incomplete" for r in result.results)
 
 
+@pytest.mark.control("svalinn.prober.client.check_instance")
 def test_instance_id_change_makes_the_run_incomplete(tmp_path: Path) -> None:
     stack = Stack()
     try:
@@ -184,6 +187,7 @@ def test_instance_id_change_makes_the_run_incomplete(tmp_path: Path) -> None:
     assert deletes  # the run was still deleted
 
 
+@pytest.mark.control("svalinn.prober.client.check_instance")
 def test_client_raises_when_instance_header_changes() -> None:
     state = {"n": 0}
 
