@@ -107,6 +107,7 @@ extra-standard-library = ["tomllib"]
 # M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
 "scripts/facts/**" = ["S603", "S607", "S310"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
+"tests/cli/test_integration_guide.py" = ["PT018"]
 "tests/prober/**" = ["PT018", "E402"]
 "tests/hostile_server.py" = ["PT018", "E402"]
 "tests/prober_support.py" = ["PT018", "E402"]

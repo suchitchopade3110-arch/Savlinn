@@ -137,6 +137,9 @@ session:
 identities:                   # for future cross-tenant probes (v0.2)
   default: {headers: {}}
 limits: {timeout_s: 60, max_response_bytes: 262144, max_concurrency: 2, max_calls: 500}
+# additive optional keys (M2-B, DECISIONS 2026-11-04):
+tools: {untrusted_source: fetch_ticket, forbidden: [delete_account]}   # names of the app tools the probes aim at
+model: {temperature: 0.0, counter_url: http://127.0.0.1:18081/__mock/count}   # counter only for an endpoint Svalinn controls
 ```
 The probe run's estimated call count (probes × N) is printed before starting; `--yes` required above `max_calls`.
 
