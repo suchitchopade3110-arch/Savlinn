@@ -36,7 +36,7 @@ ARCHIVE_SUFFIXES = frozenset(
 #: Suffixes whose content is read (source, config, notebooks, lock files, requirements).
 SCAN_SUFFIXES = frozenset(
     {
-        ".py", ".pyi", ".ipynb", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".cfg", ".ini",
+        ".py", ".pyi", ".pyw", ".ipynb", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".cfg", ".ini",
         ".lock", ".env", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".sh", ".txt", ".md",
         ".dockerfile", ".conf", ".properties",
     }
@@ -56,7 +56,25 @@ SCAN_NAMES = frozenset(
         ".bandit",
     }
 )
-_CONTROL = frozenset(chr(c) for c in range(32)) | {"\x7f", "\\"}
+_CONTROL = (
+    frozenset(chr(c) for c in range(32))
+    | frozenset(chr(c) for c in range(0x7F, 0xA0))
+    | frozenset(
+        "\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff"
+    )
+    | {"\\"}
+)
+
+
+#: Source languages Svalinn does not parse: listed as skipped, and the detectors count them as
+#: unparsed relevant paths (so "not detected" is withheld where they could matter).
+LANG_SUFFIXES = frozenset(
+    {
+        ".go", ".rs", ".java", ".kt", ".kts", ".scala", ".rb", ".php", ".cs", ".swift", ".c", ".cc",
+        ".cpp", ".h", ".hpp", ".lua", ".r", ".jl", ".ex", ".exs", ".dart", ".pl", ".pyx",
+        ".vue", ".svelte", ".ps1", ".bat", ".cmd",
+    }
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -67,6 +85,10 @@ class WalkLimits:
     max_depth: int = 40
     max_path_chars: int = 1024
     max_entries: int = 400_000  # all directory entries seen, scanned or not
+    max_script_bytes: int = 256 * 1024  # extensionless files (possible shebang scripts)
+    #: Directory names the *caller* (never the repository) asks to leave out, e.g. ".venv".
+    exclude_dirs: frozenset[str] = frozenset()
+    max_unread: int = 20_000
 
 
 DEFAULT_LIMITS = WalkLimits()
@@ -106,6 +128,9 @@ class WalkResult:
     files: list[FileEntry] = field(default_factory=list)
     skipped: list[Skipped] = field(default_factory=list)
     incomplete: list[Incomplete] = field(default_factory=list)
+    #: Regular, singly-linked files that were *not* read (other types, unsupported languages,
+    #: too large): only a plain byte search may look at them (the TORCH env-var check).
+    unread: list[FileEntry] = field(default_factory=list)
     entries_seen: int = 0
     total_bytes: int = 0
 
@@ -139,8 +164,13 @@ def is_scannable(name: str) -> bool:
     return (
         os.path.splitext(lower)[1] in SCAN_SUFFIXES
         or lower in SCAN_NAMES
-        or lower.startswith(("requirements", ".env", "docker-compose", "compose."))
+        or lower.startswith(("requirements", ".env", "docker-compose", "compose.", "dockerfile"))
     )
+
+
+def is_extensionless(name: str) -> bool:
+    """A name with no suffix that is not a known config name: a possible shebang script."""
+    return not name.startswith(".") and "." not in name and not is_scannable(name)
 
 
 def classify_entry(name: str, mode: int) -> str | None:
@@ -250,6 +280,13 @@ def _walk_dir(dir_fd: int, parts: list[str], depth: int, state: _State) -> None:
         reason = classify_entry(name, mode)
         if reason is not None:
             result.skipped.append(Skipped(rel, reason))
+            if reason == "git" and parts:  # a nested .git (e.g. from a tarball) is unscanned
+                result.incomplete.append(
+                    Incomplete(rel, "nested_git", "a nested .git directory was not scanned")
+                )
+            continue
+        if stat.S_ISDIR(mode) and name in limits.exclude_dirs:
+            result.skipped.append(Skipped(rel, "excluded"))
             continue
         if stat.S_ISDIR(mode):
             _descend(dir_fd, name, parts, depth, info, state)
@@ -301,8 +338,13 @@ def _file(rel: str, name: str, info: os.stat_result, state: _State) -> None:
     if _is_archive(name):
         result.skipped.append(Skipped(rel, "archive"))
         return
-    if not is_scannable(name):
-        result.skipped.append(Skipped(rel, "type"))
+    suffix = os.path.splitext(name.lower())[1]
+    extensionless = is_extensionless(name)
+    if not is_scannable(name) and not (extensionless and info.st_size <= limits.max_script_bytes):
+        reason = "unsupported_language" if suffix in LANG_SUFFIXES else "type"
+        result.skipped.append(Skipped(rel, reason))
+        if info.st_nlink <= 1 and len(result.unread) < limits.max_unread:
+            result.unread.append(FileEntry(rel, info.st_size, info.st_dev, info.st_ino))
         return
     if info.st_nlink > 1:
         result.skipped.append(Skipped(rel, "hardlink"))
@@ -315,6 +357,8 @@ def _file(rel: str, name: str, info: os.stat_result, state: _State) -> None:
         return
     if info.st_size > limits.max_file_bytes:
         result.skipped.append(Skipped(rel, "too_large"))
+        if info.st_nlink <= 1 and len(result.unread) < limits.max_unread:
+            result.unread.append(FileEntry(rel, info.st_size, info.st_dev, info.st_ino))
         if _must_read(name):  # a log or a doc that is too big hides no rule's input
             result.incomplete.append(
                 Incomplete(rel, "cap_file_bytes", f"{info.st_size} bytes > {limits.max_file_bytes}")

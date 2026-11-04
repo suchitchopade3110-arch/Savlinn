@@ -19,7 +19,8 @@ import json
 import os
 import sys
 import tempfile
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,7 @@ from svalinn.parsers import (
     load_json,
     load_notebook,
     load_toml,
-    load_yaml,
+    load_yaml_all,
     notebook_python,
 )
 from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner, suppress
@@ -59,6 +60,7 @@ from svalinn.walker.walk import (
     WalkLimits,
     WalkResult,
     escape,
+    is_scannable,
     read_file,
     walk,
 )
@@ -105,8 +107,30 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8-sig", errors="replace")
 
 
-def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corpus:
+@dataclass(frozen=True)
+class Budgets:
+    """Total budgets that bound memory and time however many files a repository has."""
+
+    max_python_bytes: int = 48 * 1024 * 1024  # an AST is ~250x the source: bound the total
+    max_structured_bytes: int = 32 * 1024 * 1024  # YAML / JSON / TOML parsed in total
+    deadline_s: float = 1800.0
+
+
+def _is_python_script(data: bytes) -> bool:
+    first = data.split(b"\n", 1)[0]
+    return first.startswith(b"#!") and b"python" in first.lower()
+
+
+def _build_corpus(
+    root: str,
+    walked: WalkResult,
+    markers: list[_Marker],
+    budgets: Budgets | None = None,
+    started: float = 0.0,
+) -> Corpus:
+    budgets = budgets or Budgets()
     corpus = Corpus(files=list(walked.files))
+    by_path = {f.path: f for f in walked.files}
 
     def read(rel: str) -> bytes:
         entry = by_path.get(rel)
@@ -114,8 +138,22 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
             raise ReadError("not a listed file")
         return read_file(root, entry, DEFAULT_LIMITS.max_file_bytes)
 
-    by_path = {f.path: f for f in walked.files}
+    python_bytes = structured_bytes = 0
+    budget_marked: set[str] = set()
+
+    def over(kind: str, detail: str) -> None:
+        if kind not in budget_marked:
+            budget_marked.add(kind)
+            markers.append(_Marker("svalinn-parsers", "CAP_EXCEEDED", detail))
+
     for entry in walked.files:
+        if time.monotonic() - started > budgets.deadline_s:
+            over(
+                "deadline",
+                f"the scan deadline of {budgets.deadline_s:.0f}s passed; remaining files were not parsed",
+            )
+            corpus.unparsed_python.append(entry.path)
+            continue
         suffix = entry.suffix
         try:
             data = read(entry.path)
@@ -125,19 +163,48 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
         if suffix in TS_SUFFIXES:
             corpus.unsupported.append(entry.path)
             continue
+        is_script = not suffix and _is_python_script(data)
+        is_python = suffix in (".py", ".pyi", ".pyw") or is_script
+        if is_python or suffix == ".ipynb":
+            python_bytes += len(data)
+            if python_bytes > budgets.max_python_bytes:
+                over(
+                    "python",
+                    f"more than {budgets.max_python_bytes} bytes of Python source: the rest was not parsed",
+                )
+                corpus.unparsed_python.append(entry.path)
+                continue
+        elif suffix in CONFIG_SUFFIXES:
+            structured_bytes += len(data)
+            if structured_bytes > budgets.max_structured_bytes:
+                over(
+                    "structured",
+                    f"more than {budgets.max_structured_bytes} bytes of configuration files: the rest was not parsed",
+                )
+                continue
         try:
-            if suffix in (".py", ".pyi"):
+            if is_python:
                 text = _decode(data)
                 tree = parse_python(text, escape(entry.path))
                 corpus.py[entry.path] = PySource(entry.path, text, text.split("\n"), tree)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
             elif suffix == ".ipynb":
+                raw = _decode(data)
+                corpus.texts[entry.path] = TextFile(entry.path, raw, raw.split("\n"))
                 text, bad_cells = notebook_python(load_notebook(data, what=escape(entry.path)))
-                corpus.unparsed_python.extend(f"{entry.path}#cell{i}" for i in bad_cells)
+                for index in bad_cells:
+                    corpus.unparsed_python.append(f"{entry.path}#cell{index}")
+                if bad_cells:
+                    markers.append(
+                        _Marker("svalinn-parsers", "OTHER",
+                                f"{escape(entry.path)}: code cell(s) {bad_cells[:8]} are not Python and were not scanned")
+                    )  # fmt: skip
                 tree = parse_python(text, escape(entry.path))
                 corpus.py[entry.path] = PySource(
                     entry.path, text, text.split("\n"), tree, notebook=True
                 )
+            elif not suffix and not is_scannable(entry.name):
+                continue  # an extensionless file that is not a Python script
             else:
                 text = _decode(data)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
@@ -150,12 +217,25 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
                 if suffix in CONFIG_SUFFIXES and entry.name.lower() not in LOCK_NAMES:
                     _parse_config(corpus, entry, data, markers)
         except ParseLimit as exc:
-            if suffix in (".py", ".pyi", ".ipynb"):
+            if is_python or suffix == ".ipynb":
                 corpus.unparsed_python.append(entry.path)
             markers.append(
                 _Marker("svalinn-parsers", "CAP_EXCEEDED" if exc.reason.startswith("cap_") else "OTHER",
                         f"{escape(entry.path)}: {exc.detail}"[:300])
             )  # fmt: skip
+    # skipped input is evidence too: it vetoes "not detected" where it could matter
+    for item in walked.skipped:
+        if item.reason in (
+            "symlink",
+            "hardlink",
+            "too_large",
+            "unsupported_language",
+            "other_filesystem",
+        ):
+            if item.reason in ("unsupported_language",):
+                corpus.unsupported.append(item.path)
+            else:
+                corpus.unparsed_python.append(item.path)
     # torch pins (lock files, requirements, pyproject) for the B614 downgrade
     versions, problems = find_torch_versions(walked.files, read)
     corpus.lock_versions["torch"] = versions
@@ -165,23 +245,32 @@ def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corp
 
 
 def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_Marker]) -> None:
+    what = escape(entry.path)
     try:
         if entry.suffix == ".toml":
-            parsed: Any = load_toml(data, what=escape(entry.path))
+            parsed: Any = load_toml(data, what=what)
         elif entry.suffix in (".yaml", ".yml"):
-            parsed = load_yaml(data, what=escape(entry.path))
+            docs = load_yaml_all(data, what=what)
+            parsed = docs if len(docs) != 1 else docs[0]
         else:
-            parsed = load_json(data, what=escape(entry.path))
+            try:
+                parsed = load_json(data, what=what)
+            except ParseLimit as exc:
+                if exc.reason != "bad_syntax":
+                    raise
+                parsed = load_json(data, what=what, jsonc=True)  # editor-style comments
     except ParseLimit as exc:
-        # a cap is always reported; plain syntax errors only for files that look like MCP config
-        if exc.reason.startswith("cap_") or "mcp" in entry.path.lower():
+        text = corpus.texts[entry.path].text.lower()
+        looks_relevant = (
+            "mcp" in text or '"command"' in text or "command:" in text or "servers" in text
+        )
+        if exc.reason.startswith("cap_") or looks_relevant or "mcp" in entry.path.lower():
             markers.append(
                 _Marker("svalinn-parsers", "CAP_EXCEEDED" if exc.reason.startswith("cap_") else "OTHER",
                         f"{escape(entry.path)}: {exc.detail}"[:300])
             )  # fmt: skip
         return
-    text = corpus.texts[entry.path]
-    corpus.configs[entry.path] = Config(entry.path, parsed, text.lines)
+    corpus.configs[entry.path] = Config(entry.path, parsed, corpus.texts[entry.path].lines)
 
 
 def _records(
@@ -245,6 +334,49 @@ def _records(
     return out
 
 
+def _aux_python(corpus: Corpus, tmp: str) -> dict[str, str]:
+    """Notebook code and shebang scripts as temporary ``.py`` files, so Semgrep and Bandit read
+    them too. Returns ``{temp name: original path}``. Findings in a notebook refer to lines of the
+    joined code text (the same convention as the rules)."""
+    mapping: dict[str, str] = {}
+    for index, path in enumerate(sorted(corpus.py)):
+        src = corpus.py[path]
+        if src.notebook or not path.lower().endswith((".py", ".pyi", ".pyw")):
+            name = f"aux{index}.py"
+            Path(tmp, name).write_text(
+                src.text, encoding="utf-8"
+            )  # parse-ok: writes our own temp copy
+            mapping[name] = path
+    return mapping
+
+
+def _semgrep_findings(hits: list[Any], corpus: Corpus, names: dict[str, str]) -> list[Finding]:
+    out: list[Finding] = []
+    for hit in hits:
+        path = names.get(hit.path, hit.path)
+        src = corpus.py.get(path)
+        out.append(
+            Finding("S3", "S3", "R05", "R05.sc1", "STATIC_H", "VULN_PRESENT", "error", path,
+                    hit.line, hit.end_line, line_of(src.lines, hit.line) if src else "",
+                    "Model output reaches a code, command or SQL sink in the same function. "
+                    "Only flows inside one function are tracked; cross-function flows are not.",
+                    tool="semgrep", maturity_key="S3")
+        )  # fmt: skip
+    return out
+
+
+def _unread_has_override(root: str, walked: WalkResult) -> bool | None:
+    """Does any file the engine did not parse mention the torch override variable? ``None``: some
+    file could not be searched (so absence cannot be claimed)."""
+    for entry in walked.unread:
+        try:
+            if b"NO_WEIGHTS_ONLY_LOAD" in read_file(root, entry, DEFAULT_LIMITS.max_file_bytes):
+                return True
+        except ReadError:
+            return None
+    return False
+
+
 def scan(
     root: str | os.PathLike[str],
     *,
@@ -255,8 +387,11 @@ def scan(
     maturity_path: Path | None = None,
     semgrep_bin: str | None = None,
     bandit_bin: str | None = None,
+    budgets: Budgets | None = None,
 ) -> ScanResult:
     root_s = os.fspath(root)
+    budgets = budgets or Budgets()
+    started = time.monotonic()
     try:
         walked = walk(root_s, limits)
     except WalkError as exc:
@@ -270,7 +405,11 @@ def scan(
         markers.append(
             _Marker("svalinn-walker", reason, f"{escape(item.path)}: {item.detail}"[:300])
         )
-    corpus = _build_corpus(root_s, walked, markers)
+    if not walked.files:
+        markers.append(
+            _Marker("svalinn-walker", "OTHER", "nothing to scan: no scannable file was found")
+        )
+    corpus = _build_corpus(root_s, walked, markers, budgets, started)
     for path in corpus.long_lines:
         markers.append(
             _Marker("svalinn-parsers", "CAP_EXCEEDED",
@@ -283,37 +422,68 @@ def scan(
     findings += python_rules.rule_s4(corpus)
     findings += config_rules.rule_sx(corpus)
 
-    if run_tools:
-        paths = walked.paths
-        try:
-            semgrep_hits = (
-                semgrep_runner.run_semgrep(root_s, paths, binary=semgrep_bin)
-                if "semgrep" in tools
-                else []
+    def remaining() -> int:
+        return max(30, int(budgets.deadline_s - (time.monotonic() - started)))
+
+    wanted = tools if run_tools else frozenset()
+    for tool in sorted({"semgrep", "bandit"} - wanted):
+        markers.append(
+            _Marker(
+                tool,
+                "TOOL_ERROR",
+                f"{tool} was not run: its rules (S3, B301/B614/B615) did not look at this repository",
             )
-            for hit in semgrep_hits:
-                src = corpus.py.get(hit.path)
-                findings.append(
-                    Finding("S3", "S3", "R05", "R05.sc1", "STATIC_H", "VULN_PRESENT", "error", hit.path,
-                            hit.line, hit.end_line, line_of(src.lines, hit.line) if src else "",
-                            "Model output reaches a code, command or SQL sink in the same function. "
-                            "Only flows inside one function are tracked; cross-function flows are not.",
-                            maturity_key="S3")
-                )  # fmt: skip
-        except ToolFailure as exc:
-            markers.append(_Marker("semgrep", exc.reason, exc.detail[:300]))
-        try:
-            hits, file_errors = (
-                bandit_runner.run_bandit(root_s, paths, binary=bandit_bin)
-                if "bandit" in tools
-                else ([], [])
-            )
-            torch_ok = torch_at_least_2_6(corpus.lock_versions.get("torch", []))
-            findings += bandit_runner.ingest(hits, corpus, torch_ok)
-            for path, why in file_errors:
-                markers.append(_Marker("bandit", "TOOL_ERROR", f"{escape(path)}: {why}"[:300]))
-        except ToolFailure as exc:
-            markers.append(_Marker("bandit", exc.reason, exc.detail[:300]))
+        )
+    if wanted:
+        paths = [p for p in walked.paths if p.lower().endswith((".py", ".pyi", ".pyw"))]
+        with tempfile.TemporaryDirectory(prefix="svalinn-aux-") as tmp:
+            aux = _aux_python(corpus, tmp)
+            if "semgrep" in wanted:
+                try:
+                    findings += _semgrep_findings(
+                        semgrep_runner.run_semgrep(
+                            root_s, paths, binary=semgrep_bin, wall_s=remaining()
+                        ),
+                        corpus,
+                        {},
+                    )
+                    if aux:
+                        findings += _semgrep_findings(
+                            semgrep_runner.run_semgrep(
+                                tmp, list(aux), binary=semgrep_bin, wall_s=remaining()
+                            ),
+                            corpus,
+                            aux,
+                        )
+                except ToolFailure as exc:
+                    findings += _semgrep_findings(
+                        [h for h in exc.partial if hasattr(h, "line")], corpus, aux
+                    )
+                    markers.append(_Marker("semgrep", exc.reason, exc.detail[:300]))
+            if "bandit" in wanted:
+                try:
+                    hits, file_errors = bandit_runner.run_bandit(
+                        root_s, paths, binary=bandit_bin, wall_s=remaining()
+                    )
+                    if aux:
+                        more, errs = bandit_runner.run_bandit(
+                            tmp, list(aux), binary=bandit_bin, wall_s=remaining()
+                        )
+                        hits += [replace(h, path=aux.get(h.path, h.path)) for h in more]
+                        file_errors += [(aux.get(p, p), why) for p, why in errs]
+                    torch_ok = torch_at_least_2_6(corpus.lock_versions.get("torch", []))
+                    unread = (
+                        _unread_has_override(root_s, walked)
+                        if torch_ok and any(h.test_id == "B614" for h in hits)
+                        else None
+                    )
+                    findings += bandit_runner.ingest(hits, corpus, torch_ok, unread)
+                    for path, why in file_errors:
+                        markers.append(
+                            _Marker("bandit", "TOOL_ERROR", f"{escape(path)}: {why}"[:300])
+                        )
+                except ToolFailure as exc:
+                    markers.append(_Marker("bandit", exc.reason, exc.detail[:300]))
 
     findings = suppress.annotate(findings, corpus)
     pack = rule_pack_digest()

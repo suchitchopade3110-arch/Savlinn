@@ -16,6 +16,10 @@ rules:
       - pattern: $MODEL.ainvoke(...)
       - pattern: $MODEL.predict(...)
       - pattern: $MODEL.generate_content(...)
+      - pattern: litellm.completion(...)
+      - pattern: litellm.acompletion(...)
+      - pattern: ollama.chat(...)
+      - pattern: $CLIENT.chat.completions.parse(...)
     pattern-sanitizers:
       - pattern: shlex.quote(...)
       - pattern: int(...)
@@ -29,6 +33,10 @@ rules:
       - pattern: subprocess.check_call(...)
       - pattern: subprocess.check_output(...)
       - pattern: subprocess.Popen(...)
-      - pattern: $CUR.execute(...)
-      - pattern: $CUR.executemany(...)
+      - patterns:  # only the query text: bound parameters are the fix, not the bug
+          - pattern: $CUR.execute($Q, ...)
+          - focus-metavariable: $Q
+      - patterns:
+          - pattern: $CUR.executemany($Q, ...)
+          - focus-metavariable: $Q
       - pattern: $CUR.executescript(...)

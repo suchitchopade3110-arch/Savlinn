@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 
 from svalinn.parsers import ParseLimit, load_json, load_toml, parse_requirements
+from svalinn.parsers.requirements import Parsed
 from svalinn.walker.walk import FileEntry
 
 VERSION = re.compile(r"^\s*(\d+)\.(\d+)")
@@ -34,6 +35,19 @@ def _from_packages(data: object) -> list[str]:
     return out
 
 
+def is_requirements_file(path: str) -> bool:
+    """``requirements*.txt``, ``*-requirements.txt`` and any ``.txt`` under a ``requirements`` dir."""
+    lower = path.lower()
+    name = lower.rsplit("/", 1)[-1]
+    if not name.endswith(".txt"):
+        return False
+    return (
+        name.startswith("requirements")
+        or name.endswith(("-requirements.txt", "_requirements.txt"))
+        or any(part in ("requirements", "reqs") for part in lower.split("/")[:-1])
+    )
+
+
 def find_torch_versions(
     files: list[FileEntry], read: Callable[[str], bytes]
 ) -> tuple[list[tuple[str, str]], list[tuple[str, ParseLimit]]]:
@@ -41,6 +55,7 @@ def find_torch_versions(
     found: list[tuple[str, str]] = []
     problems: list[tuple[str, ParseLimit]] = []
     listed = frozenset(f.path for f in files)
+    cache: dict[str, Parsed] = {}
     for entry in files:
         name = entry.name.lower()
         try:
@@ -58,8 +73,8 @@ def find_torch_versions(
                         match = PIN.search(version)
                         if match:
                             found.append((entry.path, match.group(1)))
-            elif name.startswith("requirements") and name.endswith(".txt"):
-                reqs, _ = parse_requirements(entry.path, read, listed)
+            elif is_requirements_file(entry.path):
+                reqs, _ = parse_requirements(entry.path, read, listed, cache=cache)
                 for req in reqs:
                     if req.name == "torch":
                         match = PIN.search(req.spec)

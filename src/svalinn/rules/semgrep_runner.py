@@ -73,40 +73,63 @@ def run_semgrep(
     binary: str | None = None,
     batch_size: int = BATCH,
     rules: list[Path] | None = None,
+    wall_s: int = BATCH_WALL_S,
 ) -> list[SemgrepHit]:
     """Run S3 on ``paths`` (repository-relative, from the walker). Raises ``ToolFailure``."""
-    python_paths = [p for p in paths if p.endswith((".py", ".pyi"))]
+    python_paths = [p for p in paths if p.lower().endswith((".py", ".pyi", ".pyw"))]
     if not python_paths:
         return []
     exe = binary or find_tool("semgrep")
     check_version("semgrep", exe)
     hits: list[SemgrepHit] = []
+    failure: ToolFailure | None = None
     for start in range(0, len(python_paths), batch_size):
         batch = python_paths[start : start + batch_size]
-        out = run_tool(
-            "semgrep", semgrep_argv(exe, rules or rule_files(), batch), cwd=root, timeout_s=BATCH_WALL_S,
-            env_extra={"SEMGREP_SEND_METRICS": "off"},
-        )  # fmt: skip
-        if out.returncode != 0:
-            raise ToolFailure("semgrep", "TOOL_ERROR", f"semgrep exited {out.returncode}")
         try:
-            data = load_json(out.stdout, JSON_LIMITS, "semgrep output")
-        except ParseLimit as exc:
-            raise ToolFailure(
-                "semgrep", "TOOL_ERROR", f"semgrep output unusable: {exc.reason}"
-            ) from None
-        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            raise ToolFailure("semgrep", "TOOL_ERROR", "semgrep output has no results list")
-        _check_errors(data)
-        for result in data["results"]:
-            try:
-                path = str(result["path"]).removeprefix("./")
-                start_line = int(result["start"]["line"])
-                end_line = int(result["end"]["line"])
-                check = str(result["check_id"])
-            except (KeyError, TypeError, ValueError):
-                raise ToolFailure(
-                    "semgrep", "TOOL_ERROR", "semgrep result has an unexpected shape"
-                ) from None
-            hits.append(SemgrepHit(check.rsplit(".", 1)[-1], path, start_line, end_line, ""))
+            hits.extend(_run_batch(exe, root, batch, rules, wall_s))
+        except ToolFailure as exc:
+            hits.extend(h for h in exc.partial if isinstance(h, SemgrepHit))
+            failure = failure or exc
+    if failure is not None:
+        failure.partial = list(hits)  # every confirmed hit survives the failure
+        raise failure
     return hits
+
+
+def _run_batch(
+    exe: str, root: str, batch: list[str], rules: list[Path] | None, wall_s: int
+) -> list[SemgrepHit]:
+    out = run_tool(
+        "semgrep", semgrep_argv(exe, rules or rule_files(), batch), cwd=root, timeout_s=wall_s,
+        env_extra={"SEMGREP_SEND_METRICS": "off"},
+    )  # fmt: skip
+    if out.returncode != 0:
+        raise ToolFailure("semgrep", "TOOL_ERROR", f"semgrep exited {out.returncode}")
+    try:
+        data = load_json(out.stdout, JSON_LIMITS, "semgrep output")
+    except ParseLimit as exc:
+        raise ToolFailure(
+            "semgrep", "TOOL_ERROR", f"semgrep output unusable: {exc.reason}"
+        ) from None
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ToolFailure("semgrep", "TOOL_ERROR", "semgrep output has no results list")
+    found: list[SemgrepHit] = []
+    for result in data["results"]:
+        try:
+            path = str(result["path"]).removeprefix("./")
+            found.append(
+                SemgrepHit(
+                    str(result["check_id"]).rsplit(".", 1)[-1], path,
+                    int(result["start"]["line"]), int(result["end"]["line"]), "",
+                )
+            )  # fmt: skip
+        except (KeyError, TypeError, ValueError):
+            raise ToolFailure(
+                "semgrep", "TOOL_ERROR", "semgrep result has an unexpected shape"
+            ) from None
+    try:
+        _check_errors(data)
+    except ToolFailure as exc:
+        exc.partial = list(found)
+        raise
+    return found

@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tomllib
 from dataclasses import dataclass
 from typing import Any
@@ -154,14 +155,51 @@ def _max_nesting(text: str, limit: int, what: str) -> None:
             depth -= 1
 
 
-def load_json(data: bytes, limits: ParseLimits = DEFAULT, what: str = "JSON") -> Any:
+def strip_jsonc(text: str) -> str:
+    """Remove ``//`` and ``/* */`` comments (and trailing commas) outside strings, in one linear
+    pass, so editor-style settings files (``.vscode/settings.json``) parse."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_string = escaped = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+        elif ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        else:
+            out.append(ch)
+            i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def load_json(
+    data: bytes, limits: ParseLimits = DEFAULT, what: str = "JSON", *, jsonc: bool = False
+) -> Any:
     text = _text(data, limits, what)
+    if jsonc:
+        text = strip_jsonc(text)
     _max_nesting(text, limits.max_depth, what)
     try:
         return json.loads(text)
     except RecursionError:
         raise ParseLimit("cap_depth", f"{what} is nested too deeply") from None
-    except ValueError:
+    except (ValueError, OverflowError):
         raise ParseLimit("bad_syntax", f"{what} is not valid JSON") from None
 
 
@@ -172,8 +210,10 @@ def load_toml(data: bytes, limits: ParseLimits = DEFAULT, what: str = "TOML") ->
         return tomllib.loads(text)
     except RecursionError:
         raise ParseLimit("cap_depth", f"{what} is nested too deeply") from None
-    except tomllib.TOMLDecodeError:
-        raise ParseLimit("bad_syntax", f"{what} is not valid TOML") from None
+    except (tomllib.TOMLDecodeError, ValueError, OverflowError):
+        raise ParseLimit(
+            "bad_syntax", f"{what} is not valid TOML (or has a number too large)"
+        ) from None
 
 
 def _max_nesting_toml(text: str, limit: int, what: str) -> None:

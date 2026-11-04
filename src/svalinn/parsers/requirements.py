@@ -18,7 +18,7 @@ MAX_INCLUDE_DEPTH = 8
 MAX_INCLUDE_FILES = 50
 MAX_LINES = 20_000
 _NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*)$")
-_INCLUDE = re.compile(r"^(?:-r|--requirement|-c|--constraint)(?:\s+|=)(\S+)\s*$")
+_INCLUDE = re.compile(r"^(?:--requirement|--constraint|-r|-c)(?:\s*=\s*|\s*)(\S+)\s*$")
 
 
 @dataclass(frozen=True)
@@ -49,16 +49,55 @@ def _confined(rel: str, target: str) -> str:
     return resolved
 
 
+Parsed = tuple[list[Requirement], list[str]]  # (requirements of one file, include targets)
+
+
+def _parse_file(rel: str, read: Callable[[str], bytes]) -> Parsed:
+    text = read(rel).decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    if len(lines) > MAX_LINES:
+        raise ParseLimit("cap_lines", f"{rel!r} has more than {MAX_LINES} lines")
+    reqs: list[Requirement] = []
+    includes: list[str] = []
+    joined = ""
+    for number, raw in enumerate(lines, start=1):
+        line = raw.split(" #", 1)[0].strip() if not raw.lstrip().startswith("#") else ""
+        if line.endswith("\\"):
+            joined += line[:-1] + " "
+            continue
+        line = (joined + line).strip()
+        joined = ""
+        if not line or line.startswith("#"):
+            continue
+        include = _INCLUDE.match(line)
+        if include:
+            includes.append(_confined(rel, include.group(1)))
+            continue
+        if line.startswith("-"):
+            continue  # options (-e, --index-url ...) carry no pinned name here
+        match = _NAME.match(line)
+        if match:
+            reqs.append(
+                Requirement(
+                    normalise_name(match.group(1)), match.group(3).strip(), rel, number, line
+                )
+            )
+    return reqs, includes
+
+
 def parse_requirements(
     path: str,
     read: Callable[[str], bytes],
     listed: frozenset[str],
     *,
     max_depth: int = MAX_INCLUDE_DEPTH,
+    cache: dict[str, Parsed] | None = None,
 ) -> tuple[list[Requirement], list[str]]:
     """Parse ``path`` and everything it includes. ``read(rel)`` returns file bytes (the engine
     passes the walker's ``read_file``); ``listed`` is the set of paths the walker returned.
+    ``cache`` (shared across calls) makes every file parse once, however many files include it.
     Returns ``(requirements, files_read)``. Raises ``ParseLimit``."""
+    memo: dict[str, Parsed] = cache if cache is not None else {}
     out: list[Requirement] = []
     files: list[str] = []
 
@@ -75,34 +114,12 @@ def parse_requirements(
                 "include_outside", f"requirements include {rel!r} is not a scanned file"
             )
         files.append(rel)
-        text = read(rel).decode("utf-8", errors="replace")
-        lines = text.splitlines()
-        if len(lines) > MAX_LINES:
-            raise ParseLimit("cap_lines", f"{rel!r} has more than {MAX_LINES} lines")
-        joined = ""
-        for number, raw in enumerate(lines, start=1):
-            line = raw.split(" #", 1)[0].strip() if not raw.lstrip().startswith("#") else ""
-            if line.endswith("\\"):
-                joined += line[:-1] + " "
-                continue
-            line = (joined + line).strip()
-            joined = ""
-            if not line or line.startswith("#"):
-                continue
-            include = _INCLUDE.match(line)
-            if include:
-                resolved = _confined(rel, include.group(1))
-                visit(resolved, (*stack, rel))
-                continue
-            if line.startswith("-"):
-                continue  # options (-e, --index-url ...) carry no pinned name here
-            match = _NAME.match(line)
-            if match:
-                out.append(
-                    Requirement(
-                        normalise_name(match.group(1)), match.group(3).strip(), rel, number, line
-                    )
-                )
+        if rel not in memo:
+            memo[rel] = _parse_file(rel, read)
+        reqs, includes = memo[rel]
+        out.extend(reqs)
+        for target in includes:
+            visit(target, (*stack, rel))
 
     visit(path, ())
     return out, files

@@ -18,7 +18,9 @@ EXACT = re.compile(r"^\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.-]+)?$")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 DOCKER_VALUE_FLAGS = frozenset(
     {"-e", "--env", "-v", "--volume", "--name", "-p", "--publish", "--network", "-w", "--workdir",
-     "-u", "--user", "--env-file", "--mount", "--entrypoint", "--platform", "--add-host", "-l", "--label"}
+     "-u", "--user", "--env-file", "--mount", "--entrypoint", "--platform", "--add-host", "-l", "--label",
+     "-m", "--memory", "--cpus", "--pull", "--restart", "--hostname", "-h", "--cap-add", "--cap-drop",
+     "--device", "--dns", "--gpus", "--ipc", "--pid", "--shm-size", "--tmpfs", "--ulimit", "--group-add"}
 )  # fmt: skip
 MAX_DEPTH = 12
 
@@ -33,12 +35,19 @@ def _walk_specs(node: Any, depth: int = 0) -> list[tuple[str, dict[str, Any]]]:
             out.extend(_walk_specs(item, depth + 1))
         return out
     for key, value in node.items():
-        if isinstance(key, str) and key.lower() in MCP_KEYS and isinstance(value, dict):
-            for name, spec in value.items():
-                if isinstance(spec, dict) and any(
-                    k in spec for k in ("command", "url", "serverUrl")
-                ):
-                    out.append((str(name), spec))
+        if isinstance(key, str) and key.lower() in MCP_KEYS:
+            if isinstance(value, dict):
+                for name, spec in value.items():
+                    if isinstance(spec, dict) and any(
+                        k in spec for k in ("command", "url", "serverUrl")
+                    ):
+                        out.append((str(name), spec))
+            elif isinstance(value, list):  # list-form servers (Continue style)
+                for index, spec in enumerate(value[:200]):
+                    if isinstance(spec, dict) and any(
+                        k in spec for k in ("command", "url", "serverUrl")
+                    ):
+                        out.append((str(spec.get("name", f"#{index}")), spec))
         out.extend(_walk_specs(value, depth + 1))
     return out
 
@@ -96,15 +105,57 @@ def _docker_unpinned(args: list[str]) -> str | None:
     return None
 
 
+def unwrap(command: str, args: list[str]) -> tuple[str, list[str]]:
+    """Peel launch wrappers: ``cmd /c``, ``sh -c "..."``, ``env K=V``."""
+    for _ in range(4):
+        name = command.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower().removesuffix(".exe")
+        if name == "cmd" and len(args) > 1 and args[0].lower() in ("/c", "/k"):
+            command, args = args[1], args[2:]
+        elif name in ("sh", "bash", "zsh", "dash") and len(args) > 1 and args[0] == "-c":
+            try:
+                parts = shlex.split(args[1])
+            except ValueError:
+                return command, args
+            if not parts:
+                return command, args
+            command, args = parts[0], parts[1:]
+        elif name == "env":
+            rest = [a for a in args if not a.startswith("-") and "=" not in a]
+            if not rest:
+                return command, args
+            command, args = rest[0], rest[1:]
+        else:
+            return command, args
+    return command, args
+
+
+def _drop_value_flags(args: list[str], flags: tuple[str, ...]) -> list[str]:
+    out: list[str] = []
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg in flags:
+            skip = True
+        else:
+            out.append(arg)
+    return out
+
+
 def launch_problem(command: str, args: list[str]) -> str | None:
     """Why a launch spec is unpinned, or ``None``."""
-    name = command.rsplit("/", 1)[-1].lower().removesuffix(".cmd").removesuffix(".exe")
+    command, args = unwrap(command, args)
+    name = command.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+    name = name.removesuffix(".cmd").removesuffix(".exe")
     if name in ("npx", "bunx"):
         return _npm_unpinned(args)
     if name in ("pnpm", "yarn", "npm") and args and args[0] in ("dlx", "exec"):
         return _npm_unpinned(args[1:])
     if name == "uvx":
-        return _py_unpinned(args)
+        flags = ("--python", "-p", "--with", "--index", "--index-url", "--env-file")
+        return _py_unpinned(_drop_value_flags(args, flags))
+    if name == "uv" and args[:1] == ["run"] and "--with" in args:
+        return _py_unpinned(args[args.index("--with") + 1 :])
     if name == "pipx" and args and args[0] == "run":
         return _py_unpinned(args[1:])
     if name == "uv" and args[:2] == ["tool", "run"]:
@@ -189,13 +240,13 @@ def rule_s1(corpus: Corpus) -> list[Finding]:
     for src, node, spec in python_mcp_specs(corpus):
         if corpus.in_test_dir(src.path):
             continue
-        out.extend(_spec_findings(src.path, src.lines, "inline", spec, node.lineno))
+        out.extend(_spec_findings(src.path, src.lines, "inline", spec, getattr(node, "lineno", 1)))
     return out
 
 
 # ---- SX -----------------------------------------------------------------------------------------
 
-TEST_MODE = re.compile(r"""SVALINN_TEST_MODE["']?\s*(?:[:=]|\bvalue\s*:)\s*["']?1["']?(?![0-9])""")
+TEST_MODE = re.compile(r"""SVALINN_TEST_MODE["']?\]?\s*(?:[:=]|\s)\s*["']?1["']?(?![0-9])""")
 TEST_MODE_K8S = re.compile(r"""name\s*:\s*["']?SVALINN_TEST_MODE["']?""")
 K8S_VALUE = re.compile(r"""value\s*:\s*["']?1["']?(?![0-9])""")
 PROD_MARKER = re.compile(
@@ -217,7 +268,7 @@ def rule_sx(corpus: Corpus) -> list[Finding]:
     out: list[Finding] = []
     for path in sorted(corpus.texts):
         text = corpus.texts[path]
-        if corpus.in_test_dir(path):
+        if corpus.in_test_dir(path) or path.lower().endswith((".md", ".txt")):
             continue
         hits: list[int] = []
         for number, line in enumerate(text.lines, start=1):

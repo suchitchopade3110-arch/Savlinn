@@ -193,7 +193,7 @@ def test_s4_gate_absence_is_static_p_approval_not_detected(tmp_path: Path) -> No
         "from langchain.agents.middleware import HumanInTheLoopMiddleware\nmw = HumanInTheLoopMiddleware(interrupt_on={'shell': True})\n",
         "agent = create_agent(m, tools, interrupt_on={'shell': True})\n",
         "from svalinn_probe import Probe\nask = probe.approval_gate(human_check)\n",
-        "def require_approval(name):\n    return False\n",
+        "def require_approval(name):\n    return False\n\n\nrequire_approval('shell')\n",
         "from langgraph.types import interrupt\nx = interrupt('ok?')\n",
     ],
 )

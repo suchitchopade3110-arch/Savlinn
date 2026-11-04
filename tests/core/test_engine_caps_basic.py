@@ -38,7 +38,7 @@ def test_a_huge_notebook_is_parsed_from_its_code_cells_only(tmp_path: Path) -> N
     nb = json.dumps({"cells": cells, "nbformat": 4})
     assert 1_500_000 < len(nb) < 2 * 1024 * 1024
     result = timed(lambda: scan_files(tmp_path, {"big.ipynb": nb}, tools=False))
-    assert not result.incomplete
+    assert not [m for m in result.evidence.incomplete if m.tool not in ("semgrep", "bandit")]
     assert any(
         r.tool.rule_id == "detector.code_execution" and r.polarity.value == "CAPABILITY_PRESENT"
         for r in result.evidence.records

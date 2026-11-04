@@ -7,8 +7,10 @@ then ``PATH``. A tool whose version is not the pinned one is not used: INCOMPLET
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -27,6 +29,9 @@ class ToolFailure(Exception):
         self.tool = tool
         self.reason = reason  # TOOL_ERROR | TIMEOUT | CAP_EXCEEDED
         self.detail = detail
+        #: Findings found before the failure: a confirmed finding is never thrown away because
+        #: a later batch failed (resolver v5 keeps it next to the INCOMPLETE marker).
+        self.partial: list[object] = []
 
 
 def find_tool(name: str) -> str:
@@ -77,20 +82,26 @@ def run_tool(
         env = clean_env(home)
         env.update(env_extra or {})
         try:
-            proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
-                argv, cwd=cwd, env=env, capture_output=True, timeout=timeout_s, check=False
-            )
-        except subprocess.TimeoutExpired:
-            raise ToolFailure(tool, "TIMEOUT", f"{tool} exceeded {timeout_s}s") from None
+            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+                argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+            )  # fmt: skip
         except OSError as exc:
             raise ToolFailure(
                 tool, "TOOL_ERROR", f"{tool} could not start ({exc.strerror})"
             ) from None
-    if len(proc.stdout) > MAX_OUTPUT_BYTES:
+        try:
+            stdout, _stderr = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(OSError):
+                os.killpg(proc.pid, signal.SIGKILL)  # the tool and everything it started
+            proc.communicate()
+            raise ToolFailure(tool, "TIMEOUT", f"{tool} exceeded {timeout_s}s") from None
+    if len(stdout) > MAX_OUTPUT_BYTES:
         raise ToolFailure(
             tool, "CAP_EXCEEDED", f"{tool} printed more than {MAX_OUTPUT_BYTES} bytes"
         )
-    return Run(proc.returncode, proc.stdout)
+    return Run(proc.returncode, stdout)
 
 
 def check_version(tool: str, binary: str) -> str:

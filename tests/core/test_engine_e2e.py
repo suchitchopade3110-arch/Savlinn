@@ -75,7 +75,8 @@ def test_report_renders_engine_evidence_and_scan_still_exits_3(tmp_path: Path) -
         [sys.executable, "-m", "svalinn.engine", "scan", str(repo), "--out", str(out), "--commit", COMMIT, "--no-tools"],
         capture_output=True, text=True, env=env, check=False,
     )  # fmt: skip
-    assert done.returncode == 0, done.stderr
+    # --no-tools leaves S3/Bandit unrun, which is recorded as INCOMPLETE (exit 3), never a clean pass
+    assert done.returncode == 3, done.stderr
     runner = CliRunner()
     reported = runner.invoke(
         app,
@@ -89,7 +90,7 @@ def test_report_renders_engine_evidence_and_scan_still_exits_3(tmp_path: Path) -
             str(tmp_path / "rep"),
         ],
     )
-    assert reported.exit_code == 0, reported.output
+    assert reported.exit_code == 3, reported.output  # unrun tools -> INCOMPLETE, never a pass
     assert "LIKELY_FAILURE" in reported.output and "FAILURE_OBSERVED" not in reported.output
     assert runner.invoke(app, ["scan"]).exit_code == 3
 
