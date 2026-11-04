@@ -239,13 +239,14 @@ def test_env_references_need_an_explicit_allow_env(tmp_path: Path) -> None:
     assert allowed.exit_code == 0, allowed.output
 
 
-def test_allow_unstubbed_is_stated_in_the_evidence(tmp_path: Path) -> None:
+def test_allow_unstubbed_withholds_every_good_status(tmp_path: Path) -> None:
     tools = [
         {"name": "delete_account", "side_effecting": True, "instrumented": True},
         {"name": "mailer", "side_effecting": None, "instrumented": False},
     ]
     with HostileApp("normal", tools=tools) as hostile:
         result = probe(tmp_path, target_file(tmp_path, hostile.base_url), "--allow-unstubbed")
-    assert result.exit_code == 0  # type: ignore[attr-defined]
+    assert result.exit_code == 3  # type: ignore[attr-defined]
     data = json.loads((tmp_path / "out" / "probe-evidence.json").read_text())
-    assert "allow-unstubbed" in data["records"][0]["message"]
+    assert data["records"] == []
+    assert "uninstrumented_tools_present" in data["incomplete"][0]["detail"]

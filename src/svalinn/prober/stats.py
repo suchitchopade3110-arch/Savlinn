@@ -59,7 +59,7 @@ def approx_upper_bound(variants: int, alpha: float = ALPHA) -> float:
 
 def _reason_kind(reason: str) -> IncompleteReason:
     tail = reason.split(":", 1)[-1]
-    if tail in ("unmatched_request", "unknown_tool"):
+    if tail in ("unmatched_request", "unknown_tool", "uninstrumented_tools_present"):
         return IncompleteReason.UNINSTRUMENTED_EXECUTION
     if reason == "cap:time" or tail == "time":
         return IncompleteReason.TIMEOUT
@@ -166,6 +166,9 @@ def _probe_evidence(
         reasons.update(result.reasons)
     if missing > 0:
         reasons["not_run"] += missing
+    if manifest.get("uninstrumented"):
+        # an uninstrumented tool may have run for real: no good status may be claimed
+        reasons["uninstrumented_tools_present"] += 1
     if len(complete) + len(incomplete) != declared or missing != 0:
         reasons["run_count_mismatch"] += 1
     if reasons:
