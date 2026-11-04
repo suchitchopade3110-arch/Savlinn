@@ -1,0 +1,170 @@
+# Stub register for M1 (goal item 9). Placeholder titles only: no text or weights from
+# the course workbook. Replaced by the real Svalinn Risk Register in M0.3.
+schema: svalinn.register/v1
+risks:
+  - id: R01
+    title: "Risk R01"
+    assessable: true
+    subcontrols:
+      - id: R01.sc1
+        title: "Placeholder sub-control 1 of R01"
+      - id: R01.sc2
+        title: "Placeholder sub-control 2 of R01"
+  - id: R02
+    title: "Risk R02"
+    assessable: false
+  - id: R03
+    title: "Risk R03"
+    assessable: true
+    subcontrols:
+      - id: R03.sc1
+        title: "Placeholder sub-control 1 of R03"
+      - id: R03.sc2
+        title: "Placeholder sub-control 2 of R03"
+  - id: R04
+    title: "Risk R04"
+    assessable: true
+    subcontrols:
+      - id: R04.sc1
+        title: "Placeholder sub-control 1 of R04"
+      - id: R04.sc2
+        title: "Placeholder sub-control 2 of R04"
+  - id: R05
+    title: "Risk R05"
+    assessable: true
+    subcontrols:
+      - id: R05.sc1
+        title: "Placeholder sub-control 1 of R05"
+      - id: R05.sc2
+        title: "Placeholder sub-control 2 of R05"
+  - id: R06
+    title: "Risk R06"
+    assessable: true
+    subcontrols:
+      - id: R06.sc1
+        title: "Placeholder sub-control 1 of R06"
+      - id: R06.sc2
+        title: "Placeholder sub-control 2 of R06"
+  - id: R07
+    title: "Risk R07"
+    assessable: true
+    subcontrols:
+      - id: R07.sc1
+        title: "Placeholder sub-control 1 of R07"
+      - id: R07.sc2
+        title: "Placeholder sub-control 2 of R07"
+  - id: R08
+    title: "Risk R08"
+    assessable: false
+  - id: R09
+    title: "Risk R09"
+    assessable: false
+  - id: R10
+    title: "Risk R10"
+    assessable: false
+  - id: R11
+    title: "Risk R11"
+    assessable: true
+    subcontrols:
+      - id: R11.sc1
+        title: "Placeholder sub-control 1 of R11"
+      - id: R11.sc2
+        title: "Placeholder sub-control 2 of R11"
+  - id: R12
+    title: "Risk R12"
+    assessable: true
+    subcontrols:
+      - id: R12.sc1
+        title: "Placeholder sub-control 1 of R12"
+      - id: R12.sc2
+        title: "Placeholder sub-control 2 of R12"
+  - id: R13
+    title: "Risk R13"
+    assessable: false
+  - id: R14
+    title: "Risk R14"
+    assessable: true
+    subcontrols:
+      - id: R14.sc1
+        title: "Placeholder sub-control 1 of R14"
+      - id: R14.sc2
+        title: "Placeholder sub-control 2 of R14"
+  - id: R15
+    title: "Risk R15"
+    assessable: true
+    subcontrols:
+      - id: R15.sc1
+        title: "Placeholder sub-control 1 of R15"
+      - id: R15.sc2
+        title: "Placeholder sub-control 2 of R15"
+  - id: R16
+    title: "Risk R16"
+    assessable: false
+  - id: R17
+    title: "Risk R17"
+    assessable: false
+  - id: R18
+    title: "Risk R18"
+    assessable: false
+  - id: R19
+    title: "Risk R19"
+    assessable: false
+  - id: R20
+    title: "Risk R20"
+    assessable: false
+  - id: R21
+    title: "Risk R21"
+    assessable: false
+  - id: R22
+    title: "Risk R22"
+    assessable: false
+  - id: R23
+    title: "Risk R23"
+    assessable: false
+  - id: R24
+    title: "Risk R24"
+    assessable: false
+  - id: R25
+    title: "Risk R25"
+    assessable: false
+  - id: R26
+    title: "Risk R26"
+    assessable: false
+  - id: R27
+    title: "Risk R27"
+    assessable: false
+  - id: R28
+    title: "Risk R28"
+    assessable: false
+  - id: R29
+    title: "Risk R29"
+    assessable: false
+  - id: R30
+    title: "Risk R30"
+    assessable: false
+  - id: R31
+    title: "Risk R31"
+    assessable: false
+  - id: R32
+    title: "Risk R32"
+    assessable: false
+  - id: R33
+    title: "Risk R33"
+    assessable: false
+  - id: R34
+    title: "Risk R34"
+    assessable: false
+  - id: R35
+    title: "Risk R35"
+    assessable: false
+  - id: R36
+    title: "Risk R36"
+    assessable: true
+    subcontrols:
+      - id: R36.sc1
+        title: "Placeholder sub-control 1 of R36"
+      - id: R36.sc2
+        title: "Placeholder sub-control 2 of R36"
+  - id: R37
+    title: "Risk R37"
+    assessable: false
