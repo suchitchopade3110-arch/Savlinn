@@ -146,3 +146,31 @@ def write_git_repo(root: Path, files: dict[str, str]) -> Path:
     for path in [repo, *repo.rglob("*")]:
         path.chmod(path.stat().st_mode | 0o044 | (0o011 if path.is_dir() else 0))
     return repo
+
+
+# ---- a container started the way `svalinn scan` starts it, but kept alive for inspection ------
+
+
+def detached_args(
+    spec_args: list[str], image: str, command: list[str], *, network: str | None = None
+) -> list[str]:
+    """Take the exact ``docker run`` list the CLI builds, make it detached with a different
+    command in place of the engine (same image, same hardening flags). ``network`` replaces
+    ``--network none`` when a test needs networking *enabled* (the egress trace)."""
+    cut = spec_args.index(image)
+    head = list(spec_args[:cut])
+    head[head.index("--rm") + 1 : head.index("--rm") + 1] = ["-d"]
+    if network is not None and "--network" in head:
+        head[head.index("--network") + 1] = network
+    return [*head, "--entrypoint", "/usr/bin/python3.11", image, *command]
+
+
+def unhardened_args(spec: object, docker: str = "docker") -> list[str]:
+    """What ``container.run_args`` would return with its hardening removed: the stand-in the
+    meta-tests install, so a test that reads a running container goes red without the flags."""
+    return [
+        docker, "run", "--rm", "--name", spec.name,  # type: ignore[attr-defined]
+        "--mount", f"type=bind,source={spec.repo},target=/repo,readonly",  # type: ignore[attr-defined]
+        "--mount", f"type=bind,source={spec.out_dir},target=/out",  # type: ignore[attr-defined]
+        spec.image_id, "--image-digest", spec.image_id,  # type: ignore[attr-defined]
+    ]  # fmt: skip

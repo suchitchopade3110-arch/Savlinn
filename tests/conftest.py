@@ -29,3 +29,22 @@ def pytest_sessionstart(session: object) -> None:
         from engine_support import require_tools
 
         require_tools()
+
+
+def pytest_configure(config: object) -> None:
+    """``SVALINN_REQUIRE_DOCKER=1`` (set in the CI image job): the Docker-dependent tests must
+    run, not skip. Without a daemon, the built image or strace the session stops here."""
+    if os.environ.get("SVALINN_REQUIRE_DOCKER"):
+        import shutil
+
+        from docker_support import docker_ready
+
+        missing = []
+        if not docker_ready():
+            missing.append("a Docker daemon and the image `svalinn-scanner:dev` (make image)")
+        if shutil.which("strace") is None:
+            missing.append("strace")
+        if missing:
+            raise RuntimeError(
+                "SVALINN_REQUIRE_DOCKER is set but there is no " + " or no ".join(missing)
+            )

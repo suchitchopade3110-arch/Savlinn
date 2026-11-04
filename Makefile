@@ -71,3 +71,11 @@ BUILD_CA ?=
 image:
 	docker build -f docker/scanner.Dockerfile $(if $(BUILD_CA),--secret id=ca$(comma)src=$(BUILD_CA)) -t $(IMAGE) .
 comma := ,
+
+# M3-B / F1, F3 (T11, T22): inspect a running scan container and trace a whole scan with networking
+# enabled (zero AF_INET/AF_INET6 connects), plus the container-boundary and end-to-end scan tests,
+# all against the locally built image. Needs Docker and strace (root or passwordless sudo).
+# SVALINN_REQUIRE_DOCKER=1 makes a missing prerequisite an error instead of a skip.
+image-test: image
+	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py tests/cli/test_scan_e2e.py -q
+	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py --meta -q
