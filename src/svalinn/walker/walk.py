@@ -130,7 +130,7 @@ def is_scannable(name: str) -> bool:
     return (
         os.path.splitext(lower)[1] in SCAN_SUFFIXES
         or lower in SCAN_NAMES
-        or lower.startswith("requirements")
+        or lower.startswith(("requirements", ".env", "docker-compose", "compose."))
     )
 
 

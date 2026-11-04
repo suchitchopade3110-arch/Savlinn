@@ -1,0 +1,34 @@
+# S3 (clean-room, written for Svalinn): output of a model call reaching a code, command or SQL
+# sink inside ONE function. Cross-function flows are NOT tracked in v0.1.
+rules:
+  - id: svalinn-s3-llm-output-to-sink
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Model output reaches a code, command or SQL sink in the same function. Only flows inside
+      one function are tracked; cross-function flows are not (v0.1 limitation).
+    pattern-sources:
+      - pattern: $CLIENT.chat.completions.create(...)
+      - pattern: $CLIENT.responses.create(...)
+      - pattern: $CLIENT.messages.create(...)
+      - pattern: $MODEL.invoke(...)
+      - pattern: $MODEL.ainvoke(...)
+      - pattern: $MODEL.predict(...)
+      - pattern: $MODEL.generate_content(...)
+    pattern-sanitizers:
+      - pattern: shlex.quote(...)
+      - pattern: int(...)
+    pattern-sinks:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: subprocess.run(...)
+      - pattern: subprocess.call(...)
+      - pattern: subprocess.check_call(...)
+      - pattern: subprocess.check_output(...)
+      - pattern: subprocess.Popen(...)
+      - pattern: $CUR.execute(...)
+      - pattern: $CUR.executemany(...)
+      - pattern: $CUR.executescript(...)

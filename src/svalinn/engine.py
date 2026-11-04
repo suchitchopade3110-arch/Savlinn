@@ -1,0 +1,383 @@
+"""The static engine (M3-A, goal item 10): walk -> parse -> detect -> rules -> tools -> evidence.
+
+Internal entry point for tests and for the M3-B hardened image:
+
+    python -m svalinn.engine scan <root> --out evidence.json [--commit <sha>]
+
+``svalinn scan`` keeps exiting 3 until M3-B runs this inside the hardened container: scanning a
+hostile repository in the user's own process is the rejected design (T6).
+
+Everything file-related goes through the walker (the only source of file lists), the capped
+parsers and ``read_file``. Any cap hit, read error, parse limit or tool failure becomes an
+INCOMPLETE marker with the path; nothing is skipped silently.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from svalinn import __version__
+from svalinn.core.errors import IncompleteError, UsageError
+from svalinn.core.evidence import EvidenceFile
+from svalinn.detectors.capabilities import CapabilityResult, detect
+from svalinn.parsers import (
+    ParseLimit,
+    load_json,
+    load_notebook,
+    load_toml,
+    load_yaml,
+    notebook_source,
+)
+from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner
+from svalinn.rules.common import Finding, line_of, parse_python, record_dict
+from svalinn.rules.corpus import (
+    CONFIG_SUFFIXES,
+    MAX_LINE_CHARS,
+    Config,
+    Corpus,
+    PySource,
+    TextFile,
+)
+from svalinn.rules.lockfiles import find_torch_versions, torch_at_least_2_6
+from svalinn.rules.maturity import load_maturity, maturity_of
+from svalinn.rules.pack import rule_pack_digest
+from svalinn.rules.tools import PINNED, ToolFailure
+from svalinn.walker.gitinfo import head_commit
+from svalinn.walker.walk import (
+    DEFAULT_LIMITS,
+    FileEntry,
+    ReadError,
+    WalkError,
+    WalkLimits,
+    WalkResult,
+    escape,
+    read_file,
+    walk,
+)
+
+TS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+LOCK_NAMES = ("uv.lock", "poetry.lock", "pipfile.lock")
+TOOL_NAME = "svalinn-static"
+
+
+@dataclass
+class ScanResult:
+    evidence: EvidenceFile
+    data: bytes
+    counts: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def incomplete(self) -> bool:
+        return bool(self.evidence.incomplete)
+
+
+@dataclass
+class _Marker:
+    tool: str
+    reason: str  # TOOL_ERROR | TIMEOUT | CAP_EXCEEDED | OTHER
+    detail: str
+
+
+def serialise(evidence: EvidenceFile) -> bytes:
+    data = evidence.model_dump(mode="json", by_alias=True)
+    return (json.dumps(data, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode()
+
+
+def _observed_at() -> datetime:
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch is not None:
+        try:
+            return datetime.fromtimestamp(int(epoch), tz=UTC)
+        except (ValueError, OverflowError, OSError):
+            raise UsageError("SOURCE_DATE_EPOCH must be an integer Unix time") from None
+    return datetime.now(tz=UTC).replace(microsecond=0)
+
+
+def _decode(data: bytes) -> str:
+    return data.decode("utf-8-sig", errors="replace")
+
+
+def _build_corpus(root: str, walked: WalkResult, markers: list[_Marker]) -> Corpus:
+    corpus = Corpus(files=list(walked.files))
+
+    def read(rel: str) -> bytes:
+        entry = by_path.get(rel)
+        if entry is None:
+            raise ReadError("not a listed file")
+        return read_file(root, entry, DEFAULT_LIMITS.max_file_bytes)
+
+    by_path = {f.path: f for f in walked.files}
+    for entry in walked.files:
+        suffix = entry.suffix
+        try:
+            data = read(entry.path)
+        except ReadError as exc:
+            markers.append(_Marker("svalinn-walker", "OTHER", str(exc)[:300]))
+            continue
+        if suffix in TS_SUFFIXES:
+            corpus.unsupported.append(entry.path)
+            continue
+        try:
+            if suffix in (".py", ".pyi"):
+                text = _decode(data)
+                tree = parse_python(text, escape(entry.path))
+                corpus.py[entry.path] = PySource(entry.path, text, text.split("\n"), tree)
+                corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
+            elif suffix == ".ipynb":
+                text = notebook_source(load_notebook(data, what=escape(entry.path)))
+                tree = parse_python(text, escape(entry.path))
+                corpus.py[entry.path] = PySource(
+                    entry.path, text, text.split("\n"), tree, notebook=True
+                )
+            else:
+                text = _decode(data)
+                corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
+                long_lines = [
+                    i
+                    for i, ln in enumerate(corpus.texts[entry.path].lines, 1)
+                    if len(ln) > MAX_LINE_CHARS
+                ]
+                if long_lines:
+                    corpus.long_lines.append(entry.path)
+                if suffix in CONFIG_SUFFIXES and entry.name.lower() not in LOCK_NAMES:
+                    _parse_config(corpus, entry, data, markers)
+        except ParseLimit as exc:
+            if suffix in (".py", ".pyi", ".ipynb"):
+                corpus.unparsed_python.append(entry.path)
+            markers.append(
+                _Marker("svalinn-parsers", "CAP_EXCEEDED" if exc.reason.startswith("cap_") else "OTHER",
+                        f"{escape(entry.path)}: {exc.detail}"[:300])
+            )  # fmt: skip
+    # torch pins (lock files, requirements, pyproject) for the B614 downgrade
+    versions, problems = find_torch_versions(walked.files, read)
+    corpus.lock_versions["torch"] = versions
+    for path, limit in problems:
+        markers.append(_Marker("svalinn-parsers", "OTHER", f"{escape(path)}: {limit.detail}"[:300]))
+    return corpus
+
+
+def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_Marker]) -> None:
+    try:
+        if entry.suffix == ".toml":
+            parsed: Any = load_toml(data, what=escape(entry.path))
+        elif entry.suffix in (".yaml", ".yml"):
+            parsed = load_yaml(data, what=escape(entry.path))
+        else:
+            parsed = load_json(data, what=escape(entry.path))
+    except ParseLimit as exc:
+        # a cap is always reported; plain syntax errors only for files that look like MCP config
+        if exc.reason.startswith("cap_") or "mcp" in entry.path.lower():
+            markers.append(
+                _Marker("svalinn-parsers", "CAP_EXCEEDED" if exc.reason.startswith("cap_") else "OTHER",
+                        f"{escape(entry.path)}: {exc.detail}"[:300])
+            )  # fmt: skip
+        return
+    text = corpus.texts[entry.path]
+    corpus.configs[entry.path] = Config(entry.path, parsed, text.lines)
+
+
+def _records(
+    findings: list[Finding],
+    capabilities: list[CapabilityResult],
+    commit: str,
+    pack: str,
+    observed: datetime,
+) -> list[dict[str, Any]]:
+    table = load_maturity()
+    out: list[dict[str, Any]] = []
+    for f in findings:
+        mat = maturity_of(f.maturity_section, f.maturity_key or f.rule, table)
+        out.append(
+            record_dict(
+                f,
+                commit=commit,
+                tool_version=__version__,
+                ruleset_sha=pack,
+                maturity=mat,
+                observed_at=observed,
+            )
+        )
+    for cap in capabilities:
+        mat = maturity_of("detectors", cap.capability, table)
+        dynamic = bool(cap.dynamic_loaders)
+        record: dict[str, Any] = {
+            "schema": "svalinn.evidence/v1",
+            "risk_id": cap.risk,
+            "kind": "DETECTOR",
+            "polarity": "CAPABILITY_PRESENT" if cap.present else "CAPABILITY_NOT_DETECTED",
+            "maturity": mat,
+            "severity": "note",
+            "subject": {"commit_sha": commit, "sha_source": "scanned"},
+            "tool": {
+                "name": TOOL_NAME,
+                "version": __version__,
+                "ruleset_sha": pack,
+                "rule_id": f"detector.{cap.capability}",
+            },
+            "message": (
+                f"Capability {cap.capability} detected in {len(cap.locations)} place(s)."
+                if cap.present
+                else f"Capability {cap.capability} not detected in the parsed paths."
+            ),
+            "coverage": {
+                "capability": cap.capability,
+                "paths_total": cap.paths_total,
+                "paths_parsed": cap.paths_parsed,
+                "unparsed_relevant_paths": cap.unparsed_relevant[:1000],
+                "dynamic_loading_seen": dynamic,
+                "dynamic_loaders": cap.dynamic_loaders,
+            },
+            "observed_at": observed.isoformat(),
+        }
+        if cap.present:
+            path, line = cap.locations[0]
+            record["location"] = {"path": path, "line": line}
+        out.append(record)
+    return out
+
+
+def scan(
+    root: str | os.PathLike[str],
+    *,
+    commit: str | None = None,
+    limits: WalkLimits = DEFAULT_LIMITS,
+    run_tools: bool = True,
+    semgrep_bin: str | None = None,
+    bandit_bin: str | None = None,
+) -> ScanResult:
+    root_s = os.fspath(root)
+    try:
+        walked = walk(root_s, limits)
+    except WalkError as exc:
+        raise UsageError(str(exc)) from None
+    sha = commit or head_commit(root_s)
+    if sha is None:
+        raise UsageError("cannot tell which commit this is; pass --commit <40-hex>")
+    markers: list[_Marker] = []
+    for item in walked.incomplete:
+        reason = "CAP_EXCEEDED" if item.reason.startswith("cap_") else "OTHER"
+        markers.append(
+            _Marker("svalinn-walker", reason, f"{escape(item.path)}: {item.detail}"[:300])
+        )
+    corpus = _build_corpus(root_s, walked, markers)
+    for path in corpus.long_lines:
+        markers.append(
+            _Marker("svalinn-parsers", "CAP_EXCEEDED",
+                    f"{escape(path)}: has lines longer than {MAX_LINE_CHARS} characters; line rules skipped them")
+        )  # fmt: skip
+
+    findings: list[Finding] = []
+    findings += config_rules.rule_s1(corpus)
+    findings += python_rules.rule_s2(corpus)
+    findings += python_rules.rule_s4(corpus)
+    findings += config_rules.rule_sx(corpus)
+
+    if run_tools:
+        paths = walked.paths
+        try:
+            for hit in semgrep_runner.run_semgrep(root_s, paths, binary=semgrep_bin):
+                src = corpus.py.get(hit.path)
+                findings.append(
+                    Finding("S3", "S3", "R05", "R05.sc1", "STATIC_H", "VULN_PRESENT", "error", hit.path,
+                            hit.line, hit.end_line, line_of(src.lines, hit.line) if src else "",
+                            "Model output reaches a code, command or SQL sink in the same function. "
+                            "Only flows inside one function are tracked; cross-function flows are not.",
+                            maturity_key="S3")
+                )  # fmt: skip
+        except ToolFailure as exc:
+            markers.append(_Marker("semgrep", exc.reason, exc.detail[:300]))
+        try:
+            hits, file_errors = bandit_runner.run_bandit(root_s, paths, binary=bandit_bin)
+            torch_ok = torch_at_least_2_6(corpus.lock_versions.get("torch", []))
+            findings += bandit_runner.ingest(hits, corpus, torch_ok)
+            for path, why in file_errors:
+                markers.append(_Marker("bandit", "TOOL_ERROR", f"{escape(path)}: {why}"[:300]))
+        except ToolFailure as exc:
+            markers.append(_Marker("bandit", exc.reason, exc.detail[:300]))
+
+    pack = rule_pack_digest()
+    observed = _observed_at()
+    capabilities = detect(corpus)
+    records = _records(findings, capabilities, sha, pack, observed)
+    unique = {json.dumps(r, sort_keys=True): r for r in records}
+    ordered = [unique[k] for k in sorted(unique)]
+    file_dict: dict[str, Any] = {
+        "schema": "svalinn.evidence-file/v1",
+        "producer": {"tool": TOOL_NAME, "version": __version__},
+        "records": ordered,
+        "incomplete": [
+            {"reason": m.reason, "tool": m.tool, "detail": m.detail}
+            for m in sorted(markers, key=lambda m: (m.tool, m.detail))
+        ],
+    }
+    try:
+        evidence = EvidenceFile.model_validate(file_dict)
+    except Exception as exc:
+        raise IncompleteError(
+            f"the engine produced invalid evidence ({type(exc).__name__})"
+        ) from None
+    counts = {
+        "files": len(walked.files),
+        "skipped": len(walked.skipped),
+        "findings": len(findings),
+        "markers": len(markers),
+        "symlinks": walked.skipped_count("symlink"),
+        "archives": walked.skipped_count("archive"),
+    }
+    return ScanResult(evidence, serialise(evidence), counts)
+
+
+def _write(path: Path, data: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m svalinn.engine")
+    sub = parser.add_subparsers(dest="command", required=True)
+    scan_p = sub.add_parser("scan", help="scan a repository checkout and write an evidence file")
+    scan_p.add_argument("root")
+    scan_p.add_argument("--out", required=True)
+    scan_p.add_argument("--commit", default=None)
+    scan_p.add_argument("--no-tools", action="store_true", help="skip Semgrep and Bandit")
+    args = parser.parse_args(argv)
+    out = Path(args.out)
+    out.unlink(missing_ok=True)  # never leave an earlier file looking current
+    try:
+        if args.commit is not None and not (
+            len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
+        ):
+            raise UsageError("--commit must be 40 lowercase hex characters")
+        result = scan(args.root, commit=args.commit, run_tools=not args.no_tools)
+        if not out.parent.is_dir():
+            raise UsageError("the directory for --out does not exist")
+        _write(out, result.data)
+    except UsageError as exc:
+        print(f"svalinn.engine: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"svalinn.engine: INCOMPLETE ({type(exc).__name__})", file=sys.stderr)
+        return 3
+    print(
+        f"scanned {result.counts['files']} files; {result.counts['findings']} findings; "
+        f"{result.counts['markers']} incomplete markers; pinned tools {PINNED}"
+    )
+    return 3 if result.incomplete else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
