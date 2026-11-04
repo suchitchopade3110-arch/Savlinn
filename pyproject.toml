@@ -115,6 +115,9 @@ extra-standard-library = ["tomllib"]
 # M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
 "scripts/facts/**" = ["S603", "S607", "S310"]
 "scripts/fetch_dev_corpus.py" = ["S603", "S607"]
+# The policy check runs docker with fixed argument lists and prints long diagnostics.
+"scripts/policy_check.py" = ["E501", "S603", "S607"]
+"scripts/bench_static.py" = ["E501", "S603", "S607", "S310"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
 "tests/cli/test_integration_guide.py" = ["PT018"]
 "tests/core/test_resolver.py" = ["PT018"]
@@ -152,7 +155,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests", "probe/tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
-pythonpath = ["tests", "probe/tests", "bench"]
+pythonpath = ["tests", "probe/tests", "bench", "scripts"]
 markers = [
     "control(target, disabled=None): security test guarding the named control; run with --meta to disable it and expect a failure",
 ]

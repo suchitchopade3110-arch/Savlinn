@@ -79,3 +79,15 @@ comma := ,
 image-test: image
 	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py tests/cli/test_scan_e2e.py -q
 	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py --meta -q
+
+# M3-B / F8 (N2, N10): denylist of generative-model packages and GPL/AGPL/SSPL licences over the
+# full closure of the image and of both packages; Semgrep's LGPL text and source pointer in the
+# image and NOTICE; no registry rule or CodeQL query in rules/. Checks the locally built image when
+# there is one (run `make image` first), else only the lock files (and says so).
+policy-check:
+	@if docker image inspect $(IMAGE) >/dev/null 2>&1; then \
+	  $(PY) scripts/policy_check.py --image $(IMAGE); \
+	else \
+	  echo "policy-check: no local image $(IMAGE): checking the lock files only (make image first)"; \
+	  $(PY) scripts/policy_check.py --no-image; \
+	fi

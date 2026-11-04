@@ -37,7 +37,7 @@ COPY pyproject.toml README.md LICENSE NOTICE ./
 COPY src src
 RUN pip install --no-deps --no-build-isolation --no-compile --target /opt/svalinn .
 COPY docker/make_launchers.py docker/collect_licences.py docker/
-COPY docker/SEMGREP-SOURCE.txt /out/licences/SEMGREP-SOURCE.txt
+COPY docker/SEMGREP-SOURCE.txt docker/licences/LGPL-2.1.txt /out/licences/
 # Launchers for the tools (there is no shell and no pip in the runtime image), licences of every
 # installed package (Semgrep is LGPL-2.1: its licence text and a pointer to its source ship in
 # the image), and byte-code compiled now because the runtime root file system is read-only.
