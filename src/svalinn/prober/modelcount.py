@@ -16,13 +16,13 @@ iteration; no request header is needed from the app).
 from __future__ import annotations
 
 import asyncio
-import time
 from typing import Protocol
 
 import httpx
 
 from svalinn.core.canonical import strict_loads
 from svalinn.core.errors import IncompleteError
+from svalinn.prober.netguard import ReadLimits, read_capped
 
 NOT_COUNTED = "model requests not counted"
 
@@ -43,12 +43,15 @@ class HttpCounter:
 
     async def total(self) -> int:
         try:
-            reply = await self.http.get(self.url, timeout=self.timeout_s)
-            data = strict_loads(reply.content[:4096])
-        except (httpx.HTTPError, IncompleteError):
+            request = self.http.build_request("GET", self.url)
+            reply = await read_capped(
+                self.http, request, ReadLimits(timeout_s=self.timeout_s, max_bytes=4096)
+            )
+            data = strict_loads(reply.body)
+        except (httpx.HTTPError, IncompleteError):  # includes ResponseCap
             raise IncompleteError("cannot read the model request counter") from None
         value = data.get("requests") if isinstance(data, dict) else None
-        if reply.status_code != 200 or not isinstance(value, int) or isinstance(value, bool):
+        if reply.status != 200 or not isinstance(value, int) or isinstance(value, bool):
             raise IncompleteError("the model request counter gave an unusable reply")
         return value
 
@@ -64,7 +67,3 @@ async def settled_total(counter: ModelCounter, *, settle_s: float = 0.05, rounds
             return current
         previous = current
     return previous
-
-
-def monotonic() -> float:
-    return time.monotonic()
