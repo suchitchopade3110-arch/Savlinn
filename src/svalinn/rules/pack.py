@@ -14,7 +14,7 @@ from svalinn.rules.tools import PINNED
 ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = (
     "rules/*.py", "rules/*.yaml", "rules/semgrep/*.yaml", "rules/bandit/*",
-    "detectors/*.py", "parsers/*.py", "walker/*.py",
+    "detectors/*.py", "parsers/*.py", "walker/*.py", "engine.py",
 )  # fmt: skip
 
 

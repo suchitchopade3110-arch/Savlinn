@@ -54,7 +54,7 @@ def test_the_digest_covers_rules_maturity_configs_and_pinned_tools() -> None:
     for expected in (
         "rules/maturity.yaml", "rules/semgrep/s3-llm-output-to-sink.yaml",
         "rules/bandit/svalinn-bandit.yaml", "rules/bandit/svalinn.bandit",
-        "rules/python_rules.py", "detectors/capabilities.py", "walker/walk.py", "parsers/safe.py",
+        "engine.py", "rules/python_rules.py", "detectors/capabilities.py", "walker/walk.py", "parsers/safe.py",
     ):  # fmt: skip
         assert expected in names, expected
     before = pack.rule_pack_digest()

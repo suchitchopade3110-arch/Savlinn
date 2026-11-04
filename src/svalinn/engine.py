@@ -289,7 +289,7 @@ def _records(
             record_dict(
                 f,
                 commit=commit,
-                tool_version=__version__,
+                tool_version=PINNED.get(f.tool, __version__) if f.tool in PINNED else __version__,
                 ruleset_sha=pack,
                 maturity=mat,
                 observed_at=observed,
