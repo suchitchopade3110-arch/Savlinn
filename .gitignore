@@ -38,3 +38,4 @@ svalinn-evidence/
 .tools/
 
 .bench-cache/
+svalinn-out/
