@@ -48,6 +48,16 @@ def is_requirements_file(path: str) -> bool:
     )
 
 
+_DEV_PARTS = frozenset({"dev", "test", "tests", "testing", "doc", "docs", "ci", "lint", "typing"})
+
+
+def is_dev_only(path: str) -> bool:
+    """A requirements file for development, tests or docs says nothing about the runtime pin."""
+    lower = path.lower()
+    tokens = set(re.split(r"[^a-z0-9]+", lower.rsplit(".", 1)[0]))
+    return bool(tokens & _DEV_PARTS)
+
+
 def find_torch_versions(
     files: list[FileEntry], read: Callable[[str], bytes]
 ) -> tuple[list[tuple[str, str]], list[tuple[str, ParseLimit]]]:
@@ -73,6 +83,8 @@ def find_torch_versions(
                         match = PIN.search(version)
                         if match:
                             found.append((entry.path, match.group(1)))
+            elif is_requirements_file(entry.path) and is_dev_only(entry.path):
+                continue  # a dev-only pin never justifies a downgrade
             elif is_requirements_file(entry.path):
                 reqs, _ = parse_requirements(entry.path, read, listed, cache=cache)
                 for req in reqs:
@@ -91,6 +103,13 @@ def find_torch_versions(
                         match = PIN.search(dep)
                         if match:
                             found.append((entry.path, match.group(1)))
+            elif (
+                name.endswith((".txt", ".in"))
+                and not is_requirements_file(entry.path)
+                and re.search(rb"(?im)^\s*torch\s*(\[.*\])?\s*[=<>~!]", read(entry.path))
+            ):
+                # an unrecognised list that pins torch: its version is unknown, so no downgrade
+                found.append((entry.path, "0.0-unrecognised-file"))
         except ParseLimit as exc:
             problems.append((entry.path, exc))
     return sorted(set(found)), problems

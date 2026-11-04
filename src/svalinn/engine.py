@@ -111,7 +111,7 @@ def _decode(data: bytes) -> str:
 class Budgets:
     """Total budgets that bound memory and time however many files a repository has."""
 
-    max_python_bytes: int = 48 * 1024 * 1024  # an AST is ~250x the source: bound the total
+    max_python_bytes: int = 16 * 1024 * 1024  # an AST is ~250x the source: bound the total
     max_structured_bytes: int = 32 * 1024 * 1024  # YAML / JSON / TOML parsed in total
     deadline_s: float = 1800.0
 
@@ -529,6 +529,23 @@ def _write(path: Path, data: bytes) -> None:
         raise
 
 
+MEMORY_LIMIT = 10 * 1024**3
+
+
+def _limit_memory() -> None:
+    """Bound the address space of this process (and the tools it starts): a hostile repository
+    gets MemoryError, which ends the run as INCOMPLETE, instead of exhausting the machine."""
+    try:
+        import resource
+
+        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        wanted = MEMORY_LIMIT if hard == resource.RLIM_INFINITY else min(MEMORY_LIMIT, hard)
+        if soft == resource.RLIM_INFINITY or soft > wanted:
+            resource.setrlimit(resource.RLIMIT_AS, (wanted, hard))
+    except (ImportError, ValueError, OSError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m svalinn.engine")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -539,8 +556,11 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--no-tools", action="store_true", help="skip Semgrep and Bandit")
     args = parser.parse_args(argv)
     out = Path(args.out)
-    out.unlink(missing_ok=True)  # never leave an earlier file looking current
+    _limit_memory()
     try:
+        if out.is_dir() and not out.is_symlink():
+            raise UsageError("--out is a directory")
+        out.unlink(missing_ok=True)  # never leave an earlier file looking current
         if args.commit is not None and not (
             len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
         ):

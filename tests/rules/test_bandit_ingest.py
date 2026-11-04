@@ -36,7 +36,7 @@ def b614(result: object) -> list[tuple[str, str]]:
         ("poetry.lock", '[[package]]\nname = "torch"\nversion = "2.7.1"\n'),
         ("Pipfile.lock", '{"default": {"torch": {"version": "==2.6.0"}}, "develop": {}}'),
         ("requirements.txt", "torch==2.6.0\nnumpy\n"),
-        ("requirements-ci.txt", "-r base.txt\n"),
+        ("requirements-prod.txt", "-r requirements/base.txt\n"),
         ("pyproject.toml", '[project]\nname = "x"\ndependencies = ["torch==2.8.0"]\n'),
     ],
 )
@@ -44,8 +44,8 @@ def test_b614_is_downgraded_to_a_note_with_the_reason_on_torch_26(
     tmp_path: Path, lock_name: str, lock_text: str
 ) -> None:
     files = {"app.py": LOAD, lock_name: lock_text}
-    if lock_name == "requirements-ci.txt":
-        files["base.txt"] = "torch==2.6.1\n"
+    if lock_name == "requirements-prod.txt":
+        files["requirements/base.txt"] = "torch==2.6.1\n"
     ((severity, message),) = b614(
         scan_files(tmp_path, files, tools=True, tool_names=frozenset({"bandit"}))
     )
@@ -138,3 +138,17 @@ def test_a_file_bandit_cannot_parse_is_incomplete(tmp_path: Path) -> None:
     )
     assert result.incomplete
     assert any("broken.py" in m.detail for m in result.evidence.incomplete)
+
+
+def test_dev_only_and_unrecognised_torch_pins_never_justify_a_downgrade() -> None:
+    from svalinn.rules.lockfiles import find_torch_versions, torch_at_least_2_6
+    from svalinn.walker.walk import FileEntry
+
+    def run(name: str, text: str) -> bool:
+        entry = FileEntry(path=name, size=len(text), device=0, inode=0)
+        found, _ = find_torch_versions([entry], lambda _p: text.encode())
+        return torch_at_least_2_6([(p, v) for p, v in found])
+
+    assert run("requirements.txt", "torch==2.7.0\n") is True
+    assert run("requirements-dev.txt", "torch==2.7.0\n") is False
+    assert run("env/prod.txt", "torch==2.7.0\n") is False

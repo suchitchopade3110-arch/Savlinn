@@ -141,3 +141,13 @@ def test_the_head_commit_is_read_without_running_git(tmp_path: Path) -> None:
     assert head_commit(str(repo)) is None
     (repo / ".git" / "HEAD").write_text(COMMIT + "\n")
     assert head_commit(str(repo)) == COMMIT
+
+
+def test_out_that_is_a_directory_is_a_usage_error_not_a_crash(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
+    (tmp_path / "outdir").mkdir()
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "svalinn.engine", "scan", str(repo), "--out", str(tmp_path / "outdir"), "--commit", COMMIT, "--no-tools"],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode == 2 and "Traceback" not in done.stderr
