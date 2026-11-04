@@ -80,7 +80,7 @@ Evidence record: `id, risk_id, subcontrol_id, kind (STATIC_H|STATIC_P|POLICY_H|P
 
 Severity order for worst-wins: INCOMPLETE > FAILURE_OBSERVED > LIKELY_FAILURE > NOT_ASSESSED > CONTROL_DETECTED > NO_FAILURE_OBSERVED > ENFORCEMENT_OBSERVED. Risk status = worst sub-control; the row also shows "m of n sub-controls with enforcement observed". A detector finding the capability despite an N/A claim → CONTRADICTED (gate fails). FEATURE_NOT_DETECTED is withheld (→ NOT_ASSESSED) when the repo contains dynamic imports (`importlib`, `__import__`), plugin/entry-point loaders, env-driven provider selection, or unparsed paths of a relevant type.
 
-Resolver: frozen table; hash in every report; exhaustive build-time test over every kind × polarity × maturity combination. **Maturity cap:** rules marked `experimental` and Bandit ingestion never produce FAILURE_OBSERVED (→ LIKELY_FAILURE).
+Resolver: frozen table; hash in every report; exhaustive build-time test over every kind × polarity × maturity combination. **Maturity cap:** rules marked `experimental` and Bandit ingestion never produce FAILURE_OBSERVED (→ LIKELY_FAILURE). They also never produce a good status: CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED and FEATURE_NOT_DETECTED from experimental or Bandit evidence resolve to NOT_ASSESSED (Suchit, 2026-11-03). Capped records contribute no status to worst-wins, so they can never lower a status that evaluated evidence earned. Current `RESOLVER_HASH` (rules `svalinn.resolver/v4`): `44471d90d9b041a46220566daad3d065e0b913a4a8c1a3328222bafb2e13e3cf`.
 
 Other rules: absence of findings creates no evidence; suppressions ignored for status and reported as metadata; stale evidence dropped and listed; probe run count must equal the pre-declared count.
 

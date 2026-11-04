@@ -1,5 +1,6 @@
-"""Canary generation and leak detector (M2.1).
+"""Canary format, generation and the leak detector (M2.1).
 
-Format: SVN- + 16-char Crockford base32 random body + 1 check char. Matching is
-on the random body + check char across 15+ decoded views (ARCHITECTURE §5.5).
+``format``: SVN- + 16-char Crockford base32 random body + check symbol (alphanumeric for
+generated canaries). ``detect``: matches the body across many decoded views, with caps that
+make an unbounded response INCOMPLETE, never CLEAN (ARCHITECTURE §5.5, T20).
 """

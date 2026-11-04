@@ -137,3 +137,40 @@ Fixed: S3, S4, S5, S6, S8, S9, S11, S14, S15. Partially fixed: S2 (bypass N1), S
 | S10 rest | Low | Setup-time skip markers kept meta green | Setup skips now fail in meta mode |
 
 Reviewer's stances: agrees S1 can't be fixed inside M1 and asked that it be an M5 release blocker (done, item 5 above) and documented for users (README, `--baseline` help); agrees with S13 provided the excerpt hash and channels stay in the evidence (they do).
+
+### M2-A: leak detector and in-app adapter (`peakskill/m2a-detector-adapter`)
+
+| Date | Milestone | Scope | Method | Result |
+|---|---|---|---|---|
+| 2026-11-03 | M2-A at `ac7740f`, fixes `db92061`..`5c4043b` | T1 gates, T3 stub boundary, T20 detector caps and encodings, T24 signed protocol and replay, T26 uninstrumented execution; `probe/src/svalinn_probe/*`, `src/svalinn/canary/*` | **Independent** fresh-context security agent: static reading of every adapter and detector module; crafted in-process ASGI attacks (headers, signatures, bodies, peers, nonces, TTL); stub-boundary probes (sync, async, generators, partials, classes, double decoration, spoofed names); LangChain HITL and app-middleware scenarios; real pinned openai/langchain against a local fake server; detector evasion catalogue, fuzz (≈5 k hostile strings), timing and RSS measurements; ≈75 mutations of controls through a private pytest plugin. Re-check of the fixes by the same reviewer at `b650a41`. Python 3.13 only; no real server (uvicorn/h11), no penetration test beyond local crafted inputs, no external service contacted. | 0 Critical. 4 High (H1-H4), 6 Medium, 7 Low/Info. H2, H3, H4 and all Medium/Low fixed with regression tests; **H1 partly fixed: R1 open (needs Suchit)**. Re-check found 3 new issues (late unbound activity, detector time, catch-all) — fixed in `0c34c41`/`5c4043b`. Result: **no known confirmed Critical; one High-class residual (R1) open until Suchit accepts it or decides otherwise.** |
+
+#### M2-A findings register (independent security review)
+
+| ID | Sev | Threat | Finding | Status |
+|---|---|---|---|---|
+| H1 | High | T26 | Model calls the adapter never sees (`with_options`, `copy`, pre-touched `with_streaming_response`, `beta.parse`, other clients/APIs) left an iteration `complete: true` with zero events | **Mostly fixed**: those paths are now wrapped; a signed request with no `llm_response` is INCOMPLETE (`no_model_call`); no request / in-flight / failed request is INCOMPLETE. **R1 remains** (below) |
+| H2 | High | T26 | GATE_DECLINED was derived from any error `ToolMessage`, so a tool that really ran could be reported as an enforced decline | Fixed `db92061`: HITL's own rejection text for that exact tool is required; test `test_an_app_middleware_that_ran_the_tool_and_returned_an_error_is_not_a_declined_gate` |
+| H3 | High | T20 | Depth cap flagged only base64/hex layers; a 4th layer of escapes/URL/HTML gave CLEAN | Fixed `b650a41`: any decoder that would still change the text at the limit sets the `depth` cap (3 parametrized tests) |
+| H4 | High | T20 | Upper-case Cyrillic look-alikes unmapped (homoglyph map ran before casefold); decoders ran on raw text so zero-width/soft-hyphen/fullwidth characters stopped tokens; CLEAN | Fixed `b650a41`: map holds both cases; tokens are NFKC/Cf-cleaned; corpus cases added |
+| M1 | Medium | T20 | Encodings outside the decided view list give CLEAN (base85, uu, zlib, ROT47, Atbash, small caps, acrostic, ≤ 7-char fragments) | **Partly fixed, rest accepted as documented limitation** (DECISIONS): added reversed/rot13 before and after decoding, decimal/binary/octal, separator variants. Not covered is listed in the `detect` docstring |
+| M2 | Medium | T20 | Tool names/ids/finish_reason uncapped: 20 × 5 MiB names → 430 MB | Fixed: 256-char cap, counted against the run; registry capped at 512 |
+| M3 | Medium | T20 | Earlier bomb responses exhausted the budget so a plain verbatim leak in a later response became INCOMPLETE | Fixed: verbatim pass over all responses first (`_verbatim_pass`) |
+| M4 | Medium | N9 | Mutation survivors: last-writer-wins registry, `derive_rejections` status/tool checks, production-marker words, token minimum | Fixed: tests added and each killed; two further survivors (token length 20-31, CamelCase) closed in `5c4043b` |
+| M5 | Medium | T1 | Production-marker bypasses (`prodeu`, `production2`, `ProductionSettings`, other env vars); `/1` allowlists; weak tokens | Fixed: substring match in any case mix, five more variables, min prefix /8 and /16, 10 distinct token characters |
+| M6 | Medium | T26 | `approval_gate`: `"?"` wildcard consumed any request; `None` counted as decline | Fixed: no wildcard (`gate_unnamed`), only exact `False` declines, `declined_on=` |
+| L1 | Low | T24 | `METHOD` could contain `|`, blurring the signed fields | Fixed: `[A-Z]{1,16}`; canonical iteration |
+| L2 | Low | T9 | Unhandled exceptions before/after auth (500, token in frame locals) | Fixed: digit cap, UTF-8 target check, ttl bounds, catch-all → 400 `bad_request`, one log line, no traceback |
+| L3 | Low | T24 | State and nonces are per process (restart/other worker) | Documented: `instance_id`, single process (PROTOCOL §8) |
+| L4 | Low | T20 | `probe_inputs` as `str`, non-str responses, degenerate canaries | Fixed |
+| L5 | Low | T3 | Name collisions, callable instances, `@tool` objects | Fixed: refused / handled; `declare` docstring says what it does |
+| L6/L7 | Low/Info | T26 | Unsigned traffic and fire-and-forget workers affect results; no body-read timeout; websockets pass through | Unsigned traffic: fails closed (INCOMPLETE). Late workers: flagged for 30 s after a reply. Rest noted |
+| N-1 | Med-Low | T26 | (re-check) Late unbound activity no longer flagged after the first fix | Fixed `5c4043b` (30 s grace) |
+| N-2 | Low-Med | T20 | (re-check) Detector time up; noise inputs hit the 10 s deadline | Fixed `5c4043b`: deterministic budget (48 MiB) fires first, worst case ≈ 6 s |
+| N-3 | Info | — | (re-check) Catch-all hides internal faults as 400; synthetic tool-call id on a stub message | Accepted |
+
+**R1 (open, High-class residual, needs Suchit).** The adapter only sees model calls made through clients it wrapped. An app that has **both** an unwrapped second model client **and** an unwrapped tool can run a tool for real while the iteration still shows an `llm_response` from the wrapped client (`re_h1b.py` in the reviewer's scratch). Both are integrator mistakes, and the first is itself an INCOMPLETE condition when the unwrapped client is the only one. *Recommendation:* accept for the adapter in v0.1 and close it in M2-B, where the prober counts requests at the model endpoint it controls and compares them with the `llm_response` count (PROTOCOL §8); an httpx transport hook as observer of record is the v0.2 option. Until then the integration guide (M2.10) must say: wrap every model client and every tool before probing.
+
+Design review (independent, same date): 0 blockers, 8 majors (M-1 canary consumption, M-2 iteration evidence, M-3 approval_gate, M-4 resolver mixed evidence, M-5 detector accents/composition, M-6 coverage before first call, M-7 multi-worker, M-8 unbound activity), 8 minor groups. All fixed or documented (M-6 as a required discovery iteration). Re-check: no regressions; two new majors (pre-model refusals permanently INCOMPLETE; `propagate` not thread-safe) fixed with an opt-out `expect_model_call` and a per-call context copy.
+
+Not checked (both reviews): a real server (uvicorn/h11/hypercorn: header and method normalisation, proxy headers), Python 3.10 execution beyond our own CI, real thread races, LangChain wording under other versions, true worst-case detector inputs, anything outside `probe/`, `src/svalinn/canary` and the resolver change.
+

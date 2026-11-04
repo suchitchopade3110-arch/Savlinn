@@ -4,7 +4,7 @@ PY ?= python
 
 install:
 	$(PY) -m pip install --upgrade "pip>=25.1"
-	$(PY) -m pip install -e . -e ./probe --group dev
+	$(PY) -m pip install -e . -e ./probe --group dev --group probe-tests
 	$(PY) scripts/fetch_sarif_schema.py
 
 # SARIF 2.1.0 schema for tests/core/test_outputs.py (pinned commit + SHA-256, not vendored).
@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security --meta
+	$(PY) -m pytest tests/security probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences

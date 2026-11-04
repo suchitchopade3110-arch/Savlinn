@@ -44,6 +44,17 @@ dev = [
     "jsonschema>=4.21",
 ]
 
+# Test-only libraries for the svalinn-probe adapter tests (M2-A goal item 5), pinned to the
+# versions M0.4 verified. They are never runtime dependencies of either package.
+probe-tests = [
+    "langchain==1.4.7",
+    "langchain-core==1.7.3",
+    "langgraph==1.2.19",
+    "langchain-openai==1.7.3",
+    "openai==3.42.0",
+    "httpx==0.28.1",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/svalinn"]
 
@@ -77,7 +88,9 @@ extra-standard-library = ["tomllib"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
-"probe/tests/**" = ["S101"]
+"probe/tests/**" = ["S101", "S105", "S106"]  # fixed fake tokens
+# The homoglyph table in the detector is made of look-alike characters on purpose.
+"src/svalinn/canary/detect.py" = ["RUF001"]
 # M0.4 fact checks run external tools with fixed argument lists and fetch fixed https URLs.
 "scripts/facts/**" = ["S603", "S607", "S310"]
 
@@ -96,7 +109,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests", "probe/tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "probe/tests"]
 markers = [
     "control(target, disabled=None): security test guarding the named control; run with --meta to disable it and expect a failure",
 ]
