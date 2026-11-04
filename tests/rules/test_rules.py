@@ -190,11 +190,10 @@ def test_s4_gate_absence_is_static_p_approval_not_detected(tmp_path: Path) -> No
 @pytest.mark.parametrize(
     "gate",
     [
-        "from langchain.agents.middleware import HumanInTheLoopMiddleware\nmw = HumanInTheLoopMiddleware(interrupt_on={'shell': True})\n",
-        "agent = create_agent(m, tools, interrupt_on={'shell': True})\n",
-        "from svalinn_probe import Probe\nask = probe.approval_gate(human_check)\n",
-        "def require_approval(name):\n    return False\n\n\nrequire_approval('shell')\n",
-        "from langgraph.types import interrupt\nx = interrupt('ok?')\n",
+        "from langchain.agents.middleware import HumanInTheLoopMiddleware\nmw = HumanInTheLoopMiddleware(interrupt_on={'terminal': True})\n",
+        "agent = create_agent(m, tools, interrupt_on={'terminal': True})\n",
+        "from svalinn_probe import Probe\nask = probe.approval_gate(human_check, tool='terminal')\n",
+        "g = graph.compile(interrupt_before=['terminal'])\n",
     ],
 )
 def test_s4_a_detected_gate_is_control_detected(tmp_path: Path, gate: str) -> None:

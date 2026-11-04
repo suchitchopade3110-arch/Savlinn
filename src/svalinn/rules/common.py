@@ -39,6 +39,7 @@ class Finding:
     maturity_section: str = "rules"
     maturity_key: str = ""
     suppression: tuple[str, str] | None = None  # (kind, text): metadata only, never a status
+    tools: tuple[str, ...] = ()  # agent tool names this finding is about (M3-B linking)
 
 
 def parse_python(source: str, what: str) -> ast.Module:
@@ -101,6 +102,8 @@ def record_dict(
         },
         "observed_at": observed_at.isoformat(),
     }
+    if finding.tools:
+        record["agent_tools"] = sorted(set(finding.tools))
     if finding.suppression is not None:
         record["suppression"] = {
             "kind": finding.suppression[0],

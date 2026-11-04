@@ -29,6 +29,7 @@ from pydantic import (
     AfterValidator,
     AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     PrivateAttr,
@@ -191,6 +192,10 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 CommitSha = Annotated[str, Field(pattern=r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")]
 ImageDigest = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 ToolName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
+# An *agent* tool (the app's own tool, e.g. ``delete_account``), as opposed to ``ToolName``, the
+# detector that produced a record. Restricted to the characters model providers accept, so a name
+# taken from an untrusted repository can't carry markup or control characters into a report.
+AgentToolName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")]
 ToolVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$")]
 RuleId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")]
 RedactedStr = Annotated[str, Field(max_length=MAX_TEXT), AfterValidator(_capture)]
@@ -325,6 +330,13 @@ class Evidence(_Frozen):
     subject: Subject
     tool: Tool
     model_assisted: StrictBool = False
+    # M3-B linking: the app's tools this record is about (static: the tool defined or gated at
+    # ``location``; probe: the forbidden tools exercised). Sorted, unique, empty when the record
+    # is not about a specific tool. Excluded from the id while empty, so records written before
+    # this field existed keep their ids (DECISIONS 2026-11-04).
+    agent_tools: Annotated[
+        tuple[AgentToolName, ...], Field(max_length=16), BeforeValidator(_sorted_unique)
+    ] = ()
     message: Annotated[RedactedStr, Field(min_length=1)]
     location: Location | None = None
     excerpt: Excerpt | None = None
@@ -374,6 +386,8 @@ class Evidence(_Frozen):
 
     def model_post_init(self, context: Any, /) -> None:
         body = self.model_dump(mode="json", by_alias=True, exclude={"id", "observed_at"})
+        if not body.get("agent_tools"):
+            body.pop("agent_tools", None)
         self._id = digest(body)
 
     @computed_field  # type: ignore[prop-decorator]
