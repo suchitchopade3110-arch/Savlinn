@@ -38,6 +38,7 @@ class Finding:
     tool: str = "svalinn-static"
     maturity_section: str = "rules"
     maturity_key: str = ""
+    suppression: tuple[str, str] | None = None  # (kind, text): metadata only, never a status
 
 
 def parse_python(source: str, what: str) -> ast.Module:
@@ -76,7 +77,7 @@ def record_dict(
     maturity: str,
     observed_at: datetime,
 ) -> dict[str, Any]:
-    return {
+    record: dict[str, Any] = {
         "schema": "svalinn.evidence/v1",
         "risk_id": finding.risk,
         "subcontrol_id": finding.subcontrol,
@@ -100,3 +101,9 @@ def record_dict(
         },
         "observed_at": observed_at.isoformat(),
     }
+    if finding.suppression is not None:
+        record["suppression"] = {
+            "kind": finding.suppression[0],
+            "text": finding.suppression[1][:900],
+        }
+    return record

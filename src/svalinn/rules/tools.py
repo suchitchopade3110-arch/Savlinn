@@ -30,17 +30,19 @@ class ToolFailure(Exception):
 
 
 def find_tool(name: str) -> str:
-    candidates: list[str] = []
+    """``SVALINN_TOOLS_BIN`` wins and is exclusive; otherwise ``<repo>/.tools/bin``, then PATH."""
     env_bin = os.environ.get("SVALINN_TOOLS_BIN")
+    found: str | None
     if env_bin:
-        candidates.append(env_bin)
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / ".tools" / "bin").is_dir():
-            candidates.append(str(parent / ".tools" / "bin"))
-            break
-    found = shutil.which(name, path=os.pathsep.join(candidates)) if candidates else None
-    found = found or shutil.which(name)
+        found = shutil.which(name, path=env_bin)
+    else:
+        candidates: list[str] = []
+        for parent in Path(__file__).resolve().parents:
+            if (parent / ".tools" / "bin").is_dir():
+                candidates.append(str(parent / ".tools" / "bin"))
+                break
+        found = shutil.which(name, path=os.pathsep.join(candidates)) if candidates else None
+        found = found or shutil.which(name)
     if found is None:
         raise ToolFailure(
             name, "TOOL_ERROR", f"{name} is not installed (dependency group engine-tools)"

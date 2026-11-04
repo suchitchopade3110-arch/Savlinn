@@ -202,6 +202,12 @@ PROD_MARKER = re.compile(
     r"""(?:APP_ENV|ENV|ENVIRONMENT|NODE_ENV|FLASK_ENV|DJANGO_SETTINGS_MODULE|SVALINN_ENV|STAGE|DEPLOYMENT_ENV)["']?\s*[:=]\s*["']?[A-Za-z0-9_.-]{0,40}(?:prod|prd|live)""",
     re.IGNORECASE,
 )
+K8S_NAME = re.compile(
+    r"""name\s*:\s*["']?(?:APP_ENV|ENV|ENVIRONMENT|NODE_ENV|FLASK_ENV|SVALINN_ENV|STAGE|DEPLOYMENT_ENV)["']?\s*$"""
+)
+K8S_PROD_VALUE = re.compile(
+    r"""value\s*:\s*["']?[A-Za-z0-9_.-]{0,40}(?:prod|prd|live)""", re.IGNORECASE
+)
 PATH_PROD = re.compile(
     r"(?:^|[^a-z])(prod|production|prd|live|release|deploy)(?:[^a-z]|$)", re.IGNORECASE
 )
@@ -230,6 +236,10 @@ def rule_sx(corpus: Corpus) -> list[Finding]:
         prod_path = bool(PATH_PROD.search(path))
         prod_marker = any(
             PROD_MARKER.search(line) for line in text.lines if len(line) <= MAX_LINE_CHARS
+        ) or any(
+            K8S_NAME.search(a.strip()) and K8S_PROD_VALUE.search(b)
+            for a, b in zip(text.lines, text.lines[1:], strict=False)
+            if len(a) <= MAX_LINE_CHARS and len(b) <= MAX_LINE_CHARS
         )
         if not (prod_path or prod_marker):
             continue

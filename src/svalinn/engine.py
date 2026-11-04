@@ -36,7 +36,7 @@ from svalinn.parsers import (
     load_yaml,
     notebook_source,
 )
-from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner
+from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner, suppress
 from svalinn.rules.common import Finding, line_of, parse_python, record_dict
 from svalinn.rules.corpus import (
     CONFIG_SUFFIXES,
@@ -250,6 +250,7 @@ def scan(
     commit: str | None = None,
     limits: WalkLimits = DEFAULT_LIMITS,
     run_tools: bool = True,
+    tools: frozenset[str] = frozenset({"semgrep", "bandit"}),
     semgrep_bin: str | None = None,
     bandit_bin: str | None = None,
 ) -> ScanResult:
@@ -283,7 +284,12 @@ def scan(
     if run_tools:
         paths = walked.paths
         try:
-            for hit in semgrep_runner.run_semgrep(root_s, paths, binary=semgrep_bin):
+            semgrep_hits = (
+                semgrep_runner.run_semgrep(root_s, paths, binary=semgrep_bin)
+                if "semgrep" in tools
+                else []
+            )
+            for hit in semgrep_hits:
                 src = corpus.py.get(hit.path)
                 findings.append(
                     Finding("S3", "S3", "R05", "R05.sc1", "STATIC_H", "VULN_PRESENT", "error", hit.path,
@@ -295,7 +301,11 @@ def scan(
         except ToolFailure as exc:
             markers.append(_Marker("semgrep", exc.reason, exc.detail[:300]))
         try:
-            hits, file_errors = bandit_runner.run_bandit(root_s, paths, binary=bandit_bin)
+            hits, file_errors = (
+                bandit_runner.run_bandit(root_s, paths, binary=bandit_bin)
+                if "bandit" in tools
+                else ([], [])
+            )
             torch_ok = torch_at_least_2_6(corpus.lock_versions.get("torch", []))
             findings += bandit_runner.ingest(hits, corpus, torch_ok)
             for path, why in file_errors:
@@ -303,6 +313,7 @@ def scan(
         except ToolFailure as exc:
             markers.append(_Marker("bandit", exc.reason, exc.detail[:300]))
 
+    findings = suppress.annotate(findings, corpus)
     pack = rule_pack_digest()
     observed = _observed_at()
     capabilities = detect(corpus)

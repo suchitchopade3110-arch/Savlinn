@@ -54,8 +54,25 @@ def semgrep_argv(binary: str, rules: list[Path], batch: list[str]) -> list[str]:
     return [*argv, *(safe_arg(p) for p in batch)]
 
 
+def _check_errors(data: dict[str, object]) -> None:
+    """Any ``errors`` entry is INCOMPLETE. A Timeout is reported here with exit code 0 (F1.10)."""
+    errors = data.get("errors")
+    if errors:
+        entries = errors if isinstance(errors, list) else [errors]
+        kinds = sorted({str(e.get("type", "error"))[:30] for e in entries if isinstance(e, dict)})
+        reason = "TIMEOUT" if any("Timeout" in k for k in kinds) else "TOOL_ERROR"
+        raise ToolFailure(
+            "semgrep", reason, f"semgrep reported errors: {', '.join(kinds) or 'unknown'}"
+        )
+
+
 def run_semgrep(
-    root: str, paths: list[str], *, binary: str | None = None, batch_size: int = BATCH
+    root: str,
+    paths: list[str],
+    *,
+    binary: str | None = None,
+    batch_size: int = BATCH,
+    rules: list[Path] | None = None,
 ) -> list[SemgrepHit]:
     """Run S3 on ``paths`` (repository-relative, from the walker). Raises ``ToolFailure``."""
     python_paths = [p for p in paths if p.endswith((".py", ".pyi"))]
@@ -67,7 +84,7 @@ def run_semgrep(
     for start in range(0, len(python_paths), batch_size):
         batch = python_paths[start : start + batch_size]
         out = run_tool(
-            "semgrep", semgrep_argv(exe, rule_files(), batch), cwd=root, timeout_s=BATCH_WALL_S,
+            "semgrep", semgrep_argv(exe, rules or rule_files(), batch), cwd=root, timeout_s=BATCH_WALL_S,
             env_extra={"SEMGREP_SEND_METRICS": "off"},
         )  # fmt: skip
         if out.returncode != 0:
@@ -80,15 +97,7 @@ def run_semgrep(
             ) from None
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
             raise ToolFailure("semgrep", "TOOL_ERROR", "semgrep output has no results list")
-        errors = data.get("errors")
-        if errors:  # a Timeout is reported here with exit code 0 (M0.4 F1.10)
-            kinds = sorted(
-                {str(e.get("type", "error"))[:30] for e in errors if isinstance(e, dict)}
-            )
-            reason = "TIMEOUT" if any("Timeout" in k for k in kinds) else "TOOL_ERROR"
-            raise ToolFailure(
-                "semgrep", reason, f"semgrep reported errors: {', '.join(kinds) or 'unknown'}"
-            )
+        _check_errors(data)
         for result in data["results"]:
             try:
                 path = str(result["path"]).removeprefix("./")

@@ -45,6 +45,8 @@ SCAN_SUFFIXES = frozenset(
 SCAN_NAMES = frozenset(
     {
         "dockerfile",
+        ".gitignore",
+        ".semgrepignore",
         "pipfile",
         "pipfile.lock",
         "poetry.lock",
