@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences

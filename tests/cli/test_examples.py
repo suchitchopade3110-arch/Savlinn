@@ -37,8 +37,8 @@ def test_readme_commands_exit_as_documented(workdir: Path) -> None:
     env.pop("SOURCE_DATE_EPOCH", None)
     outputs = {}
     for cmd, expected in readme_commands():
-        proc = subprocess.run(  # noqa: S603
-            ["bash", "-c", cmd],  # noqa: S607 (bash from PATH runs the README lines)
+        proc = subprocess.run(
+            ["bash", "-c", cmd],
             cwd=workdir,
             env=env,
             capture_output=True,

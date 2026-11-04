@@ -81,6 +81,7 @@ class RunSpec:
     name: str
     commit: str | None = None
     limits: Limits = field(default_factory=Limits)
+    source_date_epoch: str | None = None  # reproducible timestamps, forwarded when set
 
 
 def run_args(spec: RunSpec, docker: str = "docker") -> list[str]:
@@ -106,6 +107,12 @@ def run_args(spec: RunSpec, docker: str = "docker") -> list[str]:
     ]  # fmt: skip
     if spec.commit is not None:
         args += ["--commit", spec.commit]
+    if spec.source_date_epoch is not None:
+        # an option of the docker run command, so it goes before the image: insert there
+        args[args.index(spec.image_id) : args.index(spec.image_id)] = [
+            "--env",
+            f"SOURCE_DATE_EPOCH={spec.source_date_epoch}",
+        ]
     return args
 
 
@@ -414,12 +421,26 @@ def scan_in_container(
         name=f"svalinn-scan-{uuid.uuid4().hex[:16]}",
         commit=commit,
         limits=limits,
+        source_date_epoch=_source_date_epoch(),
     )
     try:
         started = time.monotonic()
         outcome = run_container(docker, spec)
         failed = _failure(outcome, limits)
         tail = _tail(outcome.stderr or outcome.stdout)
+        if failed is not None and outcome.returncode == 3:
+            # The engine's own INCOMPLETE: it wrote evidence whose markers name what was hit
+            # (a cap, a tool failure) next to whatever it did find. Use that if it is valid.
+            with contextlib.suppress(IncompleteError):
+                evidence = validate_evidence(read_evidence(out_dir), image_id)
+                marker = evidence.incomplete[0].detail if evidence.incomplete else "no detail"
+                return ScanOutcome(
+                    evidence,
+                    read_evidence(out_dir),
+                    image_id,
+                    f"the engine reported an incomplete scan: {marker}",
+                    tail,
+                )
         if failed is not None:
             reason, detail = failed
             if reason is IncompleteReason.TOOL_ERROR and tail:
@@ -440,6 +461,15 @@ def scan_in_container(
         return ScanOutcome(evidence, data, image_id, None, tail)
     finally:
         _cleanup(outer)
+
+
+def _source_date_epoch() -> str | None:
+    value = os.environ.get("SOURCE_DATE_EPOCH")
+    if value is None:
+        return None
+    if not re.fullmatch(r"[0-9]{1,12}", value):
+        raise UsageError("SOURCE_DATE_EPOCH must be an integer Unix time")
+    return value
 
 
 def _tail(text: str, limit: int = 300) -> str:

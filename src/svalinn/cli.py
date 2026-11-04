@@ -2,8 +2,8 @@
 
 ``report``, ``verify``, ``diff`` (M1), ``probe`` (M2-B) and ``scan`` (M3-B) are built.
 Commands that are not built yet fail closed: they print which milestone adds them and exit
-INCOMPLETE (3), so a CI job wired up early can never pass by accident. Every built command runs through
-``core.failclosed.run_guarded``, the one place exceptions become exit codes.
+INCOMPLETE (3), so a CI job wired up early can never pass by accident. Every built command
+runs through ``core.failclosed.run_guarded``, the one place exceptions become exit codes.
 """
 
 from __future__ import annotations
