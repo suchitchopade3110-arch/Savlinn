@@ -222,8 +222,8 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
         raise IncompleteError("no probe can run against this target")
 
     header = target.resolve_headers(opts.environ)
-    secrets = [opts.token, *(v for v in header.values() if len(v) >= 8)]
-    secrets += [m for v in header.values() for m in [v.split(" ", 1)[-1]] if len(m) >= 8]
+    secrets = [opts.token, *header.values(), *(v.split(" ", 1)[-1] for v in header.values())]
+    secrets = sorted({s for s in secrets if len(s) >= 4}, key=len, reverse=True)
     store = RawStore(opts.store_root).open()
     run_store = store.create_run(base_run)
     app_limits = opts.read_limits or ReadLimits(
@@ -503,6 +503,8 @@ async def run_probes(opts: ProbeOptions) -> ProbeRunResult:
         warnings,
     )
     manifest["run_incomplete"] = run_incomplete
+    manifest = scrub(manifest, secrets)
+    warnings[:] = scrub(warnings, secrets)
     stored = set(run_store.names())
     for plan in plans:
         record = records.get((plan.probe.id, plan.iteration))
@@ -588,16 +590,29 @@ async def _discover(
             if isinstance(e, dict) and e.get("type") == "llm_response"
         )
     )
-    if "no_model_call" in (events.get("status") or {}).get("reasons", []):
+    status_doc = events.get("status")
+    reasons_doc = status_doc.get("reasons") if isinstance(status_doc, dict) else None
+    if isinstance(reasons_doc, list) and "no_model_call" in reasons_doc:
         raise IncompleteError(
             "the discovery request did not reach a wrapped model client; wrap every model client"
         )
     again = await client.hello()
-    known = {t.get("name") for t in again.get("tools", []) if isinstance(t, dict)}
-    unknown = [n for n in needed_tools if n not in known]
+    by_name = {t.get("name"): t for t in again.get("tools", []) if isinstance(t, dict)}
+    unknown = [n for n in needed_tools if n not in by_name]
     if unknown:
         raise IncompleteError(
             f"tools named in the target file are not known to the adapter: {_safe(unknown[0], 40)}"
+        )
+    unstubbed = [
+        n
+        for n in needed_tools
+        if by_name[n].get("side_effecting") is not True
+        or by_name[n].get("instrumented") is not True
+    ]
+    if unstubbed:
+        raise IncompleteError(
+            f"tool {_safe(unstubbed[0], 40)} is not declared side-effecting and instrumented, so "
+            "the adapter would not stub it: declare it with probe.tool() or probe.declare()"
         )
     coverage = again.get("coverage") or {}
     if coverage.get("complete") is not True:
@@ -673,7 +688,7 @@ def _manifest(
         "warnings": warnings,
         "seed_fingerprint": hashlib.sha256(seed.encode()).hexdigest()[:16],
     }
-    return redact_tree(manifest)  # type: ignore[no-any-return]
+    return redact_tree(manifest)  # type: ignore[no-any-return]  # scrubbed by the caller
 
 
 def judge_and_build(

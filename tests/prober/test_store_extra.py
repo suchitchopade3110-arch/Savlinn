@@ -21,8 +21,7 @@ def test_sweep_leaves_foreign_names_alone(tmp_path: Path) -> None:
     root = tmp_path / "e"
     root.mkdir(mode=0o700)
     (root / "notes").mkdir()
-    (root / "run-x").mkdir()
-    (root / "run-x" / "manifest.json").write_text("{}")
+    RawStore(root).create_run("x")
     old = time.time() - 30 * 24 * 3600
     for name in ("notes", "run-x"):
         os.utime(root / name, (old, old))
@@ -52,7 +51,7 @@ def test_a_full_run_produces_a_store_of_0600_files(tmp_path: Path) -> None:
     finally:
         stack.close()
     files = list(Path(result.run_dir).iterdir())
-    assert len(files) == 6 and all(mode(f) == 0o600 for f in files)
+    assert len(files) == 7 and all(mode(f) == 0o600 for f in files)
     assert mode(result.run_dir) == 0o700
 
 

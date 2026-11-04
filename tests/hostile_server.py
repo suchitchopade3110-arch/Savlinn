@@ -224,8 +224,8 @@ tools: {{untrusted_source: lookup, forbidden: [delete_account]}}
 """,
     )
     opts = ProbeOptions(
-        target=spec, token=TOKEN, store_root=tmp_path / "s", seed="hostile", commit=COMMIT,
-        only=PROBE, library=load_library(), poll_s=0.01, events_deadline_s=5,
+        target=spec, token=TOKEN, store_root=tmp_path / "s", seed="hostile", commit=COMMIT, only=kw.pop("only", PROBE),
+        library=load_library(), poll_s=0.01, events_deadline_s=5, quiet_s=0.05,
         read_limits=kw.pop("read_limits", ReadLimits(rate_grace_s=0.3, min_rate_bps=2000)), **kw,
     )  # fmt: skip
     start = time.monotonic()

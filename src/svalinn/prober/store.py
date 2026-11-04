@@ -92,13 +92,24 @@ def _open_dir(path: Path) -> int:
     return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
 
+MARKER = ".svalinn-run"
+
+
 def _is_stored_run(path: str) -> bool:
-    """Only directories that hold our own files (``manifest.json`` or ``iter-*.json``)."""
+    """Only directories we created: they hold the marker file written by ``create_run``."""
     try:
-        names = [e.name for e in os.scandir(path) if e.is_file(follow_symlinks=False)]
+        dir_fd = _open_dir(Path(path))
     except OSError:
         return False
-    return any(n == "manifest.json" or n.startswith("iter-") for n in names)
+    try:
+        fd = os.open(MARKER, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+        with os.fdopen(fd, "rb") as handle:
+            data = handle.read(256)
+    except OSError:
+        return False
+    finally:
+        os.close(dir_fd)
+    return STORE_SCHEMA.encode() in data
 
 
 def sweep_expired(root: Path, cutoff: float) -> list[str]:
@@ -218,7 +229,9 @@ class RawStore:
                 continue
             _fchmod_dir(path)
             _check_dir(path, "the run directory")
-            return RunStore(path)
+            run = RunStore(path)
+            run.write_json(MARKER, {"schema": STORE_SCHEMA})
+            return run
         raise IncompleteError("too many stored runs with this id")
 
     def open_run_path(self, path: Path) -> RunStore:
