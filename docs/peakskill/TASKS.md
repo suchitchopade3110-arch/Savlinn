@@ -2,13 +2,14 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M3-A static engine** (`goals/M3A-static-engine.md`, branch `peakskill/m3a-static-engine`) · Pass: 1 (review fixes at `3a60643`, re-checks pending) · Last verified commit before this milestone: M2-B merged in PR #5 (`46a1a72`); lead re-ran `make check` (1030), `make meta` (273) and `make bench` (BENCH OK) on it, 2026-11-04
+- Current milestone: **M3-B linking + image** (`goals/M3B-linking-and-image.md`, branch `peakskill/m3b-linking-image`) · Pass: 0 · Last verified commit: M3-A merged in PR #6 (`a9222b7`); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1179 passed, 10 skipped), `make meta` (307) and `make bench` (BENCH OK) on it, 2026-11-04
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
 - M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
-- Next task: **M3-A** via `HANDOVER.md`; then **M3-B** (M3.6–M3.7: linking + R1 static check, hardened image, egress, speed; goal to be written). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
+- Next task: **M3-B** via `HANDOVER.md` (includes M5.1, pulled forward); then **M4** evaluation (needs Suchit's labelling time). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -64,7 +65,7 @@ Gate: independent review + security review (T1, T3, T5, T20, T24, T25). **Demo m
 | M3.3 | Rules S1a, S1b, S2, S3, S4, SX with fix text | Each: ≥5 positive + ≥5 negative fixtures; S2 revision-pinned case downgraded; S4 gate absence reported as uncertain | `pytest tests/rules` |
 | M3.4 | Version-aware Bandit ingestion (B614 torch ≥ 2.6 filter, B615, B301) | torch 2.6 lockfile fixture downgrades B614 to note (never drops it) unless `weights_only=False`, `pickle_module=` or `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` is present; Bandit run with `--ini <ours>`; capped at LIKELY_FAILURE (M0.4 F2, F3) | `pytest tests/rules/test_bandit_ingest.py` |
 | M3.5 | Suppression handling (T12) | `nosemgrep`/`nosec`/`.semgrepignore`/`.gitignore`/single and multiple `.bandit` fixtures still produce findings (Semgrep gets an explicit file list; Bandit gets `--ini`); fixtures from `scripts/facts/fixtures/` reused; count reported (M0.4 F1, F2) | `pytest tests/security/test_suppression.py` |
-| M3.6 | Static ↔ probe linking | S4 tool finding links to the probe result for the same tool name; report shows "control detected" vs "enforcement observed" side by side; R1: model clients and tools constructed without `wrap_openai` / `langchain_middleware()` / `tool()` are flagged (LIKELY_FAILURE on R12/T26 sub-control) | `pytest tests/core/test_linking.py` |
+| M3.6 | (goal: `goals/M3B-linking-and-image.md` for M3.6–M3.9) Static ↔ probe linking | S4 tool finding links to the probe result for the same tool name; report shows "control detected" vs "enforcement observed" side by side; R1: model clients and tools constructed without `wrap_openai` / `langchain_middleware()` / `tool()` are flagged (LIKELY_FAILURE on R12/T26 sub-control) | `pytest tests/core/test_linking.py` |
 | M3.7 | Hardened image + egress (T11, T22) + N2/N10 policy checks + N5 benchmark | docker inspect assertions; 0 outbound connections; `--memory` ≥ tmpfs size + scanner working set (tmpfs is charged to `--memory`) and exit 137 / OOMKilled → INCOMPLETE (M0.4 F6); policy checks fail on violations; 100 kLOC < 5 min | `make image-test policy-check bench-static` |
 | M3.8 | (added 2026-11-04, Suchit) Per-tool gate detection | S4 gate detection is matched to the specific tool via the M3.6 linking before M4 evaluates S4; the repository-wide limit (accepted for M3-A) is removed from the finding text | `pytest tests/rules tests/core/test_linking.py` |
 | M3.9 | (added 2026-11-04, Suchit) Budgets in the speed benchmark | The N5 benchmark shows the 100 kLOC target and at least one large real repository stay under the 16 MiB Python budget and the 10 GiB `RLIMIT_AS`; every cap-hit INCOMPLETE marker names the cap and its value | `make bench-static` |
@@ -84,7 +85,7 @@ Gate: independent methodology review (qa-engineer).
 ## M5 — Distribution and CI (≈2 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M5.1 | CLI launches container for scans; passes image digest | No Docker → clear error, no in-process scan | `pytest tests/cli` |
+| M5.1 | (pulled into M3-B, `goals/M3B-linking-and-image.md`) CLI launches container for scans; passes image digest | No Docker → clear error, no in-process scan | `pytest tests/cli` |
 | M5.2 | GitHub Action: `pull_request`, read-only, job summary + baseline; SARIF upload only on default-branch push; base-branch config; probes refused on PRs (T12, T15–T17) | Workflow fixtures pass incl. log injection; **the baseline comes only from a trusted ref (default-branch artifact or base branch), never from the PR's tree, with a fixture where a PR-tree baseline is ignored (M1 S1 residual risk)** | `pytest tests/action` |
 | M5.3 | PyPI Trusted Publishing; docs pin Action by SHA | TestPyPI dry run | `make release-dryrun` |
 | M5.4 | Docs: quickstart, probe guide, "what a clean result means", untested attack surfaces, privacy (Svalinn vs app traffic), not a certification | Every documented command executed in a clean container; time-to-first-verified-finding script ≤ 10 min | `make docs-test` |

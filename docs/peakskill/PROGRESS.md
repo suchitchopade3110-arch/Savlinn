@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-04 (M2 merged; M3-A assigned).
+Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -16,11 +16,11 @@ Last updated: 2026-11-04 (M2 merged; M3-A assigned).
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
-- **M3-A** static engine (M3.1–M3.5) plus two M2-B carry-overs: goal `goals/M3A-static-engine.md`, handed over via `HANDOVER.md` (branch `peakskill/m3a-static-engine`).
+- **M3-B** linking, per-tool S4 gates, R1 static check, hardened scanner image, `svalinn scan .` (M5.1 pulled forward), egress, policy checks, speed and budgets: goal `goals/M3B-linking-and-image.md`, handed over via `HANDOVER.md` (branch `peakskill/m3b-linking-image`).
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 ## Next
-1. **M3-B**: static ↔ probe linking + R1 static check (M3.6), hardened image, egress test, policy checks, speed benchmark (M3.7). Goal to be written after M3-A merges.
+1. **M4** evaluation: pre-registered held-out corpus, Suchit labels S1a/S2/S4 (n ≥ 20 each) and blind-relabels 30% after ≥ 2 weeks, mutation recall, release bar, side-by-side benchmark. Goal to be written after M3-B merges.
 2. Suchit: run `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).
