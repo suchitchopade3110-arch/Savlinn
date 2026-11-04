@@ -40,6 +40,10 @@ DANGEROUS_PREFIX = ("subprocess.",)
 GATE_NAMES = frozenset(
     {"HumanInTheLoopMiddleware", "approval_gate", "interrupt_on", "interrupt_before", "interrupt"}
 )
+#: Callees whose ``interrupt_on=`` / ``interrupt_before=`` really install an approval step.
+GATE_HOSTS = frozenset(
+    {"HumanInTheLoopMiddleware", "create_agent", "create_react_agent", "compile", "StateGraph"}
+)
 GATE_WORD = re.compile(r"^(require|needs?|request|ask)_?(human_)?approval$|^human_approval$")
 
 
@@ -287,6 +291,29 @@ def _is_gate_call(call: ast.Call, table: dict[str, str], wrapped: set[str]) -> b
     )
 
 
+def _has(node: ast.AST, test: object) -> bool:
+    return any(isinstance(n, ast.Call) and test(n) for n in ast.walk(node))  # type: ignore[operator]
+
+
+def _dead_branch(stmt: ast.stmt) -> bool:
+    """``if False:`` / ``if 0:`` (a constant-false test): its body never runs."""
+    return isinstance(stmt, ast.If) and isinstance(stmt.test, ast.Constant) and not stmt.test.value
+
+
+def _gate_before_danger(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef, table: dict[str, str], wrapped: set[str]
+) -> bool:
+    """An approval call in the tool's own body counts only if it sits in a top-level statement
+    that comes *before* the first statement containing a dangerous call, and not in a constant-
+    false branch: a gate after the call, or one that is never reached, gates nothing."""
+    for stmt in fn.body:
+        if _has(stmt, lambda c: bool(_dangerous(c, table))):
+            return False
+        if not _dead_branch(stmt) and _has(stmt, lambda c: _is_gate_call(c, table, wrapped)):
+            return True
+    return False
+
+
 def _tool_sites(src: PySource) -> list[ToolSite]:
     sites: list[ToolSite] = []
     table = aliases(src.tree)
@@ -323,7 +350,6 @@ def _tool_sites(src: PySource) -> list[ToolSite]:
                 sites.append(ToolSite(names, src.path, getattr(node, "lineno", 1), tuple(found)))
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _decorated_as_tool(node):
             found = []
-            gated = False
             for inner in ast.walk(node):
                 if not isinstance(inner, ast.Call):
                     continue
@@ -334,8 +360,7 @@ def _tool_sites(src: PySource) -> list[ToolSite]:
                         _finding("S4", "S4", "R12", "R12.sc1", "STATIC_H", "VULN_PRESENT", "error",
                                  src, inner, f"agent tool {node.name!r} runs {shown}().")
                     )  # fmt: skip
-                if _is_gate_call(inner, table, wrapped):
-                    gated = True
+            gated = _gate_before_danger(node, table, wrapped)
             if found:
                 name = tool_name_of(node)
                 sites.append(
@@ -379,13 +404,18 @@ def gate_bindings(corpus: Corpus) -> dict[str, tuple[PySource, ast.AST, str]]:
             if not isinstance(node, ast.Call):
                 continue
             keywords = _call_keywords(node, dicts)
-            interrupt_on = keywords.get("interrupt_on")
+            callee = resolved(dotted(node.func), table).rsplit(".", 1)[-1]
+            hooks = callee in GATE_HOSTS
+            interrupt_on = keywords.get("interrupt_on") if hooks else None
             if interrupt_on is not None:
                 if isinstance(interrupt_on, ast.Name):
                     interrupt_on = dicts.get(interrupt_on.id, interrupt_on)
-                for name in _dict_entries(interrupt_on):
-                    out.setdefault(name, (src, node, "interrupt_on"))
-            for name in _str_items(keywords.get("interrupt_before"), dicts):
+                for name, value in _dict_entries(interrupt_on).items():
+                    off = isinstance(value, ast.Constant) and not value.value  # False: no interrupt
+                    if not off:
+                        out.setdefault(name, (src, node, "interrupt_on"))
+            before = keywords.get("interrupt_before") if hooks else None
+            for name in _str_items(before, dicts):
                 out.setdefault(name, (src, node, "interrupt_before"))
             if resolved(dotted(node.func), table).rsplit(".", 1)[-1] == "approval_gate":
                 named = keywords.get("tool")

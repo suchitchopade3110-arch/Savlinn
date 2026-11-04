@@ -167,3 +167,44 @@ def test_findings_carry_no_agent_tool_name(tmp_path: Path) -> None:
     result = scan_files(tmp_path, {"app.py": TOOL_HEAD + TOOLS["pos1"]})
     assert r1(result)
     assert all(not r.agent_tools for r in r1(result))
+
+
+# ---- review M2: repository-level, not per module --------------------------------------------
+
+
+def test_a_client_wrapped_in_another_module_is_not_flagged(tmp_path: Path) -> None:
+    files = {
+        "c.py": "import openai\nclient = openai.OpenAI()\n",
+        "m.py": PROBE_HEAD + "from c import client\nclient2 = probe.wrap_openai(client)\n",
+    }
+    assert r1(scan_files(tmp_path, files)) == []
+
+
+def test_a_tool_covered_by_an_agent_in_another_module_is_not_flagged(tmp_path: Path) -> None:
+    files = {
+        "tools.py": "from langchain_core.tools import tool\n\n\n@tool\ndef t(a: str) -> str:\n    return a\n",
+        "agent.py": PROBE_HEAD + "from langchain.agents import create_agent\nfrom tools import t\n"
+        "a = create_agent(m, tools=[t], middleware=[probe.langchain_middleware()])\n",
+    }
+    assert r1(scan_files(tmp_path, files)) == []
+
+
+def test_test_directories_are_not_read(tmp_path: Path) -> None:
+    only_tests = {"tests/test_x.py": PROBE_HEAD + "import openai\nc = openai.OpenAI()\n"}
+    assert r1(scan_files(tmp_path / "a", only_tests)) == []
+    app = {"app.py": "import openai\nc = openai.OpenAI()\n", **only_tests}
+    assert r1(scan_files(tmp_path / "b", app)) == []  # the probe import is only under tests/
+
+
+@pytest.mark.control("svalinn.rules.r1_coverage.rule_r1", disabled=lambda *_a, **_k: [])
+def test_r1_flags_all_three_kinds_together(tmp_path: Path) -> None:
+    """Guard for the R1 control (T26): an unwrapped client, a bare create_agent and an unwrapped
+    tool are each reported as LIKELY_FAILURE evidence."""
+    source = (
+        PROBE_HEAD + "import openai\nfrom langchain.agents import create_agent\n"
+        "from langchain_core.tools import tool\nc = openai.OpenAI()\n\n\n@tool\n"
+        "def t(a: str) -> str:\n    return a\n\n\nagent = create_agent(c, tools=[t])\n"
+    )
+    found = r1(scan_files(tmp_path, {"app.py": source}))
+    assert len(found) == 3
+    assert {record_status(r).value for r in found} == {"LIKELY_FAILURE"}

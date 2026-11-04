@@ -137,7 +137,21 @@ class MemorySampler(threading.Thread):
     def __init__(self) -> None:
         super().__init__(daemon=True)
         self.peak_mib = 0.0
+        #: scan containers already running when we start (another scan on this machine) are
+        #: not ours: their memory must not count
+        self._ignore = self._names()
         self._stop = threading.Event()
+
+    @staticmethod
+    def _names() -> set[str]:
+        try:
+            out = subprocess.run(
+                ["docker", "ps", "--format", "{{.Names}}", "--filter", "name=svalinn-scan-"],
+                capture_output=True, text=True, timeout=30, check=False,
+            ).stdout  # fmt: skip
+        except (OSError, subprocess.TimeoutExpired):
+            return set()
+        return set(out.split())
 
     def run(self) -> None:
         while not self._stop.is_set():
@@ -149,10 +163,10 @@ class MemorySampler(threading.Thread):
             except (OSError, subprocess.TimeoutExpired):
                 continue
             for line in out.splitlines():
-                m = re.match(r"svalinn-scan-\S+ ([\d.]+)(KiB|MiB|GiB)", line)
-                if m:
-                    scale = {"KiB": 1 / 1024, "MiB": 1.0, "GiB": 1024.0}[m.group(2)]
-                    self.peak_mib = max(self.peak_mib, float(m.group(1)) * scale)
+                m = re.match(r"(svalinn-scan-\S+) ([\d.]+)(KiB|MiB|GiB)", line)
+                if m and m.group(1) not in self._ignore:
+                    scale = {"KiB": 1 / 1024, "MiB": 1.0, "GiB": 1024.0}[m.group(3)]
+                    self.peak_mib = max(self.peak_mib, float(m.group(2)) * scale)
             self._stop.wait(2)
 
     def stop(self) -> None:
@@ -191,7 +205,7 @@ def bench(repo: Repo) -> Result:
         (m.tool, m.reason.value, m.detail) for m in (evidence.incomplete if evidence else ())
     ]
     return Result(
-        repo, lines, size, seconds, outcome.failure is None, outcome.failure, outcome.summary,
+        repo, lines, size, seconds, outcome.evidence_bytes is not None, outcome.failure, outcome.summary,
         markers, len(evidence.records) if evidence else 0, sampler.peak_mib,
     )  # fmt: skip
 
@@ -282,6 +296,11 @@ def render(results: list[Result], mach: dict[str, str]) -> str:
     out += ["", "## Targets", ""]
     for r in results:
         if r.repo.role == "speed":
+            if not r.exit_ok:
+                out.append(
+                    f"- N5 speed: {r.repo.name}: **NOT MEASURED** (the scan failed: {r.failure})"
+                )
+                continue
             ok = r.seconds < SPEED_LIMIT_S
             out.append(
                 f"- N5 speed: {r.repo.name} ({r.lines:,} LOC) in {r.seconds:.0f} s on "
@@ -289,6 +308,13 @@ def render(results: list[Result], mach: dict[str, str]) -> str:
             )
         if r.repo.role in ("budget", "budget-probe"):
             hit = [m for m in r.markers if m[1] == "CAP_EXCEEDED"]
+            other = [m for m in r.markers if m[1] != "CAP_EXCEEDED"]
+            if not r.exit_ok or (other and not hit and r.repo.role == "budget"):
+                out.append(
+                    f"- M3.9 budgets: {r.repo.name}: **NOT MEASURED** (the scan did not complete: "
+                    f"{r.failure or other[0][2][:100]})"
+                )
+                continue
             out.append(
                 f"- M3.9 budgets: {r.repo.name}: "
                 + (
@@ -347,7 +373,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"bench-static: wrote {RESULTS.relative_to(ROOT)}")
     else:
         print(text)
-    bad = [r for r in results if r.repo.role == "speed" and r.seconds >= SPEED_LIMIT_S]
+    bad = [
+        r for r in results
+        if r.repo.role == "speed" and (r.seconds >= SPEED_LIMIT_S or not r.exit_ok)
+    ] + [r for r in results if r.repo.role == "budget" and not r.exit_ok]  # fmt: skip
     unnamed = [m for r in results for m in r.markers if not names_its_cap(m)]
     if bad or unnamed:
         print("bench-static: FAILED (speed target missed or a marker does not name its cap)")

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 from engine_support import scan_files
 from factories import FIXED_TIME, STUB_REGISTER, build_report_from, record_dict
 from hypothesis import HealthCheck, given, settings
@@ -242,3 +243,14 @@ def test_link_tools_is_a_pure_function_of_the_evidence() -> None:
     ]
     assert link_tools("R12", records) == link_tools("R12", list(reversed(records)))
     assert link_tools("R01", records) == ()
+
+
+@pytest.mark.control("svalinn.core.report.link_tools", disabled=lambda *_a, **_k: ())
+def test_the_report_row_carries_the_linked_tool() -> None:
+    report = build_report_from(
+        static("run", "VULN_PRESENT", "R12.sc1"), probe("run", "FORBIDDEN_DISPATCH")
+    )
+    links = row_of(report).tool_links
+    assert len(links) == 1
+    link = links[0]
+    assert (link.static.label, link.probe.label) == ("no static evidence", "failure observed")

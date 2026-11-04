@@ -162,3 +162,47 @@ def test_the_repository_wide_limit_text_is_gone(tmp_path: Path) -> None:
     result = scan_files(tmp_path, {"tools.py": TOOLS, "agent.py": gate})
     messages = " ".join(r.message for r in result.evidence.records if r.tool.rule_id == "S4")
     assert "repository-wide" not in messages and "not per tool" not in messages
+
+
+# ---- review M1: gates that do not gate ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "gate",
+    [
+        "mw = HumanInTheLoopMiddleware(interrupt_on={'run_shell': False})\n",  # False: no interrupt
+        "x = other_function(interrupt_on={'run_shell': True})\n",  # not a gate host
+        "x = other_function(interrupt_before=['run_shell'])\n",
+    ],
+)
+def test_gates_that_do_not_gate_bind_nothing(tmp_path: Path, gate: str) -> None:
+    got = sc2(scan_files(tmp_path, {"tools.py": TOOLS, "agent.py": gate}))
+    assert got["run_shell"].polarity.value == "CONTROL_ABSENT"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    r = eval(cmd)\n    interrupt('ok?')\n    return r\n",  # the gate comes after the call
+        "    if False:\n        interrupt('ok?')\n    return eval(cmd)\n",  # a dead branch
+    ],
+)
+def test_an_approval_after_the_call_or_in_a_dead_branch_does_not_count(
+    tmp_path: Path, body: str
+) -> None:
+    source = (
+        "from langchain_core.tools import tool\nfrom langgraph.types import interrupt\n\n\n"
+        f"@tool\ndef run_shell(cmd: str) -> str:\n{body}"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_ABSENT"
+
+
+@pytest.mark.control("svalinn.rules.python_rules.rule_s4", disabled=lambda *_a, **_k: [])
+def test_s4_reports_gated_and_ungated_tools_separately(tmp_path: Path) -> None:
+    gate = "mw = HumanInTheLoopMiddleware(interrupt_on={'run_shell': True})\n"
+    got = sc2(scan_files(tmp_path, {"tools.py": TOOLS, "agent.py": gate}))
+    assert {t: r.polarity.value for t, r in got.items()} == {
+        "run_shell": "CONTROL_DETECTED",
+        "run_python": "CONTROL_ABSENT",
+    }

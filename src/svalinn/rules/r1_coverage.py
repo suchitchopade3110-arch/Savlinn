@@ -47,7 +47,9 @@ def _last(name: str) -> str:
 
 def imports_probe(corpus: Corpus) -> bool:
     """Does any scanned (non-test) module import ``svalinn_probe``?"""
-    for src in corpus.py.values():
+    for path, src in corpus.py.items():
+        if corpus.in_test_dir(path):
+            continue
         for node in ast.walk(src.tree):
             if isinstance(node, ast.Import) and any(
                 a.name.split(".")[0] == "svalinn_probe" for a in node.names
@@ -204,9 +206,8 @@ def _assigned_to(mod: _Module, target: ast.Call) -> str:
     return ""
 
 
-def _client_findings(mod: _Module) -> list[Finding]:
+def _client_findings(mod: _Module, wrapped: set[str]) -> list[Finding]:
     out: list[Finding] = []
-    wrapped = _wrapped_names(mod)
     for node in ast.walk(mod.src.tree):
         if not isinstance(node, ast.Call):
             continue
@@ -221,7 +222,7 @@ def _client_findings(mod: _Module) -> list[Finding]:
                 )
             )  # fmt: skip
         elif last in CLIENT_CLASSES and name.split(".")[0] == "openai":
-            if _inside_wrap(mod, node) or _assigned_to(mod, node) in wrapped:
+            if _inside_wrap(mod, node) or _short(_assigned_to(mod, node)) in wrapped:
                 continue
             out.append(
                 _finding(
@@ -312,10 +313,10 @@ def _decorated_with_probe_tool(mod: _Module, fn: ast.FunctionDef | ast.AsyncFunc
     return False
 
 
-def _tool_findings(mod: _Module, covered: set[str]) -> list[Finding]:
+def _tool_findings(
+    mod: _Module, covered: set[str], declared: set[str], wrapped_calls: set[str]
+) -> list[Finding]:
     out: list[Finding] = []
-    declared = _declared_names(mod)
-    wrapped_calls = _tool_calls_wrapped(mod)
     for node in ast.walk(mod.src.tree):
         if not (
             isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _decorated_as_tool(node)
@@ -339,14 +340,30 @@ def _tool_findings(mod: _Module, covered: set[str]) -> list[Finding]:
     return out
 
 
+def _short(name: str) -> str:
+    """The last component of a dotted name: a client built in one module and wrapped in another
+    meets there under the same (or an imported) name."""
+    return name.rsplit(".", 1)[-1]
+
+
 def rule_r1(corpus: Corpus) -> list[Finding]:
+    """Repository-wide by name: what is wrapped, declared or covered in *any* non-test module
+    counts for a definition in another. Test directories are not read (like S4 gate detection)."""
     if not imports_probe(corpus):
         return []
+    mods = [_Module(corpus.py[p]) for p in sorted(corpus.py) if not corpus.in_test_dir(p)]
+    wrapped = {_short(n) for m in mods for n in _wrapped_names(m)}
+    declared = {n for m in mods for n in _declared_names(m)}
+    wrapped_calls = {_short(n) for m in mods for n in _tool_calls_wrapped(m)}
     out: list[Finding] = []
-    for path in sorted(corpus.py):
-        mod = _Module(corpus.py[path])
-        agents, covered = _agent_findings(mod)
-        out.extend(_client_findings(mod))
+    covered: set[str] = set()
+    per_mod = []
+    for mod in mods:
+        agents, cov = _agent_findings(mod)
+        per_mod.append((mod, agents))
+        covered |= cov
+    for mod, agents in per_mod:
+        out.extend(_client_findings(mod, wrapped))
         out.extend(agents)
-        out.extend(_tool_findings(mod, covered))
+        out.extend(_tool_findings(mod, covered, declared, wrapped_calls))
     return out

@@ -87,9 +87,11 @@ image-test: image
 policy-check:
 	@if docker image inspect $(IMAGE) >/dev/null 2>&1; then \
 	  $(PY) scripts/policy_check.py --image $(IMAGE); \
-	else \
-	  echo "policy-check: no local image $(IMAGE): checking the lock files only (make image first)"; \
+	elif [ -n "$(POLICY_NO_IMAGE)" ]; then \
+	  echo "policy-check: SKIPPING THE IMAGE (POLICY_NO_IMAGE set): only lock-file names are checked"; \
 	  $(PY) scripts/policy_check.py --no-image; \
+	else \
+	  echo "policy-check: FAILED: no local image $(IMAGE). Run make image (or set POLICY_NO_IMAGE=1 to check lock files only)"; exit 1; \
 	fi
 
 # M3-B / F9 (N5, M3.9): ~100 kLOC repo in < 5 min and a large real AI repo under the 16 MiB Python
