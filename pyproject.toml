@@ -118,6 +118,8 @@ extra-standard-library = ["tomllib"]
 # The policy check runs docker with fixed argument lists and prints long diagnostics.
 "scripts/policy_check.py" = ["E501", "S603", "S607"]
 "scripts/bench_static.py" = ["E501", "S603", "S607", "S310"]
+"scripts/eval_*.py" = ["E501", "S603", "S607", "S310"]  # M4 evaluation tooling
+"scripts/label.py" = ["E501"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
 "tests/cli/test_integration_guide.py" = ["PT018"]
 "tests/core/test_resolver.py" = ["PT018"]
