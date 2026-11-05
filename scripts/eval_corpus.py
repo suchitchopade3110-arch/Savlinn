@@ -534,6 +534,7 @@ def main() -> int:
     )
     parser.add_argument("command", nargs="?", choices=["collect", "pick"])
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--image-id", default="", help="with pick: the scanner image ID to freeze")
     parser.add_argument(
         "--online", action="store_true", help="with --check: git ls-remote every repository"
     )

@@ -226,3 +226,16 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
   and a candidate without metadata is rejected with the reason "metadata unavailable" and recorded in
   the snapshot. Before re-running, all 19 queries were checked for syntax errors with a one-hit request
   that read only the status code and `total_count`; no hit was read.
+* **2026-11-05, before any held-out mutation run (interpretation of §6/§7; no result seen on held-out
+  files).** Mutants of forms that the written definition does not name (marked `outside_definition` in
+  `scripts/eval_mutation.py`: a Python-embedded MCP launch, `**kwargs` filled by subscript assignment, a
+  CrewAI agent built from a dict, a `@tool` that calls a helper) are inserted and reported, but the 0.90
+  bar is computed over forms the definition names, because §7 says operators come from the definition.
+  Recall over all inserted mutants is shown next to it. A harness dry run (hosts = this repository's own
+  files, not held-out data) was used only to find harness bugs; operators are corrected only when a
+  mutant is not a true instance of the definition, never to avoid a miss.
+* **2026-11-05, with the manifest commit (implementation only).** `scripts/eval_corpus.py pick` gained the
+  `--image-id` option that records the locally built scanner image in the manifest (the option had been
+  described but not wired into the argument parser). No selection logic changed: the pick is the same
+  function of the committed snapshot and the seed, and `--check` re-derives it.
+
