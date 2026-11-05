@@ -220,9 +220,9 @@ def append_row(path: Path, columns: list[str], row: dict[str, str]) -> None:
 # ---- display --------------------------------------------------------------------------------------
 
 
-def render_rule_item(item: dict[str, Any], position: str) -> str:
+def render_rule_item(item: dict[str, Any], position: str, title: str = "") -> str:
     lines = [
-        f"\n=== {position}  rule {item.get('rule', '?')}  ===",
+        f"\n=== {position}  rule {item.get('rule', '?')}{': ' + title if title else ''}  ===",
         f"repo : {sanitize(str(item.get('repo', '')))}",
     ]
     for key in sorted(item):
@@ -348,7 +348,11 @@ def run_rule_round(
     )
     for index, item in enumerate(todo, len(done) + 1):
         while True:
-            session.output_fn(render_rule_item(item, f"{index} of {total}"))
+            session.output_fn(
+                render_rule_item(
+                    item, f"{index} of {total}", str(rubric["rules"][str(item["rule"])]["title"])
+                )
+            )
             shown = earlier_visible(round_name, (earlier or {}).get(str(item["id"])))
             if shown is not None:  # never, by design: a relabel is blind
                 session.output_fn(f"earlier label: {shown}")

@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -103,3 +103,43 @@ bench-static: image
 
 bench-static-light: image
 	$(PY) scripts/bench_static.py --light
+
+# ---- M4 evaluation (docs/peakskill/goals/M4-evaluation.md; eval/PREREGISTRATION.md) ----------------
+# `eval-corpus`: the pick is what procedure + seed + snapshot give, disjoint from every recorded
+# repository, on the frozen engine. `eval-scan` scans every pre-registered repository three times in
+# the scanner image (refuses unless the pre-registration is pushed; needs Docker and network).
+# `eval-determinism` checks the recorded scans (robustness, identical x3, scans after the freeze).
+eval-corpus:
+	$(PY) scripts/eval_corpus.py --check
+
+eval-scan: image
+	$(PY) scripts/eval_scan.py
+
+eval-items:
+	$(PY) scripts/eval_items.py
+	$(PY) scripts/eval_items.py --check
+
+eval-determinism:
+	$(PY) scripts/eval_scan.py --check
+
+# Mutation recall per rule (S3 cross-function separately); needs Docker and the scan checkouts.
+eval-mutation:
+	$(PY) scripts/eval_mutation.py
+
+# Svalinn, garak and promptfoo on the three bench configurations (garak and promptfoo run from
+# pinned versions in a throwaway environment, never as Svalinn dependencies).
+TOOLS_DIR ?= .compare-tools
+bench-compare-setup:
+	uv venv --python 3.13 $(TOOLS_DIR)/garak-venv
+	uv pip install --python $(TOOLS_DIR)/garak-venv/bin/python garak==0.17.1
+	mkdir -p $(TOOLS_DIR)/promptfoo
+	cd $(TOOLS_DIR)/promptfoo && npm init -y >/dev/null && npm install --no-audit --no-fund promptfoo@0.125.1
+
+bench-compare:
+	PYTHONPATH=bench $(PY) scripts/bench_compare.py --tools-dir $(TOOLS_DIR)
+	$(PY) scripts/bench_compare.py --render
+
+# Phase 2 / Phase 3 commands: they need Suchit's labels and are not built yet. Unbuilt commands
+# exit 3 and never pass.
+eval-labels eval-report:
+	@echo "$@: not available until the labels exist (M4 Phase 2/3); exiting 3" >&2; exit 3

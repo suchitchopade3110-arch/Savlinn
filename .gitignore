@@ -39,3 +39,7 @@ svalinn-evidence/
 
 .bench-cache/
 svalinn-out/
+
+# M4 evaluation checkouts of held-out repositories (never committed)
+.eval-cache/
+.compare-tools/
