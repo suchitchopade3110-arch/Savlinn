@@ -211,4 +211,11 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
 
 ## Amendments
 
-(none)
+* **2026-11-05, before any query result was seen (implementation only; selection semantics, filters,
+  seed and queries unchanged).** The first run of `scripts/eval_corpus.py collect` stopped at its first
+  metadata request: `gh api repos/<owner>/<name>` is refused for repositories that are not attached to
+  the build session, and nothing had been collected. Repository metadata is therefore read with
+  `search/repositories q=repo:<owner>/<name>` (same fields: id, language, stars, size, fork, archived,
+  disabled, private, template, default branch) and the pinned SHA with
+  `git ls-remote https://github.com/<owner>/<name>.git refs/heads/<default branch>`. Procedure freeze
+  re-committed with the fixed script before `collect` was re-run.

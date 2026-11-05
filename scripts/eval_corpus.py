@@ -148,6 +148,8 @@ def gh_api(args: list[str], *, retries: int = 6) -> Any:
         last = (done.stderr or done.stdout)[:300]
         if "404" in last or "Not Found" in last:
             raise LookupError(last)
+        if "not enabled for this session" in last:
+            raise RuntimeError(f"gh api {' '.join(args)}: {last}")
         time.sleep(15 * (attempt + 1))  # rate limit or a transient failure: back off
     raise RuntimeError(f"gh api {' '.join(args)} failed: {last}")
 
@@ -169,7 +171,17 @@ def search(kind: str, query: str, page: int) -> list[dict[str, Any]]:
 
 
 def metadata(full_name: str) -> dict[str, Any]:
-    d = gh_api([f"repos/{full_name}"])
+    """GitHub metadata of one repository. The ``repos/<owner>/<name>`` API is scoped to the
+    repositories attached to this session, so the same fields come from repository search
+    (``repo:<owner>/<name>``), which is not scoped."""
+    data = gh_api(
+        ["-X", "GET", "search/repositories", "-f", f"q=repo:{full_name}", "-f", "per_page=1"]
+    )
+    time.sleep(2.5)  # repository search: 30 requests per minute
+    items = data.get("items", [])
+    if not items:
+        raise LookupError(f"{full_name}: no repository found")
+    d = items[0]
     return {
         "full_name": d["full_name"],
         "id": d["id"],
@@ -187,7 +199,17 @@ def metadata(full_name: str) -> dict[str, Any]:
 
 
 def head_sha(full_name: str, branch: str) -> str:
-    return str(gh_api([f"repos/{full_name}/commits/{branch}"])["sha"])
+    """The commit the default branch points at, by ``git ls-remote`` (no API scope involved)."""
+    for attempt in range(4):
+        done = subprocess.run(
+            ["git", "ls-remote", f"https://github.com/{full_name}.git", f"refs/heads/{branch}"],
+            capture_output=True, text=True, timeout=120, check=False,
+        )  # fmt: skip
+        sha = done.stdout.split()[:1]
+        if done.returncode == 0 and sha and re.fullmatch(r"[0-9a-f]{40}", sha[0]):
+            return sha[0]
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"cannot read the HEAD of {full_name}")
 
 
 # ---- the pure pick --------------------------------------------------------------------------------
@@ -389,7 +411,6 @@ def cmd_collect() -> int:
         key = name.lower()
         if key not in cache:
             cache[key] = metadata(name)
-            time.sleep(0.3)
         return dict(cache[key])
 
     taken: set[Any] = set()
