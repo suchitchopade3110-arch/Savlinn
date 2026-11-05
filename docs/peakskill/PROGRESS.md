@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
+Last updated: 2026-11-05 (M3-B merged; M4 Phase 1 built, waiting for Suchit's labels).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -16,12 +16,14 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
+- **M4 evaluation, Phase 1** (branch `peakskill/m4-phase1-prereg`): pre-registration frozen (procedure `706e3b9`, manifest `31cf339`), 110 held-out repositories drawn by the seeded procedure, 90 scanned in the pinned image ×3 (0 crashes, identical ×3 for 90 of 90, INCOMPLETE 23), 79 labelling items, `scripts/label.py` and its tests, 120 detector cells, mutation recall, side-by-side with garak and promptfoo. **Waiting for Suchit (Hand-back 1):** approve or edit `eval/rubric.yaml`, then label (see the Phase 1 PR). No label exists; the builder wrote none.
 - **M3-B** linking, per-tool S4 gates, R1 static check, hardened scanner image, `svalinn scan .` (M5.1 pulled forward), egress, policy checks, speed and budgets: goal `goals/M3B-linking-and-image.md`, handed over via `HANDOVER.md` (branch `peakskill/m3b-linking-image`).
 - M0.2 licences: Apache-2.0 and CC BY-SA 4.0 texts in place; NOTICE source list waits on M0.3 and M0.5.
 
 - M3-B (draft PR #7): linking, per-tool S4 gates, R1 static check, hardened scanner image, `svalinn scan .` (M5.1), egress/policy/benchmark proof, rule misses closed. Two independent reviews done; fixes in `305eb1e` and `265e962`; re-check pending.
 
 ## Next
+00. **M4 Phase 2** (after Suchit's `round1.csv` and `detectors.csv`): validate the files, preliminary precision and noise, earliest relabel date. Then Suchit's `--relabel` (≥ 14 days after round 1), then Phase 3 (agreement, release bar, graduation, independent methodology review).
 0. **M3-B:** CI run on GitHub, re-check of the two fix commits by a fresh reviewer, Suchit's answers below.
 1. **M4** evaluation: pre-registered held-out corpus, Suchit labels S1a/S2/S4 (n ≥ 20 each) and blind-relabels 30% after ≥ 2 weeks, mutation recall, release bar, side-by-side benchmark. Goal to be written after M3-B merges.
 2. Suchit: run `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
@@ -93,9 +95,19 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 | M3-A E12 | Verified (CI run 41839293128 on `411fe17`, all 7 jobs green) |
 | M3-A E4, E9 | Partially verified (E4: memory bound only for the 20 MB case; E9: builder's grep, corpus tests not in CI) |
 | M3-A E13 | Verified: design and security reviews and re-checks done; security re-check of `ac4e807..2afc2e8` reported all Highs resolved, no new findings |
-| Everything from M3-B on | Untested |
+| M3-B F1–F12 | Verified (PR #7 merged 2026-11-05) |
+| M4 Phase 1 G1–G5 | Verified (TASKS "M4 Phase 1 acceptance"; G4 with the stated weakness that the operators are not independent of the rule author) |
+| M4 G6–G10 | Untested (need Suchit's labels, Phases 2–3) |
 
 ## Suchit's answers, 2026-11-04 (M3-A questions)
 1. S4 repository-wide gate detection: accepted for M3-A; per-tool detection added as TASKS M3.8 (before M4 evaluates S4); limit stated in the finding text and docs.
 2. 16 MiB Python budget and 10 GiB `RLIMIT_AS`: accepted for v0.1; TASKS M3.9: benchmark must show 100 kLOC and one large real repo stay under them, and cap-hit markers must name the cap and value.
 3. Re-check of `ac4e807..2afc2e8`: done; all Highs resolved, none new (LOW items listed in TASKS E13).
+
+
+## Questions for Suchit (from M4 Phase 1) — open
+1. **S1a pool reached 19 findings, not 20, after the whole draw list was scanned** (30 repositories, 8 of which have findings). By the pre-registration a pool under n = 20 leaves the rule `experimental`. I did not widen anything. *Recommendation: keep S1a `experimental` for v0.1, label its 19 items anyway so the precision is published (about 20 minutes of your time; say so if you would rather skip them), and plan an S1a re-evaluation with a larger pre-registered pool in v0.2. If v0.1 needs S1a evaluated, the alternative is a new S1a-only pre-registration (draw length 60, one more day of scan time) before you start labelling.*
+2. **Approve or edit the rubric (`eval/rubric.yaml`, `draft-1`).** Three or two yes/no questions per rule plus one lenient question; the detector round has present/absent/unsure. Edit before labelling; the approved version number goes into every label row. *Recommendation: approve as drafted unless a question reads wrongly to you.*
+3. **Detector round covers pool G only (120 cells)**, while the evidence lists exist for every scanned repository (540 cells). *Recommendation: keep G only (about 45 minutes); say so if you want all 540. The detector view shows only independent search hits, never the detector's own signal.*
+4. **INCOMPLETE on 23 of 90 real repositories (25.6%)**: one unparseable file (a Helm template, a Python 2 file, a cookiecutter template) makes the whole scan INCOMPLETE, by the fail-closed design. This is a usability cost, not a rule defect, and I did not change anything. *Recommendation: record a v0.2 item to skip-and-mark files that cannot affect any rule instead of failing the scan; it would change what "INCOMPLETE" means, so it is your decision.*
+5. **The garak and promptfoo comparison was run with no judge model.** *Recommendation: accept the published limits; a run with an LLM judge or promptfoo's red-team generation needs a model and is a separate, labelled experiment.*

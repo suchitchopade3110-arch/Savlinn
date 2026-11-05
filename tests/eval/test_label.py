@@ -113,14 +113,22 @@ def test_severity_status_and_message_never_reach_the_screen(paths: label.Paths) 
 def test_the_detector_verdict_is_hidden(paths: label.Paths) -> None:
     cell = {
         "id": "c1", "repo": "o/r", "sha": "b" * 40, "url": "https://git.example.invalid/o/r/tree/" + "b" * 40,
-        "capability": "rag", "evidence_for": ["a.py:3  import chromadb"], "search_hits": [],
-        "unparsed": 0, "loaders": [], "verdict": "VERDICT-TOKEN-NOT-DETECTED", "status": STATUS,
+        "capability": "rag", "search_hits": ["a.py:3  import chromadb"],
+        "evidence_for": ["DETECTOR-SIGNAL-TOKEN a.py:3"], "unparsed": 7, "loaders": ["LOADER-TOKEN"],
+        "verdict": "VERDICT-TOKEN-NOT-DETECTED", "status": STATUS,
     }  # fmt: skip
     write_items(paths.detector_items, [cell])
     script = Script(["p", "", ""])
     label.run(session(paths, script), label.DETECTORS)
-    assert "VERDICT-TOKEN" not in script.text and STATUS not in script.text
-    assert "a.py:3  import chromadb" in script.text
+    for token in (
+        "VERDICT-TOKEN",
+        STATUS,
+        "DETECTOR-SIGNAL-TOKEN",
+        "LOADER-TOKEN",
+        "parser could not read",
+    ):
+        assert token not in script.text
+    assert "a.py:3  import chromadb" in script.text  # the independent search hits are what is shown
     assert read(paths.labels / "detectors.csv")[0]["answer"] == "present"
 
 

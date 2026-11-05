@@ -51,9 +51,9 @@ RELABEL_FRACTION = 0.30
 RULE_ITEM_FIELDS = frozenset(
     {"id", "rule", "repo", "sha", "url", "path", "line", "end_line", "context_first", "context"}
 )
-DETECTOR_ITEM_FIELDS = frozenset(
-    {"id", "repo", "sha", "url", "capability", "evidence_for", "search_hits", "unparsed", "loaders"}
-)
+#: The detector round shows only independently written search hits: nothing that comes from the
+#: detector (its signal location, its loader or unparsed-path counts) would reveal its verdict.
+DETECTOR_ITEM_FIELDS = frozenset({"id", "repo", "sha", "url", "capability", "search_hits"})
 RULE_COLUMNS = [
     "item_id", "round", "timestamp_utc", "rubric_version", "rule",
     "a1", "a2", "a3", "lenient", "strict_tp", "acceptable", "note", "tool_sha",
@@ -248,33 +248,16 @@ def render_detector_item(item: dict[str, Any], rubric: dict[str, Any], position:
         f"link : {sanitize(str(item.get('url', '')))}",
         f"scope: {' '.join(str(detectors['scope']).split())}",
         f"means: {' '.join(str(detectors['capabilities'][capability]).split())}",
-        "signals found by a static search (file:line  text):",
+        "search hits for terms related to this capability (file:line  text); the list is not "
+        "exhaustive and a hit is not proof:",
     ]
-    for hit in item.get("evidence_for", []):
-        lines.append(f"  {sanitize(str(hit))[:200]}")
-    if not item.get("evidence_for"):
-        lines.append("  (none)")
-    lines.append("other search hits for related terms (file:line  text):")
     for hit in item.get("search_hits", []):
         lines.append(f"  {sanitize(str(hit))[:200]}")
     if not item.get("search_hits"):
-        lines.append("  (none)")
-    shown = {
-        "id",
-        "repo",
-        "url",
-        "capability",
-        "evidence_for",
-        "search_hits",
-        "unparsed",
-        "loaders",
-        "sha",
-    }
+        lines.append("  (none found; look at the repository yourself)")
+    shown = {"id", "repo", "url", "capability", "search_hits", "sha"}
     for key in sorted(set(item) - shown):  # nothing else is whitelisted: this prints nothing
         lines.append(f"{key}: {sanitize(str(item[key]))}")
-    lines.append(
-        f"paths a parser could not read: {item.get('unparsed', 0)}; dynamic loaders: {item.get('loaders') or 'none'}"
-    )
     return "\n".join(lines)
 
 

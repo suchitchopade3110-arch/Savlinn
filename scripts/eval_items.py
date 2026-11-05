@@ -8,8 +8,9 @@ What it does (PREREGISTRATION §4):
   at most 30 per rule (seeded); a rule with fewer than 20 stays experimental;
 * items carry only what the labeller may see (`label.RULE_ITEM_FIELDS`): never Svalinn's severity,
   status or message. What Svalinn said goes to `eval/items/linkage.jsonl`, which the tool never reads;
-* the detector round: one cell per (pool G repository, capability), with `file:line` evidence for and
-  independent search hits; the detector's verdict goes to `eval/detectors/evidence-lists.json`.
+* the detector round: one cell per (pool G repository, capability), showing only independent search hits
+  (nothing that comes from the detector); the detector's verdict, signal, loaders and unparsed-path counts
+  go to `eval/detectors/evidence-lists.json`, which the labelling tool never reads.
 
 Held-out files are read as text. For a notebook the context is rebuilt with the engine's own capped
 notebook parser so that line numbers match the finding.
@@ -247,12 +248,7 @@ def build_detector_lists(summary: dict[str, Any]) -> tuple[list[dict[str, Any]],
                             "sha": sha,
                             "url": f"https://github.com/{name}/tree/{sha}",
                             "capability": cap,
-                            "evidence_for": [
-                                f"{s}  (a static search found a signal here)" for s in signals
-                            ],
                             "search_hits": hits[cap],
-                            "unparsed": unparsed,
-                            "loaders": loaders,
                         }
                     )
     cells.sort(key=lambda c: c["id"])

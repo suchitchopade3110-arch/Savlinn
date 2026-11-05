@@ -238,4 +238,24 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
   `--image-id` option that records the locally built scanner image in the manifest (the option had been
   described but not wired into the argument parser). No selection logic changed: the pick is the same
   function of the committed snapshot and the seed, and `--check` re-derives it.
+* **2026-11-05, after the independent order check, before any label exists (a fix to §4.2).** The independent
+  reviewer pointed out that the detector round's "evidence for" list was built from the detector's own signal
+  location, so an empty list revealed "not detected" and loader and unparsed-path counts were Svalinn output as
+  well. The labelling view of a detector cell now shows **only the independently written search hits** (and the
+  capability definition); the detector's verdict, signal, loaders and unparsed counts stay in
+  `eval/detectors/evidence-lists.json`, which the tool never reads. The rule items were rebuilt and are
+  byte-identical; only `eval/items/detector-items.jsonl` changed.
+* **2026-11-05, disclosure (process gap found by the independent reviewer).** The mutation amendment above names
+  `scripts/eval_mutation.py`, but that file was first committed after the held-out scans. The mutation
+  operators, host choice and the `outside_definition` flags were therefore **not frozen in git before held-out
+  data was seen**, and the statement that the harness dry run only found harness bugs cannot be verified from
+  history. The bar outcome does not depend on it: recall over all inserted mutants is at or above 0.90 for S1a,
+  S2 and S4 (1.000, 0.947, 0.955); only the stricter "definition forms" figure (1.000) depends on which forms
+  are flagged outside the definition. Treat the mutation numbers as the builder's, not as frozen.
+* **2026-11-05, limits of the labelling controls (stated by the independent reviewer, accepted).** The controls
+  that keep labels honest are procedural: the tool refuses piped input and has no import mode, but a builder
+  with a shell could still write a CSV, or run the tool under a pseudo-terminal. That no label was written by the
+  builder rests on the git history (no label file exists on any branch), on the tool, and on Suchit. Timestamps
+  for the 14-day rule come from the CSV and the system clock. The 30% relabel set is a function of the public
+  seed by design (seeded draw), so it is predictable, not secret.
 
