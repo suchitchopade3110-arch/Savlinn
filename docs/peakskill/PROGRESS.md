@@ -44,13 +44,14 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 6. tmpfs is charged to `--memory`: size the cap for both; exit 137 → INCOMPLETE (M3.7).
 7. SARIF escapes `[` `]` in `message.text` (M1.4).
 
-## Questions for Suchit (from M3-B)
-1. **N10 and the Debian base:** the image's distroless base ships GPL-family Debian packages (libreadline8, base-files, netbase, libgcc-s1, ...). They are on an explicit acknowledged list. *Recommendation: read N10 as the Python/bundled closure plus a reviewed base list.*
-2. **Python budget (16 MiB):** llama_index (355 kLOC) hits it because notebooks count as Python source; transformers hits it by design. Peak memory was 1.3 GiB, far under the 4.3 GiB cgroup. *Recommendation: count only extracted code-cell text for notebooks; keep 16 MiB for source.*
-3. **Image digest recorded** is the local image ID until M5 publishes. *Recommendation: accept.*
-4. **Branch:** built on `claude/laughing-dijkstra-jdktsy`, not `peakskill/m3b-linking-image`. *Recommendation: merge from this branch.*
+## Questions for Suchit (from M3-B) — answered 2026-11-05
+1. **Answered: accepted.** N10 = no GPL/AGPL/SSPL in the Python/bundled closure plus a reviewed, named base-OS list; anything not on the list fails.
+2. **Answered:** count only extracted notebook code-cell text against the 16 MiB budget; re-run llama_index (done in the M3-B follow-up, see `facts/M3-bench-static.md`).
+3. **Answered: accepted.** Image digest = local image ID until M5.
+4. **Answered: accepted for v0.1, documented.** R1 name collisions/decoys, repo-wide S4 tool-name matching, name-only linking.
 
 ## Blockers
+- **M3-B PR #7 (2026-11-05): CI jobs `image` and `bench-static` failed on GitHub** because the container always ran as uid 65532 while the runner's repo and output belong to the invoking user (the root sandbox hid it). Fix: run as the invoking uid:gid (65532 only when the host user is root), regression test, CI proof. See DECISIONS 2026-11-05.
 - **M2-A R1: answered 2026-11-04, accepted for M2-A; stays a v0.1 release blocker** (SECURITY-REVIEW release blocker 6). Original question: *Do you accept R1 as residual risk for v0.1?* An app that has both an unwrapped second model client and an unwrapped tool can run a tool for real with the iteration still reading complete. Both are integrator mistakes; the adapter cannot see either. *Recommendation: accept for the adapter, and make M2-B's prober compare the model endpoint's request count with the `llm_response` count (PROTOCOL §8), with the integration guide saying "wrap every model client and every tool".* Only you can accept a High-class residual; until then PR #4 stays draft.
 - M2-A, smaller questions: **answered 2026-11-04, all five accepted.** Original list: (a) the signature covers method, path and body hash in addition to the five architecture fields; (b) `no_model_call` makes an iteration INCOMPLETE by default, with a per-plan `expect_model_call: false` opt-out; (c) the production-marker and token gates are stricter than the design (extra variables, substring match, 10 distinct characters, /8 and /16 minimum prefix); (d) one commit-trailer line names Claude Sonnet 5.5 instead of HANDOVER's "Claude Opus 5.5"; (e) the harness named branch `claude/busy-noether-24rwef` but your prompt and HANDOVER named `peakskill/m2a-detector-adapter`, which I followed. *Recommendation: accept all five.*
 - M0.3: workbook export not in the repo.
