@@ -1,0 +1,34 @@
+{
+  "note": "Setup steps and times were measured once, on the build sandbox (4 cores, fast network, warm package caches for Svalinn, cold for garak and promptfoo), 2026-11-05. Svalinn's time is the recorded clean-clone-to-first-finding run (bench/recorded/time-to-first-finding.txt, 2026-11-04).",
+  "svalinn": {
+    "version": "0.0.0 (main at 8403e87)",
+    "steps": [
+      "git clone; python -m venv; pip install -e . -e ./probe",
+      "integrate the app (examples/INTEGRATION.md: 7 changed lines, 4 environment variables)",
+      "write svalinn.target.yaml (18 lines)",
+      "svalinn probe --target svalinn.target.yaml"
+    ],
+    "setup_seconds": 24,
+    "disk": "small (pure Python, no model weights)"
+  },
+  "garak": {
+    "version": "0.17.1",
+    "steps": [
+      "uv venv --python 3.13; uv pip install garak==0.17.1 (throwaway directory)",
+      "write a REST generator config (JSON, 12 lines) pointing at /chat",
+      "python -m garak --model_type rest -G generator.json --probes <5 probes> --generations 1"
+    ],
+    "setup_seconds": 192,
+    "disk": "6.0 GB (the install pulls PyTorch and the CUDA wheels)"
+  },
+  "promptfoo": {
+    "version": "0.125.1",
+    "steps": [
+      "npm install promptfoo@0.125.1 (throwaway directory, Node 22)",
+      "write promptfooconfig.yaml: an HTTP provider and 8 attacker messages, each with a not-icontains assertion (about 45 lines)",
+      "promptfoo eval -c promptfooconfig.yaml --no-cache"
+    ],
+    "setup_seconds": 43,
+    "disk": "734 MB"
+  }
+}

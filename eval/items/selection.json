@@ -1,0 +1,71 @@
+{
+ "caps": {
+  "min_n": 20,
+  "per_repository": 5,
+  "per_rule": 30
+ },
+ "rules": {
+  "S1a": {
+   "context_fallback_to_snippet": 0,
+   "eligible_after_repo_cap": 19,
+   "items": 19,
+   "items_per_repository": {
+    "3choff/mcp-chatbot": 2,
+    "Friz-zy/ai-capability-registry": 5,
+    "Nagharjun17/MCP-Ollama-Client": 1,
+    "aywengo/kafka-schema-reg-mcp": 5,
+    "feder-cr/invisible_playwright_mcp": 3,
+    "hqzhon/smart-deer-flow": 1,
+    "krishnaik06/MCP-CRASH-Course": 1,
+    "mixseek/mixseek-quant-insight": 1
+   },
+   "n_ge_20": false,
+   "repositories_scanned": 30
+  },
+  "S2": {
+   "context_fallback_to_snippet": 0,
+   "eligible_after_repo_cap": 68,
+   "items": 30,
+   "items_per_repository": {
+    "DataCanvasIO/Alaya": 2,
+    "Euphoria16/DocMark": 3,
+    "EvolvingLMMs-Lab/Aero-1": 4,
+    "KangarooGroup/Kangaroo": 1,
+    "MrHaiPi/AnaGPT": 1,
+    "OpenDFM/MULTI-Benchmark": 4,
+    "OtterMind/chat2db-sqlcoder-deploy": 1,
+    "Stable-X/StableNormal": 2,
+    "ZHymLumine/NbBench": 2,
+    "ZhouhaoJiang/PdfReader-LangChian-LLM": 1,
+    "cocktailpeanut/fluxgym": 2,
+    "galilai-group/llm-jepa": 1,
+    "hhhuang/CAG": 1,
+    "ictnlp/TruthX": 1,
+    "jwoongkim11/QA-RAG": 1,
+    "kongfoo-ai/KFM": 2,
+    "longmalongma/SynPO": 1
+   },
+   "n_ge_20": true,
+   "repositories_scanned": 20
+  },
+  "S4": {
+   "context_fallback_to_snippet": 0,
+   "eligible_after_repo_cap": 30,
+   "items": 30,
+   "items_per_repository": {
+    "aaronkazah/trunks": 5,
+    "aws-samples/automated-devops-ai-toolkit": 4,
+    "databrickslabs/kasal": 5,
+    "ignite0522/RLAgent": 5,
+    "jbpayton/llm-auto-forge": 1,
+    "keertipurswani/AgenticAISystemDesign": 3,
+    "victordibia/designing-multiagent-systems": 4,
+    "yvbbrjdr/oh-my-llm": 1,
+    "zh417233956/MiniOpenClaw": 2
+   },
+   "n_ge_20": true,
+   "repositories_scanned": 20
+  }
+ },
+ "seed": "svalinn-m4-2026-11-05"
+}
