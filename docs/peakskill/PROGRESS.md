@@ -23,7 +23,7 @@ Last updated: 2026-11-04 (M3-A merged; M3-B assigned).
 
 ## Next
 0. **M3-B:** CI run on GitHub, re-check of the two fix commits by a fresh reviewer, Suchit's answers below.
-1. **M4** evaluation: pre-registered held-out corpus, Suchit labels S1a/S2/S4 (n ≥ 20 each) and blind-relabels 30% after ≥ 2 weeks, mutation recall, release bar, side-by-side benchmark. Goal to be written after M3-B merges.
+1. **M4** evaluation (goal `goals/M4-evaluation.md`, three phases with hand-backs to Suchit): pre-registered held-out corpus, Suchit labels S1a/S2/S4 (n ≥ 20 each) and blind-relabels 30% after ≥ 2 weeks, mutation recall, release bar, side-by-side benchmark. Goal to be written after M3-B merges.
 2. Suchit: run `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
 3. M0.3 register YAML (needs the workbook export re-attached).
 4. M0.5 course permission (Suchit).

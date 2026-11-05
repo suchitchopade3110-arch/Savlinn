@@ -6,13 +6,15 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `docs/peakskill/goals/M3B-linking-and-image.md` |
-| Milestone | M3, second half (M3-B): linking + per-tool gates, R1 static check, hardened image, `svalinn scan .`, egress, policy, speed (M3.6–M3.9 + M5.1) |
-| Branch | `peakskill/m3b-linking-image` |
-| Gate | Independent design review + independent security review (T6, T9, T11, T22, R1), each with a re-check of every fix commit |
-| Assigned | 2026-11-04 |
+| Goal file | `docs/peakskill/goals/M4-evaluation.md` |
+| Milestone | M4 evaluation, **Phase 1** (pre-registration, held-out scans, labelling kit, mutation recall, side-by-side benchmark), then hand back to Suchit for labelling |
+| Branch | `peakskill/m4-phase1-prereg` |
+| Gate | Pre-registration pushed before any held-out scan (G1); independent methodology review at Phase 3 |
+| Assigned | 2026-11-05 |
 
-Previous: M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
+**M4 rule:** the labels are Suchit's. Never write, guess or pre-fill a label (goal file, "Stop and hand back").
+
+Previous: M3-B linking + image (`goals/M3B-linking-and-image.md`, PR #7); M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 
 ## Copy-paste prompt
 

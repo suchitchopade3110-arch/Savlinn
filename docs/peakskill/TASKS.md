@@ -9,7 +9,7 @@
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
 - M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
-- Next task: finish M3-B (re-check of fix commits, Suchit's answers), then **M4**; previously: **M3-B** via `HANDOVER.md` (includes M5.1, pulled forward); then **M4** evaluation (needs Suchit's labelling time). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- Next task (after PR #7 merges): **M4 Phase 1** via `HANDOVER.md` → `goals/M4-evaluation.md` (branch `peakskill/m4-phase1-prereg`), then Suchit labels (Phase 2) and relabels ≥ 14 days later (Phase 3). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -74,7 +74,7 @@ Gate: independent review + security review (untrusted input).
 ## M4 — Evaluation (≈3.5 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M4.1 | Pre-registration: held-out corpus disjoint from the 37 prevalence repos; candidate pools; yes/no rubric; frozen rule version | Manifest committed (SHAs) before any held-out scan | `git log` |
+| M4.1 | (goal: `goals/M4-evaluation.md`, three phases) Pre-registration: held-out corpus disjoint from the 37 prevalence repos; candidate pools; yes/no rubric; frozen rule version | Manifest committed (SHAs) before any held-out scan | `git log` |
 | M4.2 | Label S1a, S2, S4 (n ≥ 20 each, ≤ 5 per repo); others "experimental" | Inter-rater (if helper) or blind intra-rater on 30% sample: κ or PABAK ≥ 0.70; CSV published | `make eval-labels` |
 | M4.3 | Mutation recall (non-author operators where possible) | Evaluated rules ≥ 0.90; S3 cross-function recall reported; miss classes documented | `make eval-mutation` |
 | M4.4 | Release bar | Strict ≥ 0.80 (Wilson lo ≥ 0.65), lenient ≥ 0.95; median ≤ 10 findings/repo; failing rules downgraded | `make eval-report` |
