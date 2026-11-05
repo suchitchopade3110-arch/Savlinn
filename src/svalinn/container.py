@@ -574,6 +574,24 @@ def _tail(text: str, limit: int = 300) -> str:
     return one[-limit:]
 
 
+def _make_enterable(name: str, parent_fd: int) -> None:
+    """chmod 0700 the *directory* ``name`` under ``parent_fd``, never through a symlink. A mode-000
+    directory can't be opened for reading, so it is opened with ``O_PATH`` (no permission needed;
+    ``O_NOFOLLOW|O_DIRECTORY`` refuse a symlink) and changed through ``/proc/self/fd``, which names
+    that very inode: there is no window between a check and the change. Without ``O_PATH``
+    (not Linux) the cleanup is best-effort and checks first."""
+    o_path = getattr(os, "O_PATH", None)
+    if o_path is None:
+        if stat.S_ISDIR(os.stat(name, dir_fd=parent_fd, follow_symlinks=False).st_mode):
+            os.chmod(name, 0o700, dir_fd=parent_fd)
+        return
+    child = os.open(name, o_path | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=parent_fd)
+    try:
+        os.chmod(f"/proc/self/fd/{child}", 0o700)
+    finally:
+        os.close(child)
+
+
 def _cleanup(outer: Path) -> None:
     """Remove the scratch directory. The engine runs as the invoking user, so it can leave
     directories this user can't enter (mode 000): make every directory enterable first, walking by
@@ -582,12 +600,6 @@ def _cleanup(outer: Path) -> None:
     with contextlib.suppress(OSError, NotImplementedError):
         for _root, dirs, _files, fd in os.fwalk(outer, follow_symlinks=False):
             for name in dirs:
-                # open without following a symlink, then chmod the descriptor: no window between
-                # a check and the change in which the name could be swapped for a symlink
                 with contextlib.suppress(OSError):
-                    child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                    try:
-                        os.fchmod(child, 0o700)
-                    finally:
-                        os.close(child)
+                    _make_enterable(name, fd)
     shutil.rmtree(outer, ignore_errors=True)
