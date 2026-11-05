@@ -135,8 +135,8 @@ def test_docker_inspect_of_a_running_scan(running: container.RunSpec) -> None:
 @pytest.mark.control("svalinn.container.run_args", disabled=unhardened_args)
 def test_inside_a_running_scan_container(running: container.RunSpec) -> None:
     seen = probe_output(running.name)
-    assert seen["uid"] == 65532
-    assert seen["gid"] == 65532
+    assert f"{seen['uid']}:{seen['gid']}" == running.user  # the invoking user (65532 for root)
+    assert seen["uid"] != 0
     assert seen["/repo/new.txt"] == "EROFS"  # the repository mount is read-only
     assert seen["/x"] == "EROFS"
     assert seen["/usr/x"] == "EROFS"
