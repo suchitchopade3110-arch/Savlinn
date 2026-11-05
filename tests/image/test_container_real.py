@@ -85,25 +85,28 @@ def test_real_scan_uses_the_resolved_image_id(tmp_path: Path) -> None:
 
 
 @real_docker
-@pytest.mark.skipif(os.geteuid() != 0, reason="needs root to hand a checkout to another uid")
 @pytest.mark.control("svalinn.container.container_user", disabled=lambda: container.FALLBACK_USER)
 def test_a_private_checkout_owned_by_the_invoking_user_is_scanned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Regression for the GitHub-runner failure: the checkout is 0700 and owned by the invoking
-    (non-root, no passwd entry) user. A container running as a different fixed uid could not read
-    it ("scanned 0 files") or have its output read back; running as the invoking uid:gid can."""
-    uid = gid = 23456
+    (non-root) user. A container running as a different fixed uid could not read it ("scanned 0
+    files") or have its output read back; running as the invoking uid:gid can. On a root host
+    (this sandbox) the checkout is handed to an unknown uid and the host user is patched to it, so
+    the same property is tested; on a non-root host (CI) the real user is used."""
     repo = write_git_repo(
         tmp_path,
         {
-            "app.py": "from transformers import AutoModel\nAutoModel.from_pretrained('x', trust_remote_code=True)\n"
+            "app.py": "from transformers import AutoModel\n"
+            "AutoModel.from_pretrained('x', trust_remote_code=True)\n"
         },
     )
-    subprocess.run(["chown", "-R", f"{uid}:{gid}", str(repo)], check=True)
+    if os.geteuid() == 0:
+        uid = gid = 23456
+        subprocess.run(["chown", "-R", f"{uid}:{gid}", str(repo)], check=True)
+        monkeypatch.setattr(container.os, "getuid", lambda: uid)
+        monkeypatch.setattr(container.os, "getgid", lambda: gid)
     subprocess.run(["chmod", "-R", "go-rwx", str(repo)], check=True)
-    monkeypatch.setattr(container.os, "getuid", lambda: uid)
-    monkeypatch.setattr(container.os, "getgid", lambda: gid)
     outcome = container.scan_in_container(repo)
     assert outcome.failure is None, outcome.failure
     assert outcome.evidence is not None
