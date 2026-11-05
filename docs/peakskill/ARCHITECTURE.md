@@ -15,6 +15,11 @@ Plan paths map to the `src/` layout (DECISIONS 2026-11-01).
 | `src/svalinn/detectors/` | Capability detectors (`capabilities.py`) | M3.2 |
 | `src/svalinn/rules/` | Static rules (`python_rules.py` S2 S4, `config_rules.py` S1a S1b SX, `semgrep/` S3), `bandit_runner.py`, `lockfiles.py`, `suppress.py`, `maturity.yaml`/`maturity.py`, `pack.py` (rule-pack digest), `tools.py` | M3.3–M3.5 |
 | `src/svalinn/engine.py` | Internal entry point `python -m svalinn.engine scan <root> --out <file>`: walk → parse → detect → rules → tools → evidence | M3-A |
+| `src/svalinn/container.py` | Runs the engine in the scanner image: exact `docker run` flags, image-ID resolution, bounded output, failure → INCOMPLETE, evidence validation | M3-B (M5.1) |
+| `src/svalinn/core/linking.py` | Groups static and probe evidence by agent tool name (`report/v2` `tool_links`); never changes a status | M3.6 |
+| `src/svalinn/rules/r1_coverage.py` | R1 static check: unwrapped clients, agents and tools in repos importing `svalinn_probe` | M3.6 |
+| `docker/` | `scanner.Dockerfile`, hash-locked requirements, licence files, launchers | M3.7 |
+| `scripts/policy_check.py`, `scripts/bench_static.py` | `make policy-check`, `make bench-static` | M3.7, M3.9 |
 | `probe/src/svalinn_probe/` | `svalinn-probe` adapter (separate distribution, zero deps, never imports `svalinn`) | M2.2–M2.4 |
 | `register/` | 37-risk register data, CC BY-SA 4.0 | M0.3 |
 | `bench/` | `svalinn-bench` demo apps and expected outcomes | M2.9 |
@@ -22,7 +27,7 @@ Plan paths map to the `src/` layout (DECISIONS 2026-11-01).
 | `docs/peakskill/` | Plan and state files (this folder) | — |
 | `docs/peakskill/spikes/` | Throwaway prototypes; excluded from lint and type checks | — |
 
-Added later when their milestone starts (not created empty): `docker/` (M3.7), `action.yml` (M5.2), `examples/` and `scripts/` (M2.10).
+Added later when their milestone starts (not created empty): `action.yml` (M5.2), `examples/` and `scripts/` (M2.10).
 
 ### 0.1 Core engine modules (M1, `goals/M1-core-engine.md`)
 
@@ -33,7 +38,7 @@ Added later when their milestone starts (not created empty): `docker/` (M3.7), `
 | `core/register.py` | Register schema (`svalinn.register/v1`) and alias-free, size-capped YAML loader |
 | `core/resolver.py` | Frozen kind × polarity × maturity → status table, its hash, worst-wins order, evidence → sub-control → risk resolution |
 | `core/applicability.py` | Capability evidence and N/A claims as separate types; FEATURE_NOT_DETECTED withholding; contradictions; `svalinn.yaml` loader |
-| `core/report.py` | Report assembly (`svalinn.report/v1`): rows, summary, findings, gate section |
+| `core/report.py` | Report assembly (`svalinn.report/v2`): rows, summary, findings, gate section |
 | `core/escape.py` | Escaping of untrusted text for terminal, SARIF `message.text` and Markdown |
 | `core/outputs/json_out.py`, `sarif.py`, `terminal.py`, `summary.py` | The four renderers |
 | `core/stamp.py` | Stamp computation and `verify` |

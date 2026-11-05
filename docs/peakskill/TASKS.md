@@ -2,14 +2,14 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M3-B linking + image** (`goals/M3B-linking-and-image.md`, branch `peakskill/m3b-linking-image`) · Pass: 0 · Last verified commit: M3-A merged in PR #6 (`a9222b7`); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1179 passed, 10 skipped), `make meta` (307) and `make bench` (BENCH OK) on it, 2026-11-04
+- Current milestone: **M3-B linking + image** (`goals/M3B-linking-and-image.md`, built on `claude/laughing-dijkstra-jdktsy`, draft PR #7) · Pass: 2 · M3-B built, reviewed and green in CI · Last verified commit: M3-A merged in PR #6 (`a9222b7`); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1179 passed, 10 skipped), `make meta` (307) and `make bench` (BENCH OK) on it, 2026-11-04
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
 - M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
-- Next task: **M3-B** via `HANDOVER.md` (includes M5.1, pulled forward); then **M4** evaluation (needs Suchit's labelling time). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- Next task: finish M3-B (re-check of fix commits, Suchit's answers), then **M4**; previously: **M3-B** via `HANDOVER.md` (includes M5.1, pulled forward); then **M4** evaluation (needs Suchit's labelling time). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -180,3 +180,20 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 
 ## Parallelisable
 Single builder: sequential. M4.1 pre-registration can start during M3. Owned paths (src layout, see DECISIONS 2026-11-01): M2 → `probe/`, `src/svalinn/canary`, `src/svalinn/prober`, `bench/`; M3 → `src/svalinn/walker`, `src/svalinn/detectors`, `src/svalinn/rules`; `src/svalinn/core` owned by lead.
+
+
+## M3-B acceptance (2026-11-04; evidence in PR #7)
+| # | State | Evidence |
+|---|---|---|
+| F1 hardening | Verified | `tests/image/test_hardening.py` (docker inspect + inside the running scan), `make image-test` |
+| F2 fail-closed at the boundary | Verified | `tests/cli/test_scan_container.py` (fake docker: OOM 137, crash, 125, timeout, missing/invalid/oversized/symlinked output, wrong image ID, flood, no Docker, daemon down) and `tests/image/test_container_real.py` (real OOM, timeout, forced cap) |
+| F3 zero egress | Verified | `tests/image/test_egress.py`: strace from the host, 0 AF_INET/AF_INET6 connects for a full scan with networking on; positive control sees a connect (requires root/sudo + strace) |
+| F4 `svalinn scan .` end to end | Verified | `tests/cli/test_scan_e2e.py`: evidence + report, image ID equals `docker image inspect`, `verify` passes, byte-identical ×2 with SOURCE_DATE_EPOCH, equal apart from timestamps without |
+| F5 linking | Verified | `tests/core/test_linking.py` incl. property test over the resolver table; report/v2 (DECISIONS) |
+| F6 per-tool gates | Verified | `tests/rules/test_s4_gates.py` |
+| F7 R1 static check | Verified | `tests/rules/test_r1_coverage.py`; SECURITY-REVIEW R1 updated with the remaining gap |
+| F8 policy | Verified | `make policy-check` passes on the real image; `tests/test_policy_check.py` fails on denylisted, GPL/AGPL, registry-header fixtures, incl. derived real images |
+| F9 speed and budgets | Verified (speed, langchain budgets); budget hit recorded | `facts/M3-bench-static.md`; question for Suchit in DECISIONS |
+| F10 rule misses | Verified | `tests/rules/test_rule_misses.py`, `tests/rules` |
+| F11 meta, CI, packaging | Verified | GitHub CI run 72 (`e01677c`, non-root runner): all 9 jobs green incl. `image` (hardening, traced egress, container and e2e tests, private-checkout test as a non-root runner, `--meta`, policy-check, light bench) and `bench-static`; `make check` on 3.11–3.13, probe jobs on 3.10, `make meta`, `make bench` green; no new runtime dependency |
+| F12 independent reviews | Verified (no open blocker/major/Critical/High; accepted lows listed in DECISIONS) | independent design and security reviews; three independent re-checks (`305eb1e`/`265e962`, `ea353cc`/`c1a118e`, `95a3b6d`) with every finding fixed or documented; the last small fix commit (descriptor chmod, `with` gate) is covered by tests but not independently re-read |

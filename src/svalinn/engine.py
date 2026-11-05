@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -37,7 +38,14 @@ from svalinn.parsers import (
     load_yaml_all,
     notebook_python,
 )
-from svalinn.rules import bandit_runner, config_rules, python_rules, semgrep_runner, suppress
+from svalinn.rules import (
+    bandit_runner,
+    config_rules,
+    python_rules,
+    r1_coverage,
+    semgrep_runner,
+    suppress,
+)
 from svalinn.rules.common import Finding, line_of, parse_python, record_dict
 from svalinn.rules.corpus import (
     CONFIG_SUFFIXES,
@@ -113,7 +121,43 @@ class Budgets:
 
     max_python_bytes: int = 16 * 1024 * 1024  # an AST is ~250x the source: bound the total
     max_structured_bytes: int = 32 * 1024 * 1024  # YAML / JSON / TOML parsed in total
+    #: Raw notebook JSON held in memory in total (only the code cells count against the Python
+    #: budget; this bounds the rest so many large notebooks can't exhaust memory)
+    max_notebook_bytes: int = 48 * 1024 * 1024
     deadline_s: float = 1800.0
+
+
+def _run_rule(
+    name: str, rule: Any, corpus: Corpus, markers: list[_Marker], started: float, budgets: Budgets
+) -> list[Finding]:
+    """One rule never takes the scan down: a hostile file that overflows the interpreter's
+    recursion limit (or exhausts memory) in a rule costs that rule's findings, is reported as an
+    INCOMPLETE marker naming the limit, and the other rules' findings survive. The scan
+    deadline is checked between rules."""
+    if time.monotonic() - started > budgets.deadline_s:
+        markers.append(
+            _Marker("svalinn-rules", "CAP_EXCEEDED",
+                    f"the scan deadline of {budgets.deadline_s:.0f}s passed before rule {name} ran")
+        )  # fmt: skip
+        return []
+    try:
+        result: list[Finding] = rule(corpus)
+        return result
+    except (RecursionError, MemoryError) as exc:
+        limit = (
+            f"the interpreter recursion limit of {sys.getrecursionlimit()}"
+            if isinstance(exc, RecursionError)
+            else f"the memory limit of {MEMORY_LIMIT} bytes"
+        )
+        markers.append(
+            _Marker("svalinn-rules", "CAP_EXCEEDED",
+                    f"rule {name} hit {limit} on a deeply nested or huge file; its findings are missing")
+        )  # fmt: skip
+    except Exception as exc:
+        markers.append(
+            _Marker("svalinn-rules", "OTHER", f"rule {name} failed ({type(exc).__name__}); its findings are missing")
+        )  # fmt: skip
+    return []
 
 
 def _is_python_script(data: bytes) -> bool:
@@ -138,7 +182,7 @@ def _build_corpus(
             raise ReadError("not a listed file")
         return read_file(root, entry, DEFAULT_LIMITS.max_file_bytes)
 
-    python_bytes = structured_bytes = 0
+    python_bytes = structured_bytes = notebook_bytes = 0
     budget_marked: set[str] = set()
 
     def over(kind: str, detail: str) -> None:
@@ -165,7 +209,7 @@ def _build_corpus(
             continue
         is_script = not suffix and _is_python_script(data)
         is_python = suffix in (".py", ".pyi", ".pyw") or is_script
-        if is_python or suffix == ".ipynb":
+        if is_python:
             python_bytes += len(data)
             if python_bytes > budgets.max_python_bytes:
                 over(
@@ -189,9 +233,29 @@ def _build_corpus(
                 corpus.py[entry.path] = PySource(entry.path, text, text.split("\n"), tree)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
             elif suffix == ".ipynb":
+                notebook_bytes += len(data)
+                if notebook_bytes > budgets.max_notebook_bytes:
+                    over(
+                        "notebook",
+                        f"more than {budgets.max_notebook_bytes} bytes of notebook files: "
+                        "the rest was not parsed",
+                    )
+                    corpus.unparsed_python.append(entry.path)
+                    continue
                 raw = _decode(data)
                 corpus.texts[entry.path] = TextFile(entry.path, raw, raw.split("\n"))
                 text, bad_cells = notebook_python(load_notebook(data, what=escape(entry.path)))
+                # only the extracted code-cell text counts against the Python budget, not the
+                # notebook's JSON (outputs and images can be megabytes of non-code)
+                python_bytes += len(text.encode("utf-8", "replace"))
+                if python_bytes > budgets.max_python_bytes:
+                    over(
+                        "python",
+                        f"more than {budgets.max_python_bytes} bytes of Python source: "
+                        "the rest was not parsed",
+                    )
+                    corpus.unparsed_python.append(entry.path)
+                    continue
                 for index in bad_cells:
                     corpus.unparsed_python.append(f"{entry.path}#cell{index}")
                 if bad_cells:
@@ -236,6 +300,7 @@ def _build_corpus(
                 corpus.unsupported.append(item.path)
             else:
                 corpus.unparsed_python.append(item.path)
+    corpus.budget_use = {"python_bytes": python_bytes, "structured_bytes": structured_bytes}
     # torch pins (lock files, requirements, pyproject) for the B614 downgrade
     versions, problems = find_torch_versions(walked.files, read)
     corpus.lock_versions["torch"] = versions
@@ -273,6 +338,16 @@ def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_
     corpus.configs[entry.path] = Config(entry.path, parsed, corpus.texts[entry.path].lines)
 
 
+IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+def _subject(commit: str, image_digest: str | None) -> dict[str, Any]:
+    subject: dict[str, Any] = {"commit_sha": commit, "sha_source": "scanned"}
+    if image_digest is not None:
+        subject["image_digest"] = image_digest
+    return subject
+
+
 def _records(
     findings: list[Finding],
     capabilities: list[CapabilityResult],
@@ -280,6 +355,7 @@ def _records(
     pack: str,
     observed: datetime,
     maturity_path: Path | None = None,
+    image_digest: str | None = None,
 ) -> list[dict[str, Any]]:
     table = load_maturity(maturity_path) if maturity_path else load_maturity()
     out: list[dict[str, Any]] = []
@@ -293,6 +369,7 @@ def _records(
                 ruleset_sha=pack,
                 maturity=mat,
                 observed_at=observed,
+                image_digest=image_digest,
             )
         )
     for cap in capabilities:
@@ -305,7 +382,7 @@ def _records(
             "polarity": "CAPABILITY_PRESENT" if cap.present else "CAPABILITY_NOT_DETECTED",
             "maturity": mat,
             "severity": "note",
-            "subject": {"commit_sha": commit, "sha_source": "scanned"},
+            "subject": _subject(commit, image_digest),
             "tool": {
                 "name": TOOL_NAME,
                 "version": __version__,
@@ -388,7 +465,16 @@ def scan(
     semgrep_bin: str | None = None,
     bandit_bin: str | None = None,
     budgets: Budgets | None = None,
+    image_digest: str | None = None,
+    limit_memory: bool = True,
 ) -> ScanResult:
+    """Scan a checkout. ``image_digest`` is recorded in every record's subject (a container can't
+    know its own digest: the host passes the one it resolved). The address-space limit is set
+    here, not only in ``main()``, so every caller gets it (M3-A open item)."""
+    if limit_memory:
+        _limit_memory()
+    if image_digest is not None and not IMAGE_DIGEST.fullmatch(image_digest):
+        raise UsageError("--image-digest must look like sha256:<64 lowercase hex>")
     root_s = os.fspath(root)
     budgets = budgets or Budgets()
     started = time.monotonic()
@@ -417,10 +503,14 @@ def scan(
         )  # fmt: skip
 
     findings: list[Finding] = []
-    findings += config_rules.rule_s1(corpus)
-    findings += python_rules.rule_s2(corpus)
-    findings += python_rules.rule_s4(corpus)
-    findings += config_rules.rule_sx(corpus)
+    for rule_name, rule in (
+        ("S1", config_rules.rule_s1),
+        ("S2", python_rules.rule_s2),
+        ("S4", python_rules.rule_s4),
+        ("R1", r1_coverage.rule_r1),
+        ("SX", config_rules.rule_sx),
+    ):
+        findings += _run_rule(rule_name, rule, corpus, markers, started, budgets)
 
     def remaining() -> int:
         return max(30, int(budgets.deadline_s - (time.monotonic() - started)))
@@ -489,7 +579,7 @@ def scan(
     pack = rule_pack_digest()
     observed = _observed_at()
     capabilities = detect(corpus)
-    records = _records(findings, capabilities, sha, pack, observed, maturity_path)
+    records = _records(findings, capabilities, sha, pack, observed, maturity_path, image_digest)
     unique = {json.dumps(r, sort_keys=True): r for r in records}
     ordered = [unique[k] for k in sorted(unique)]
     file_dict: dict[str, Any] = {
@@ -514,6 +604,8 @@ def scan(
         "markers": len(markers),
         "symlinks": walked.skipped_count("symlink"),
         "archives": walked.skipped_count("archive"),
+        "python_bytes": corpus.budget_use.get("python_bytes", 0),
+        "structured_bytes": corpus.budget_use.get("structured_bytes", 0),
     }
     return ScanResult(evidence, serialise(evidence), counts)
 
@@ -546,6 +638,19 @@ def _limit_memory() -> None:
         pass
 
 
+def _peak_mib() -> str:
+    """Peak resident memory of this process and of its largest child (Semgrep), for the
+    benchmark (M3.9) and for choosing the container's memory limit."""
+    try:
+        import resource
+
+        own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        child = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024
+    except (ImportError, OSError):
+        return "unknown"
+    return f"engine {own} MiB, largest tool {child} MiB"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m svalinn.engine")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -554,9 +659,9 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--out", required=True)
     scan_p.add_argument("--commit", default=None)
     scan_p.add_argument("--no-tools", action="store_true", help="skip Semgrep and Bandit")
+    scan_p.add_argument("--image-digest", default=None, help="recorded in the evidence subject")
     args = parser.parse_args(argv)
     out = Path(args.out)
-    _limit_memory()
     try:
         if out.is_dir() and not out.is_symlink():
             raise UsageError("--out is a directory")
@@ -565,7 +670,12 @@ def main(argv: list[str] | None = None) -> int:
             len(args.commit) == 40 and all(c in "0123456789abcdef" for c in args.commit)
         ):
             raise UsageError("--commit must be 40 lowercase hex characters")
-        result = scan(args.root, commit=args.commit, run_tools=not args.no_tools)
+        result = scan(
+            args.root,
+            commit=args.commit,
+            run_tools=not args.no_tools,
+            image_digest=args.image_digest,
+        )
         if not out.parent.is_dir():
             raise UsageError("the directory for --out does not exist")
         _write(out, result.data)
@@ -577,7 +687,9 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     print(
         f"scanned {result.counts['files']} files; {result.counts['findings']} findings; "
-        f"{result.counts['markers']} incomplete markers; pinned tools {PINNED}"
+        f"{result.counts['markers']} incomplete markers; pinned tools {PINNED}; "
+        f"python source {result.counts['python_bytes']} of {Budgets().max_python_bytes} bytes; "
+        f"peak memory {_peak_mib()}"
     )
     return 3 if result.incomplete else 0
 

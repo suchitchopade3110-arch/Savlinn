@@ -44,7 +44,7 @@ def test_a_billion_laughs_mcp_config_is_incomplete_not_expanded(tmp_path: Path) 
     lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
     lines += [f"a{i}: &a{i} [{', '.join(f'*a{i - 1}' for _ in range(9))}]" for i in range(1, 10)]
     result = timed(lambda: scan_files(tmp_path, {"mcp.yaml": "\n".join(lines) + "\n"}))
-    assert any("mcp.yaml" in m and "anchors or aliases" in m for m in markers(result))
+    assert any("mcp.yaml" in m and "more than 20 aliases" in m for m in markers(result))
     assert result.incomplete
 
 

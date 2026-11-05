@@ -37,7 +37,7 @@ def statuses(result: object) -> set[str]:
 
 def test_every_entry_of_the_manifest_is_experimental_and_covers_every_rule_and_detector() -> None:
     table = load_maturity()
-    assert set(table["rules"]) == {"S1a", "S1b", "S2", "S3", "S4", "SX"}
+    assert set(table["rules"]) == {"S1a", "S1b", "S2", "S3", "S4", "SX", "R1"}
     assert set(table["detectors"]) == {
         "rag", "agents_tools", "memory", "multi_agent", "code_execution", "frontier_model",
     }  # fmt: skip

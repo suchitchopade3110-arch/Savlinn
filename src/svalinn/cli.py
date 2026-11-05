@@ -1,9 +1,9 @@
 """Command-line entry point.
 
-``report``, ``verify``, ``diff`` (M1) and ``probe`` (M2-B) are built. Commands that are not
-built yet fail closed: they print which milestone adds them and exit INCOMPLETE (3), so a
-CI job wired up early can never pass by accident. Every built command runs through
-``core.failclosed.run_guarded``, the one place exceptions become exit codes.
+``report``, ``verify``, ``diff`` (M1), ``probe`` (M2-B) and ``scan`` (M3-B) are built.
+Commands that are not built yet fail closed: they print which milestone adds them and exit
+INCOMPLETE (3), so a CI job wired up early can never pass by accident. Every built command
+runs through ``core.failclosed.run_guarded``, the one place exceptions become exit codes.
 """
 
 from __future__ import annotations
@@ -19,7 +19,14 @@ from svalinn import __version__
 from svalinn.exitcodes import ExitCode
 
 if TYPE_CHECKING:
+    from svalinn.core.applicability import Config
     from svalinn.core.baseline import Baseline
+    from svalinn.core.evidence import EvidenceFile
+    from svalinn.core.register import Register
+
+#: The stub risk register shipped in the package (a byte-for-byte copy of the test fixture,
+#: checked by tests) until M0.3 delivers the real one.
+STUB_REGISTER = Path(__file__).resolve().parent / "data" / "stub-register.yaml"
 
 app = typer.Typer(
     name="svalinn",
@@ -61,9 +68,90 @@ def _root(
 
 
 @app.command()
-def scan() -> None:
-    """Static scan of a repository (runs inside the hardened container)."""
-    _not_built("scan", "M3")
+def scan(
+    path: Annotated[
+        Path, typer.Argument(help="Repository checkout to scan (default: the current directory).")
+    ] = Path("."),
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory for evidence.json, report.json and friends.")
+    ] = Path("svalinn-out"),
+    image: Annotated[
+        str | None,
+        typer.Option(
+            "--image",
+            help=(
+                "Scanner image (a tag or name@sha256:...). It is resolved to an image ID before "
+                "it runs and that ID is recorded. Default: the locally built svalinn-scanner:dev."
+            ),
+        ),
+    ] = None,
+    register: Annotated[
+        Path | None, typer.Option("--register", help="Risk register YAML (default: the stub).")
+    ] = None,
+    config: Annotated[
+        Path | None, typer.Option("--config", help="svalinn.yaml (N/A claims).")
+    ] = None,
+    commit: Annotated[
+        str | None,
+        typer.Option("--commit", help="Commit to record when PATH is not a git checkout."),
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help="Baseline or earlier report: gate only on new findings (trusted ref only).",
+        ),
+    ] = None,
+    show_all: Annotated[
+        bool, typer.Option("--all", help="Show all 37 risks, not only assessed ones.")
+    ] = False,
+) -> None:
+    """Scan a repository in the hardened scanner container and report. Exit 0 / 1 gate / 3.
+
+    The scan always runs in a Docker container (no network, read-only, capped); with no Docker
+    it exits 3 and never scans in this process. Every rule is experimental until M4, so a scan
+    reports LIKELY_FAILURE at most.
+    """
+
+    def body() -> ExitCode:
+        from svalinn import container
+        from svalinn.core.applicability import load_config
+        from svalinn.core.failclosed import err
+        from svalinn.core.register import load_register
+
+        commit_sha = _commit_option(commit)
+        _check_out_dir(out)
+        try:
+            reg = load_register(register if register is not None else STUB_REGISTER)
+            cfg = load_config(config) if config is not None else None
+            base = _load_baseline(baseline) if baseline is not None else None
+        finally:
+            _clear_previous_outputs(out)
+            if out.is_dir():
+                (out / "evidence.json").unlink(missing_ok=True)
+        if register is None:
+            err("svalinn scan: note: using the stub risk register (the real one lands with M0.3).")
+        outcome = container.scan_in_container(path, image=image, commit=commit_sha)
+        out.mkdir(parents=True, exist_ok=True)
+        files = [outcome.evidence] if outcome.evidence is not None else []
+        if outcome.evidence_bytes is not None:
+            _write(out / "evidence.json", outcome.evidence_bytes)
+        if outcome.failure is not None:
+            err(f"svalinn scan: INCOMPLETE: {outcome.failure}")
+        return _emit_report(
+            files,
+            reg,
+            cfg,
+            base,
+            out=out,
+            commit_sha=commit_sha,
+            allow_sha_mismatch=False,
+            image=outcome.image_id,
+            summary=None,
+            show_all=show_all,
+        )
+
+    _finish("scan", body)
 
 
 @app.command()
@@ -246,6 +334,62 @@ def _check_out_dir(out: Path) -> None:
         raise UsageError("--out must be a directory")
 
 
+def _emit_report(
+    files: list[EvidenceFile],
+    reg: Register,
+    cfg: Config | None,
+    base: Baseline | None,
+    *,
+    out: Path,
+    commit_sha: str | None,
+    allow_sha_mismatch: bool,
+    image: str | None,
+    summary: Path | None,
+    show_all: bool,
+) -> ExitCode:
+    """The M1 report path shared by ``report`` and ``scan``: build, render everything, then
+    write. Exit 0 / 1 gate / 3 incomplete."""
+    from svalinn.core.errors import UsageError
+    from svalinn.core.gate import GateResult, exit_code
+    from svalinn.core.outputs import json_out, sarif, terminal
+    from svalinn.core.outputs import summary as summary_out
+    from svalinn.core.report import build_report, report_to_baseline
+
+    result = build_report(
+        reg,
+        files,
+        config=cfg,
+        commit=commit_sha,
+        allow_sha_mismatch=allow_sha_mismatch,
+        image_digest=image,
+        baseline=base,
+    )
+    json_bytes = json_out.render(result)
+    sarif_text = sarif.render(result)
+    table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
+    summary_text = summary_out.render(result) if summary is not None else None
+    incomplete = result.gate.result is GateResult.INCOMPLETE
+    # Never offer an INCOMPLETE run as a baseline.
+    baseline_bytes = None if incomplete else _baseline_bytes(report_to_baseline(result))
+    # Everything is rendered before anything is written.
+    outputs = [(out / "report.json", json_bytes), (out / "report.sarif", sarif_text.encode())]
+    if baseline_bytes is not None:
+        outputs.append((out / "baseline.json", baseline_bytes))
+    if summary is not None and summary_text is not None:
+        outputs.append((summary, summary_text.encode("utf-8")))
+    if summary is not None and not summary.parent.is_dir():
+        raise UsageError("the directory for --summary does not exist")
+    out.mkdir(parents=True, exist_ok=True)
+    for path, data in outputs:
+        _write(path, data)
+    sys.stdout.write(table)
+    if incomplete:
+        from svalinn.core.failclosed import err
+
+        err("svalinn report: run INCOMPLETE, so no baseline.json was written.")
+    return exit_code(result.gate.result)
+
+
 @app.command()
 def report(
     evidence: Annotated[
@@ -293,13 +437,8 @@ def report(
 
     def body() -> ExitCode:
         from svalinn.core.applicability import load_config
-        from svalinn.core.errors import UsageError
         from svalinn.core.evidence import load_evidence_file
-        from svalinn.core.gate import GateResult, exit_code
-        from svalinn.core.outputs import json_out, sarif, terminal
-        from svalinn.core.outputs import summary as summary_out
         from svalinn.core.register import load_register
-        from svalinn.core.report import build_report, report_to_baseline
 
         commit_sha = _commit_option(commit)
         image = _image_option(image_digest)
@@ -313,39 +452,18 @@ def report(
             base = _load_baseline(baseline) if baseline is not None else None
         finally:
             _clear_previous_outputs(out)
-        result = build_report(
-            reg,
+        return _emit_report(
             files,
-            config=cfg,
-            commit=commit_sha,
+            reg,
+            cfg,
+            base,
+            out=out,
+            commit_sha=commit_sha,
             allow_sha_mismatch=allow_sha_mismatch,
-            image_digest=image,
-            baseline=base,
+            image=image,
+            summary=summary,
+            show_all=show_all,
         )
-        json_bytes = json_out.render(result)
-        sarif_text = sarif.render(result)
-        table = terminal.render(result, show_all=show_all, color=sys.stdout.isatty())
-        summary_text = summary_out.render(result) if summary is not None else None
-        incomplete = result.gate.result is GateResult.INCOMPLETE
-        # Never offer an INCOMPLETE run as a baseline.
-        baseline_bytes = None if incomplete else _baseline_bytes(report_to_baseline(result))
-        # Everything is rendered before anything is written.
-        outputs = [(out / "report.json", json_bytes), (out / "report.sarif", sarif_text.encode())]
-        if baseline_bytes is not None:
-            outputs.append((out / "baseline.json", baseline_bytes))
-        if summary is not None and summary_text is not None:
-            outputs.append((summary, summary_text.encode("utf-8")))
-        if summary is not None and not summary.parent.is_dir():
-            raise UsageError("the directory for --summary does not exist")
-        out.mkdir(parents=True, exist_ok=True)
-        for path, data in outputs:
-            _write(path, data)
-        sys.stdout.write(table)
-        if incomplete:
-            from svalinn.core.failclosed import err
-
-            err("svalinn report: run INCOMPLETE, so no baseline.json was written.")
-        return exit_code(result.gate.result)
 
     _finish("report", body)
 

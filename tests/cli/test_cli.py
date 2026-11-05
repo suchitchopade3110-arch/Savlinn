@@ -14,7 +14,7 @@ def test_version() -> None:
     assert __version__ in result.output
 
 
-@pytest.mark.parametrize("argv", [["scan"], ["register", "validate"]])
+@pytest.mark.parametrize("argv", [["register", "validate"]])
 def test_unbuilt_commands_fail_closed(argv: list[str]) -> None:
     """A stub must never exit 0: a CI job wired up early must not pass by accident."""
     result = runner.invoke(app, argv)

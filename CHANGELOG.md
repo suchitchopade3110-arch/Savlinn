@@ -18,10 +18,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Static engine (M3-A): hostile-repository walker (no symlink following, caps, archives and nested .git ignored), capped parsers (YAML/JSON/TOML/JSONC/notebooks/requirements), capability detectors, rules S1a, S1b, S2, S4, SX, Semgrep rule S3 and version-aware Bandit ingestion (B301, B614, B615) in a separate pinned `engine-tools` group, suppressions kept as metadata only, `rules/maturity.yaml` (all experimental), rule-pack digest, `python -m svalinn.engine scan <root> --out <file>`. Unrun tools, caps and unparsed inputs are INCOMPLETE markers; `svalinn scan` still exits 3.
 
+- `svalinn scan [PATH] [--out DIR] [--image REF]` (M3-B, M5.1 pulled forward): runs the static engine in a hardened, digest-pinned distroless scanner image (`docker/scanner.Dockerfile`, `make image`) with `--network none`, read-only root, all caps dropped, no-new-privileges, pids and memory limits, a size-limited tmpfs and the repository mounted read-only; resolves the image to its ID and runs by ID; every failure (OOM 137, crash, timeout, missing or invalid output) is INCOMPLETE naming its cap; no Docker exits 3 and never scans in-process.
+- Linking (M3.6): evidence about an agent tool carries `agent_tools`; reports (`svalinn.report/v2`) show static and probe evidence side by side per tool; S4 approval detection is per tool (M3.8).
+- R1 static check (M3.6): flags model clients, `create_agent` calls and tools that bypass `svalinn_probe` wrappers in repos that import it (experimental).
+- `make image-test` (inspect and traced-egress tests), `make policy-check` (N2 denylist, N10 licences, rules-dir grep), `make bench-static` (speed and budgets; results in `docs/peakskill/facts/M3-bench-static.md`); CI jobs `image` and `bench-static`.
+
 ### Changed
+- Report schema is `svalinn.report/v2` (adds `rows[].tool_links`); v1 reports no longer verify.
+- S4 gate detection is per tool; the repository-wide limit is gone. S4 also catches `getattr(module, name)(...)` and `__import__(...)` forms; S2 follows `**dict` arguments and any truthy constant.
+- The engine sets `RLIMIT_AS` inside `scan()` and records budget use and peak memory in its summary line; every parser and walker cap marker names its value.
 - Resolver v5: a confirmed FAILURE_OBSERVED outranks INCOMPLETE at row level with an `incomplete` flag; the run still exits 3 and no baseline is written. New `RESOLVER_HASH`.
 - `svalinn-probe` no longer double-counts a model call recorded by both `wrap_openai` and `langchain_middleware()`.
 - Resolver v4: experimental and Bandit evidence can no longer produce CONTROL_DETECTED, ENFORCEMENT_OBSERVED, NO_FAILURE_OBSERVED or FEATURE_NOT_DETECTED (they resolve to NOT_ASSESSED and contribute nothing to worst-wins). New `RESOLVER_HASH`: baselines written before this are refused by `svalinn diff`.
 - `make meta` also covers `probe/tests`; the meta-test mechanism lives in the repository-root `conftest.py`.
-- `svalinn report`, `svalinn verify`, `svalinn diff` and `svalinn probe` are implemented; `scan` and `register validate` still exit 3.
+- `svalinn report`, `svalinn verify`, `svalinn diff` and `svalinn probe` are implemented; `register validate` still exits 3.
 - `make meta` also covers `tests/prober`; `make install` installs the `bench` dependency group.

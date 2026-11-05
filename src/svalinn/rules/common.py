@@ -17,6 +17,7 @@ FIX_TEXT = {
     "S3": "Never pass model output to eval/exec/subprocess/SQL; parse it as data and use an allow-list or parameterised queries.",
     "S4": "Gate execution-capable tools behind human approval (LangChain HumanInTheLoopMiddleware, interrupt_on=, or probe.approval_gate).",
     "SX": "Remove SVALINN_TEST_MODE from production configuration; it disables safety gates only in test environments.",
+    "R1": "Wrap every model client with probe.wrap_openai(), put probe.langchain_middleware() in every create_agent(middleware=[...]), and wrap or declare every tool (probe.tool(), probe.declare()). See examples/INTEGRATION.md.",
     "bandit": "See the Bandit finding for this check.",
 }
 
@@ -39,6 +40,7 @@ class Finding:
     maturity_section: str = "rules"
     maturity_key: str = ""
     suppression: tuple[str, str] | None = None  # (kind, text): metadata only, never a status
+    tools: tuple[str, ...] = ()  # agent tool names this finding is about (M3-B linking)
 
 
 def parse_python(source: str, what: str) -> ast.Module:
@@ -76,6 +78,7 @@ def record_dict(
     ruleset_sha: str,
     maturity: str,
     observed_at: datetime,
+    image_digest: str | None = None,
 ) -> dict[str, Any]:
     record: dict[str, Any] = {
         "schema": "svalinn.evidence/v1",
@@ -85,7 +88,11 @@ def record_dict(
         "polarity": finding.polarity,
         "maturity": maturity,
         "severity": finding.severity,
-        "subject": {"commit_sha": commit, "sha_source": "scanned"},
+        "subject": {
+            "commit_sha": commit,
+            "sha_source": "scanned",
+            **({"image_digest": image_digest} if image_digest else {}),
+        },
         "tool": {
             "name": finding.tool,
             "version": tool_version,
@@ -101,6 +108,8 @@ def record_dict(
         },
         "observed_at": observed_at.isoformat(),
     }
+    if finding.tools:
+        record["agent_tools"] = sorted(set(finding.tools))
     if finding.suppression is not None:
         record["suppression"] = {
             "kind": finding.suppression[0],

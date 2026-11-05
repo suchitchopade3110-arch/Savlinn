@@ -63,7 +63,7 @@ class Run:
 
 def clean_env(home: str) -> dict[str, str]:
     """A minimal environment: no proxy variables, no tokens, a throwaway HOME."""
-    return {
+    env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": home,
         "LANG": "C.UTF-8",
@@ -73,6 +73,13 @@ def clean_env(home: str) -> dict[str, str]:
         "PYTHONDONTWRITEBYTECODE": "1",
         "NO_COLOR": "1",
     }
+    # Semgrep's OCaml core looks for a certificate file when it starts and, if SSL_CERT_FILE is
+    # unset, runs `uname -s` to find one: on a minimal image with no `uname` it dies at startup
+    # (found building the M3-B image). The path is not a secret and nothing is fetched.
+    for name in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
+    return env
 
 
 def run_tool(

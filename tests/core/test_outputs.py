@@ -84,7 +84,7 @@ def test_json_output_is_canonical_and_complete() -> None:
     data = json_out.render(report)
     parsed = json.loads(data)
     assert data == canonical_bytes(parsed) + b"\n"
-    assert parsed["schema"] == "svalinn.report/v1"
+    assert parsed["schema"] == "svalinn.report/v2"
     assert len(parsed["rows"]) == 37
     assert set(parsed["summary"]["counts_by_status"]) == {
         "FAILURE_OBSERVED",

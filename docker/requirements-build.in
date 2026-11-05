@@ -1,0 +1,2 @@
+# Build backend for installing svalinn from source in the builder stage (never in the final image).
+hatchling>=1.27

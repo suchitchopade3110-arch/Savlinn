@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli tests/test_policy_check.py probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
@@ -62,3 +62,44 @@ install-tools:
 	$(PY) -m venv .tools
 	.tools/bin/python -m pip install --quiet --upgrade "pip>=25.1"
 	.tools/bin/python -m pip install --quiet --group engine-tools
+
+# M3-B: the hardened scanner image (docker/scanner.Dockerfile), built locally or in CI only.
+# Pushing it anywhere is publishing (M5). `svalinn scan` uses this tag until M5 pins a digest.
+IMAGE ?= svalinn-scanner:dev
+# BUILD_CA=/path/ca.pem lets the build trust a TLS-inspecting proxy (a BuildKit secret, never in a layer).
+BUILD_CA ?=
+image:
+	docker build -f docker/scanner.Dockerfile $(if $(BUILD_CA),--secret id=ca$(comma)src=$(BUILD_CA)) -t $(IMAGE) .
+comma := ,
+
+# M3-B / F1, F3 (T11, T22): inspect a running scan container and trace a whole scan with networking
+# enabled (zero AF_INET/AF_INET6 connects), plus the container-boundary and end-to-end scan tests,
+# all against the locally built image. Needs Docker and strace (root or passwordless sudo).
+# SVALINN_REQUIRE_DOCKER=1 makes a missing prerequisite an error instead of a skip.
+image-test: image
+	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py tests/cli/test_scan_e2e.py tests/test_policy_check.py -q
+	SVALINN_REQUIRE_DOCKER=1 $(PY) -m pytest tests/image tests/cli/test_scan_container.py --meta -q
+
+# M3-B / F8 (N2, N10): denylist of generative-model packages and GPL/AGPL/SSPL licences over the
+# full closure of the image and of both packages; Semgrep's LGPL text and source pointer in the
+# image and NOTICE; no registry rule or CodeQL query in rules/. Checks the locally built image when
+# there is one (run `make image` first), else only the lock files (and says so).
+policy-check:
+	@if docker image inspect $(IMAGE) >/dev/null 2>&1; then \
+	  $(PY) scripts/policy_check.py --image $(IMAGE); \
+	elif [ -n "$(POLICY_NO_IMAGE)" ]; then \
+	  echo "policy-check: SKIPPING THE IMAGE (POLICY_NO_IMAGE set): only lock-file names are checked"; \
+	  $(PY) scripts/policy_check.py --no-image; \
+	else \
+	  echo "policy-check: FAILED: no local image $(IMAGE). Run make image (or set POLICY_NO_IMAGE=1 to check lock files only)"; exit 1; \
+	fi
+
+# M3-B / F9 (N5, M3.9): ~100 kLOC repo in < 5 min and a large real AI repo under the 16 MiB Python
+# budget and the 10 GiB RLIMIT_AS, through the real container path; results in
+# docs/peakskill/facts/M3-bench-static.md. Fetches pinned commits (network). `bench-static-light`
+# is the small CI repo (does not rewrite the results file).
+bench-static: image
+	$(PY) scripts/bench_static.py
+
+bench-static-light: image
+	$(PY) scripts/bench_static.py --light

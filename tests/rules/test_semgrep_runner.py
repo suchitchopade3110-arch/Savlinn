@@ -137,7 +137,7 @@ def test_a_scan_runs_without_any_network(tmp_path: Path) -> None:
         f"hits=run_semgrep({str(repo)!r}, ['a.py']);print(json.dumps([h.line for h in hits]))"
     )
     env = dict(os.environ, SVALINN_TOOLS_BIN=str(TOOLS_BIN))
-    done = subprocess.run(  # noqa: S603
+    done = subprocess.run(
         ["unshare", "-n", sys.executable, "-c", code],
         capture_output=True,
         text=True,

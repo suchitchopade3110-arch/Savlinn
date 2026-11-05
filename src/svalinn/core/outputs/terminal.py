@@ -85,6 +85,23 @@ def render(report: Report, *, show_all: bool = False, width: int = 120, color: b
         markup=False,
     )
     console.print(table)
+    links = [(row.risk_id, link) for row in rows for link in row.tool_links]
+    if links:
+        tools = Table(title="Tools: static evidence beside probe evidence (same tool name)")
+        for name in ("Risk", "Tool", "Static", "Probe", "Defined at"):
+            tools.add_column(name, overflow="fold")
+        for risk_id, link in links:
+            where = ", ".join(f"{s.path}:{s.line}" if s.line else s.path for s in link.sites)
+            if link.ambiguous:
+                where += " (several definitions: the probe can't tell which)"
+            tools.add_row(
+                Text(risk_id),
+                cell(link.tool),
+                cell(link.static.label + (" (capped)" if link.static.capped else "")),
+                cell(link.probe.label + (" (capped)" if link.probe.capped else "")),
+                cell(where),
+            )
+        console.print(tools)
     gate_style = {"ok": "green", "failed": "bold red", "incomplete": "bold magenta"}
     console.print(Text(f"Gate: {report.gate.result.value}", style=gate_style[report.gate.result]))
     for reason in report.gate.reasons:

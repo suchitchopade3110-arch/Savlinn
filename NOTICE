@@ -24,3 +24,20 @@ Register text and weights derived from the course's 37-risk AI workbook
 (the Svalinn Risk Register) are included only if the course grants permission
 (TASKS M0.5).
 Otherwise the register cites external IDs only.
+
+Software distributed in the scanner image
+-----------------------------------------
+The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-2.0):
+
+- Semgrep Community Edition 1.183.0, licensed under the GNU Lesser General Public License,
+  version 2.1 (LGPL-2.1). It is included unmodified (the wheel published on PyPI, with its
+  semgrep-core binary) and run as a separate program; Svalinn uses only its own rules, never
+  rules from the Semgrep registry. The licence text is in the image at
+  /usr/share/doc/svalinn/licences/LGPL-2.1.txt (and docker/licences/LGPL-2.1.txt in the
+  source tree). Source code: https://github.com/semgrep/semgrep (tag v1.183.0). A pointer is also
+  in the image at /usr/share/doc/svalinn/licences/SEMGREP-SOURCE.txt.
+- Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI.
+- The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
+  is collected under /usr/share/doc/svalinn/licences/<package>/.
+- A distroless Python 3 base image (Debian 12 packages, unmodified); the Debian packages'
+  copyright files are in /usr/share/doc/<package>/ of the image.

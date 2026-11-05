@@ -1,0 +1,13 @@
+Semgrep Community Edition 1.183.0 is included in this image unmodified, as the wheel published
+on PyPI (semgrep==1.183.0), with its semgrep-core binary.
+
+  Licence:  GNU Lesser General Public License v2.1 (LGPL-2.1)
+            Full text: semgrep-1.183.0.dist-info/ files in this directory (LICENSE).
+  Source:   https://github.com/semgrep/semgrep  (tag v1.183.0)
+  Package:  https://pypi.org/project/semgrep/1.183.0/
+
+Svalinn does not modify Semgrep. It runs Semgrep as a separate program (not linked into
+Svalinn), with Svalinn's own rules only; no rule from the Semgrep registry is used (N10).
+To replace the Semgrep binary with your own build, run the image with a different
+/opt/tools/bin/semgrep, or install semgrep==1.183.0 from source and set SVALINN_TOOLS_BIN.
+Bandit 1.9.4 (Apache-2.0) is included unmodified from PyPI.

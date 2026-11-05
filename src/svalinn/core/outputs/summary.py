@@ -59,6 +59,18 @@ def render(report: Report) -> str:
             f"| {_md(row.risk_id)} | {_md(row.status.value)} | "
             f"{row.enforcement.observed}/{row.enforcement.total} | {_md(row.title)} | {_md(na)} |"
         )
+    links = [(row.risk_id, link) for row in report.assessed_rows for link in row.tool_links]
+    if links:
+        lines += [
+            "",
+            "| Risk | Tool | Static | Probe |",
+            "|---|---|---|---|",
+        ]
+        for risk_id, link in links:
+            lines.append(
+                f"| {_md(risk_id)} | {_md(link.tool)} | {_md(link.static.label)} | "
+                f"{_md(link.probe.label)} |"
+            )
     lines += ["", f"Stamp: `{report.stamp.digest}` (unsigned)", ""]
     out = "\n".join(lines)
     backstop(out)

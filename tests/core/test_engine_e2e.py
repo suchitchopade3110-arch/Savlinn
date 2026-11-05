@@ -71,7 +71,7 @@ def test_report_renders_engine_evidence_and_scan_still_exits_3(tmp_path: Path) -
     out = tmp_path / "evidence.json"
     repo = make_repo(tmp_path, FIXTURE)
     env = dict(os.environ, SOURCE_DATE_EPOCH="1700000000", SVALINN_TOOLS_BIN=str(TOOLS_BIN))
-    done = subprocess.run(  # noqa: S603
+    done = subprocess.run(
         [sys.executable, "-m", "svalinn.engine", "scan", str(repo), "--out", str(out), "--commit", COMMIT, "--no-tools"],
         capture_output=True, text=True, env=env, check=False,
     )  # fmt: skip
@@ -98,7 +98,7 @@ def test_report_renders_engine_evidence_and_scan_still_exits_3(tmp_path: Path) -
 def test_engine_cli_exit_codes(tmp_path: Path) -> None:
     repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
     out = tmp_path / "e.json"
-    run = lambda *a: subprocess.run(  # noqa: E731, S603
+    run = lambda *a: subprocess.run(  # noqa: E731
         [sys.executable, "-m", "svalinn.engine", "scan", *a],
         capture_output=True,
         text=True,
@@ -120,7 +120,7 @@ def test_an_incomplete_scan_exits_3_and_still_writes_evidence(tmp_path: Path) ->
     with (repo / "huge.py").open("wb") as handle:
         handle.truncate(3 * 1024 * 1024)  # over the per-file cap
     out = tmp_path / "e.json"
-    done = subprocess.run(  # noqa: S603
+    done = subprocess.run(
         [sys.executable, "-m", "svalinn.engine", "scan", str(repo), "--out", str(out), "--commit", COMMIT, "--no-tools"],
         capture_output=True, text=True, check=False,
     )  # fmt: skip
@@ -146,7 +146,7 @@ def test_the_head_commit_is_read_without_running_git(tmp_path: Path) -> None:
 def test_out_that_is_a_directory_is_a_usage_error_not_a_crash(tmp_path: Path) -> None:
     repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
     (tmp_path / "outdir").mkdir()
-    done = subprocess.run(  # noqa: S603
+    done = subprocess.run(
         [sys.executable, "-m", "svalinn.engine", "scan", str(repo), "--out", str(tmp_path / "outdir"), "--commit", COMMIT, "--no-tools"],
         capture_output=True, text=True, check=False,
     )  # fmt: skip

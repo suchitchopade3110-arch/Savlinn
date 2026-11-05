@@ -50,6 +50,8 @@ class Corpus:
         default_factory=dict
     )  # name -> (file, version)
     long_lines: list[str] = field(default_factory=list)
+    #: bytes of Python / structured files read against the engine's total budgets (M3.9)
+    budget_use: dict[str, int] = field(default_factory=dict)
 
     def in_test_dir(self, path: str) -> bool:
         return any(part.lower() in TEST_DIRS for part in path.split("/")[:-1])

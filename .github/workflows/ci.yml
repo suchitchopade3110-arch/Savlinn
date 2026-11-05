@@ -113,3 +113,44 @@ jobs:
           python-version: "3.12"
       - run: make install
       - run: make bench
+
+  image:
+    # M3-B (F1-F4, F8, F9-light): build the scanner image, then run the hardening and egress
+    # tests, the container-boundary and end-to-end scan tests, the policy checks and the light
+    # benchmark. Docker is on the runner; strace is installed for the traced-egress test
+    # (a documentation-address connect is its positive control). Nothing is pushed anywhere.
+    name: scanner image (make image-test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: make install
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends strace
+      - run: make image
+      - run: make image-test
+      - run: make policy-check
+      - run: make bench-static-light
+
+  bench-static:
+    # M3-B / F9 (N5, M3.9): the ~100 kLOC speed target and the budget runs on the runner's cores.
+    # Pinned public repositories are fetched at exact commits; the table goes to the job summary.
+    name: static-scan benchmark (make bench-static)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: make install
+      - run: make bench-static
+      - name: results to the job summary
+        if: always()
+        run: cat docs/peakskill/facts/M3-bench-static.md >> "$GITHUB_STEP_SUMMARY"

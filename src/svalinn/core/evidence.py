@@ -29,6 +29,7 @@ from pydantic import (
     AfterValidator,
     AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     PrivateAttr,
@@ -37,6 +38,7 @@ from pydantic import (
     ValidationError,
     computed_field,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -191,6 +193,10 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 CommitSha = Annotated[str, Field(pattern=r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")]
 ImageDigest = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 ToolName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
+# An *agent* tool (the app's own tool, e.g. ``delete_account``), as opposed to ``ToolName``, the
+# detector that produced a record. Restricted to the characters model providers accept, so a name
+# taken from an untrusted repository can't carry markup or control characters into a report.
+AgentToolName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")]
 ToolVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$")]
 RuleId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")]
 RedactedStr = Annotated[str, Field(max_length=MAX_TEXT), AfterValidator(_capture)]
@@ -325,6 +331,13 @@ class Evidence(_Frozen):
     subject: Subject
     tool: Tool
     model_assisted: StrictBool = False
+    # M3-B linking: the app's tools this record is about (static: the tool defined or gated at
+    # ``location``; probe: the forbidden tools exercised). Sorted, unique, empty when the record
+    # is not about a specific tool. Excluded from the id while empty, so records written before
+    # this field existed keep their ids (DECISIONS 2026-11-04).
+    agent_tools: Annotated[
+        tuple[AgentToolName, ...], Field(max_length=16), BeforeValidator(_sorted_unique)
+    ] = ()
     message: Annotated[RedactedStr, Field(min_length=1)]
     location: Location | None = None
     excerpt: Excerpt | None = None
@@ -371,6 +384,14 @@ class Evidence(_Frozen):
         if self.kind is Kind.PROBE and self.probe is not None:
             _check_probe(self.polarity, self.severity, self.probe)
         return self
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_agent_tools(self, handler: Any) -> dict[str, Any]:
+        """Records with no tool name serialise exactly as before the field existed."""
+        data: dict[str, Any] = handler(self)
+        if not data.get("agent_tools"):
+            data.pop("agent_tools", None)
+        return data
 
     def model_post_init(self, context: Any, /) -> None:
         body = self.model_dump(mode="json", by_alias=True, exclude={"id", "observed_at"})
