@@ -101,7 +101,7 @@ def probe_output(name: str) -> dict:  # type: ignore[type-arg]
 def test_docker_inspect_of_a_running_scan(running: container.RunSpec) -> None:
     info = inspect(running.name)
     host = info["HostConfig"]
-    assert info["Config"]["User"] == container.CONTAINER_USER  # non-root, fixed id
+    assert info["Config"]["User"] == running.user  # non-root: the invoking user, or 65532 for root
     assert not info["Config"]["User"].startswith("0")
     assert host["ReadonlyRootfs"] is True
     assert host["NetworkMode"] == "none"

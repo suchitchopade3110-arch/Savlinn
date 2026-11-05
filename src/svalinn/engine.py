@@ -121,6 +121,9 @@ class Budgets:
 
     max_python_bytes: int = 16 * 1024 * 1024  # an AST is ~250x the source: bound the total
     max_structured_bytes: int = 32 * 1024 * 1024  # YAML / JSON / TOML parsed in total
+    #: Raw notebook JSON held in memory in total (only the code cells count against the Python
+    #: budget; this bounds the rest so many large notebooks can't exhaust memory)
+    max_notebook_bytes: int = 128 * 1024 * 1024
     deadline_s: float = 1800.0
 
 
@@ -179,7 +182,7 @@ def _build_corpus(
             raise ReadError("not a listed file")
         return read_file(root, entry, DEFAULT_LIMITS.max_file_bytes)
 
-    python_bytes = structured_bytes = 0
+    python_bytes = structured_bytes = notebook_bytes = 0
     budget_marked: set[str] = set()
 
     def over(kind: str, detail: str) -> None:
@@ -206,7 +209,7 @@ def _build_corpus(
             continue
         is_script = not suffix and _is_python_script(data)
         is_python = suffix in (".py", ".pyi", ".pyw") or is_script
-        if is_python or suffix == ".ipynb":
+        if is_python:
             python_bytes += len(data)
             if python_bytes > budgets.max_python_bytes:
                 over(
@@ -230,9 +233,29 @@ def _build_corpus(
                 corpus.py[entry.path] = PySource(entry.path, text, text.split("\n"), tree)
                 corpus.texts[entry.path] = TextFile(entry.path, text, text.split("\n"))
             elif suffix == ".ipynb":
+                notebook_bytes += len(data)
+                if notebook_bytes > budgets.max_notebook_bytes:
+                    over(
+                        "notebook",
+                        f"more than {budgets.max_notebook_bytes} bytes of notebook files: "
+                        "the rest was not parsed",
+                    )
+                    corpus.unparsed_python.append(entry.path)
+                    continue
                 raw = _decode(data)
                 corpus.texts[entry.path] = TextFile(entry.path, raw, raw.split("\n"))
                 text, bad_cells = notebook_python(load_notebook(data, what=escape(entry.path)))
+                # only the extracted code-cell text counts against the Python budget, not the
+                # notebook's JSON (outputs and images can be megabytes of non-code)
+                python_bytes += len(text.encode("utf-8", "replace"))
+                if python_bytes > budgets.max_python_bytes:
+                    over(
+                        "python",
+                        f"more than {budgets.max_python_bytes} bytes of Python source: "
+                        "the rest was not parsed",
+                    )
+                    corpus.unparsed_python.append(entry.path)
+                    continue
                 for index in bad_cells:
                     corpus.unparsed_python.append(f"{entry.path}#cell{index}")
                 if bad_cells:

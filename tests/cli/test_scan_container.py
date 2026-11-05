@@ -106,7 +106,7 @@ def test_run_args_carry_every_hardening_flag(tmp_path: Path) -> None:
     assert "--read-only" in args
     assert _flag(args, "--cap-drop") == "ALL"
     assert _flag(args, "--security-opt") == "no-new-privileges"
-    assert _flag(args, "--user") == container.CONTAINER_USER
+    assert _flag(args, "--user") == s.user
     assert _flag(args, "--pull") == "never"
     assert _flag(args, "--log-driver") == "none"  # no unbounded daemon-side copy of the output
     assert int(_flag(args, "--pids-limit")) > 0
@@ -509,3 +509,42 @@ def test_a_subdirectory_in_the_output_directory_counts_as_over_the_limit(
     code, output = scan_cli(repo, tmp_path / "out")
     assert code == ExitCode.INCOMPLETE
     assert "into its output directory" in output
+
+
+# ---- the container runs as the invoking user (CI blocker, 2026-11-05) ----------------------
+
+
+def _as_host_user(monkeypatch: pytest.MonkeyPatch, uid: int, gid: int) -> None:
+    monkeypatch.setattr(container.os, "getuid", lambda: uid)
+    monkeypatch.setattr(container.os, "getgid", lambda: gid)
+
+
+@pytest.mark.control("svalinn.container.container_user", disabled=lambda: container.FALLBACK_USER)
+@pytest.mark.parametrize(
+    ("uid", "gid", "expected"),
+    [(1001, 118, "1001:118"), (1000, 0, "1000:1000")],
+)
+def test_the_container_runs_as_the_invoking_user_never_root(
+    monkeypatch: pytest.MonkeyPatch, uid: int, gid: int, expected: str
+) -> None:
+    _as_host_user(monkeypatch, uid, gid)
+    assert container.container_user() == expected
+    assert not container.container_user().startswith("0:")
+
+
+@pytest.mark.parametrize("gid", [0, 5])
+def test_a_root_host_falls_back_to_the_unprivileged_user(
+    monkeypatch: pytest.MonkeyPatch, gid: int
+) -> None:
+    _as_host_user(monkeypatch, 0, gid)
+    assert container.container_user() == "65532:65532"
+
+
+@pytest.mark.control("svalinn.container.container_user", disabled=lambda: container.FALLBACK_USER)
+def test_the_scan_passes_the_invoking_users_uid_and_gid(
+    fake: Path, tmp_path: Path, repo: Path, good_evidence: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_host_user(monkeypatch, 4242, 4343)
+    scan_cli(repo, tmp_path / "out")
+    run = next(c for c in calls(fake) if c[0] == "run")
+    assert _flag(run, "--user") == "4242:4343"

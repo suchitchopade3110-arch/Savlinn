@@ -5,6 +5,8 @@ run by ``make image-test`` in the CI image job."""
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -80,3 +82,29 @@ def test_real_scan_uses_the_resolved_image_id(tmp_path: Path) -> None:
     assert code in (ExitCode.OK, ExitCode.GATE_FAILED), output
     report = json.loads((out / "report.json").read_text())
     assert report["subject"]["image_digest"] == image_id()
+
+
+@real_docker
+@pytest.mark.skipif(os.geteuid() != 0, reason="needs root to hand a checkout to another uid")
+@pytest.mark.control("svalinn.container.container_user", disabled=lambda: container.FALLBACK_USER)
+def test_a_private_checkout_owned_by_the_invoking_user_is_scanned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression for the GitHub-runner failure: the checkout is 0700 and owned by the invoking
+    (non-root, no passwd entry) user. A container running as a different fixed uid could not read
+    it ("scanned 0 files") or have its output read back; running as the invoking uid:gid can."""
+    uid = gid = 23456
+    repo = write_git_repo(
+        tmp_path,
+        {
+            "app.py": "from transformers import AutoModel\nAutoModel.from_pretrained('x', trust_remote_code=True)\n"
+        },
+    )
+    subprocess.run(["chown", "-R", f"{uid}:{gid}", str(repo)], check=True)
+    subprocess.run(["chmod", "-R", "go-rwx", str(repo)], check=True)
+    monkeypatch.setattr(container.os, "getuid", lambda: uid)
+    monkeypatch.setattr(container.os, "getgid", lambda: gid)
+    outcome = container.scan_in_container(repo)
+    assert outcome.failure is None, outcome.failure
+    assert outcome.evidence is not None
+    assert any(r.tool.rule_id == "S2" for r in outcome.evidence.records)

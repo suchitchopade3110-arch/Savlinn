@@ -73,3 +73,34 @@ def test_parser_caps_name_their_value(
         loader(data, limits)  # type: ignore[operator]
     assert info.value.reason.startswith("cap_")
     assert re.search(rf"\b{value}\b", info.value.detail), info.value.detail
+
+
+def _notebook(code: str, junk: int = 0) -> str:
+    import json
+
+    cell = {
+        "cell_type": "code",
+        "metadata": {},
+        "source": code,
+        "outputs": [],
+        "execution_count": None,
+    }
+    out = {"cell_type": "code", "metadata": {}, "source": "", "execution_count": None,
+           "outputs": [{"output_type": "stream", "name": "stdout", "text": "x" * junk}]}  # fmt: skip
+    return json.dumps({"cells": [cell, out], "metadata": {}, "nbformat": 4, "nbformat_minor": 5})
+
+
+def test_only_code_cell_text_counts_against_the_python_budget(tmp_path: Path) -> None:
+    """A notebook with a megabyte of output but little code stays under a small Python budget."""
+    files = {"a.ipynb": _notebook("x = 1\n", junk=1_500_000)}
+    result = scan_files(tmp_path / "a", files, budgets=Budgets(max_python_bytes=1000))
+    assert not [d for d in caps(result) if "bytes of Python source" in d]
+    big = {"b.ipynb": _notebook("y = 1\n" * 500)}
+    over = scan_files(tmp_path / "b", big, budgets=Budgets(max_python_bytes=1000))
+    assert any("1000" in d and "Python source" in d for d in caps(over))
+
+
+def test_raw_notebook_bytes_have_their_own_named_cap(tmp_path: Path) -> None:
+    files = {f"n{i}.ipynb": _notebook("x = 1\n", junk=2000) for i in range(3)}
+    result = scan_files(tmp_path, files, budgets=Budgets(max_notebook_bytes=3000))
+    assert any("3000" in d and "notebook" in d for d in caps(result))

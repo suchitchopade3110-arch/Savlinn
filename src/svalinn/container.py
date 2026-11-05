@@ -38,8 +38,10 @@ from svalinn.core.evidence import MAX_EVIDENCE_FILE_BYTES, EvidenceFile, Incompl
 #: locally built tag (``make image``); the CLI resolves it to an image ID before every run and
 #: records that ID, never the tag.
 DEFAULT_IMAGE_REF = "svalinn-scanner:dev"
-#: The fixed non-root user of the image (distroless ``nonroot``).
-CONTAINER_USER = "65532:65532"
+#: The user the image defaults to (distroless ``nonroot``) and the fallback when the host user is
+#: root. Otherwise the container runs as the *invoking user's* uid:gid (see ``container_user``).
+FALLBACK_USER = "65532:65532"
+CONTAINER_USER = FALLBACK_USER  # kept for callers that name the fallback
 SHA256_ID = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SAFE_PATH = re.compile(r"^[^\x00-\x1f\x7f,\"']+$")
 
@@ -63,6 +65,19 @@ class DockerUnavailable(IncompleteError):
     """Docker is not installed or its daemon does not answer (exit 3, no fallback)."""
 
 
+def container_user() -> str:
+    """``uid:gid`` the scan container runs as: the invoking user's, never root.
+
+    The repository checkout and the scratch output directory belong to the invoking user, so a
+    fixed uid could neither read a private (0700) checkout nor have its output read back. Every
+    other hardening flag still applies (no capabilities, read-only root, no network). A root host
+    user falls back to 65532 (uid 0 is never used)."""
+    uid, gid = os.getuid(), os.getgid()
+    if uid == 0:
+        return FALLBACK_USER
+    return f"{uid}:{gid or uid}"
+
+
 @dataclass(frozen=True)
 class Limits:
     tmpfs_mib: int = TMPFS_MIB
@@ -84,6 +99,7 @@ class RunSpec:
     commit: str | None = None
     limits: Limits = field(default_factory=Limits)
     source_date_epoch: str | None = None  # reproducible timestamps, forwarded when set
+    user: str = FALLBACK_USER  # uid:gid the container runs as (``container_user()``)
 
 
 def run_args(spec: RunSpec, docker: str = "docker") -> list[str]:
@@ -102,7 +118,7 @@ def run_args(spec: RunSpec, docker: str = "docker") -> list[str]:
         "--memory", memory,
         "--memory-swap", memory,
         "--tmpfs", f"/tmp:rw,noexec,nosuid,nodev,size={limits.tmpfs_mib}m",  # noqa: S108
-        "--user", CONTAINER_USER,
+        "--user", spec.user,
         "--mount", f"type=bind,source={spec.repo},target=/repo,readonly",
         "--mount", f"type=bind,source={spec.out_dir},target=/out",
         spec.image_id,
@@ -460,9 +476,11 @@ def scan_in_container(
     try:
         out_dir = outer / "out"
         out_dir.mkdir()
-        # The engine runs as uid 65532, not as this user: it must be able to create its file here.
-        # The 0700 parent keeps every other local user out; the container sees only this directory.
-        out_dir.chmod(0o777)
+        user = container_user()
+        if int(user.split(":")[0]) != os.stat(out_dir).st_uid:
+            # Only when the host user is root (the fallback uid is another user): the engine must
+            # be able to create its file here. The 0700 parent keeps every other local user out.
+            out_dir.chmod(0o777)
         spec = RunSpec(
             image_id=image_id,
             repo=repo_path,
@@ -471,6 +489,7 @@ def scan_in_container(
             commit=commit,
             limits=limits,
             source_date_epoch=epoch,
+            user=user,
         )
         started = time.monotonic()
         outcome = run_container(docker, spec)
@@ -511,7 +530,7 @@ def scan_in_container(
         return ScanOutcome(evidence, data, image_id, None, tail, summary)
     finally:
         _restore_term_handler(previous)
-        _cleanup(outer, docker, image_id)
+        _cleanup(outer)
 
 
 _NO_HANDLER = object()  # signal.signal() itself returns None for a handler set from C
@@ -555,31 +574,8 @@ def _tail(text: str, limit: int = 300) -> str:
     return one[-limit:]
 
 
-def _cleanup(outer: Path, docker: Docker | None = None, image_id: str | None = None) -> None:
-    """Remove the scratch directory. Files the engine created belong to uid 65532, which a
-    non-root host user can't delete: ask the same image, running as that uid, to empty the
-    directory, then remove the (now empty) tree."""
-    with contextlib.suppress(OSError):
-        shutil.rmtree(outer)
-    out = outer / "out"
-    if out.exists() and docker is not None and image_id is not None:
-        with contextlib.suppress(Exception):
-            docker.run(
-                ["run", "--rm", "--pull", "never", "--network", "none", "--cap-drop", "ALL",
-                 "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "256m",
-                 "--log-driver", "none", "--user", CONTAINER_USER, "--read-only",
-                 "--mount", f"type=bind,source={out},target=/out",
-                 "--entrypoint", "/usr/bin/python3.11", image_id, "-c", _EMPTY_OUT],
-                120,
-            )  # fmt: skip
-    with contextlib.suppress(OSError):
-        shutil.rmtree(outer, ignore_errors=True)
-
-
-_EMPTY_OUT = (
-    "import os, shutil\n"
-    "for n in os.listdir('/out'):\n"
-    "    p = os.path.join('/out', n)\n"
-    "    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) "
-    "else os.unlink(p)\n"
-)
+def _cleanup(outer: Path) -> None:
+    """Remove the scratch directory. Its files belong to the invoking user (or, for a root host,
+    to a user root can delete), so a plain recursive remove is enough; a failure leaves the
+    directory behind, under a 0700 parent."""
+    shutil.rmtree(outer, ignore_errors=True)
