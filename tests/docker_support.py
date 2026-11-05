@@ -196,5 +196,5 @@ def run_user_for(out_dir: object) -> str:
 
     user = container.container_user()
     if int(user.split(":")[0]) != os.stat(out_dir).st_uid:  # type: ignore[call-overload]
-        os.chmod(out_dir, 0o777)  # type: ignore[call-overload]
+        os.chmod(out_dir, 0o777)  # type: ignore[call-overload]  # noqa: S103 - root host only
     return user
