@@ -281,7 +281,14 @@ def test_a_label_row_carries_the_answers_the_person_typed(paths: label.Paths) ->
         "yes",
     )
     assert a["round"] == "round1" and a["timestamp_utc"] == T0.isoformat(timespec="seconds")
-    assert a["rubric_version"] == "draft-1" and len(a["tool_sha"]) == 12
+    # The row records whatever version the rubric file carries (draft-1 before Suchit's approval).
+    rubric_text = (ROOT / "eval" / "rubric.yaml").read_text(encoding="utf-8")
+    version = next(
+        line.split(":", 1)[1].split("#", 1)[0].strip()
+        for line in rubric_text.splitlines()
+        if line.startswith("rubric_version:")
+    )
+    assert a["rubric_version"] == version and len(a["tool_sha"]) == 12
 
 
 def test_a_strict_true_positive_needs_every_question_yes(paths: label.Paths) -> None:

@@ -7,7 +7,7 @@
 # strict true positive. The lenient question is always asked.
 # Lenient "acceptable" = lenient answer yes OR strict true positive.
 schema: svalinn.eval-rubric/v1
-rubric_version: draft-1
+rubric_version: approved-1  # approved as drafted by Suchit, 2026-11-05 (Hand-back 1)
 rules:
   S1a:
     title: "MCP server launch spec that is not pinned"
