@@ -262,3 +262,12 @@ def test_a_dangerous_call_in_a_class_body_is_not_skipped(tmp_path: Path) -> None
     )
     got = sc2(scan_files(tmp_path, {"tools.py": source}))
     assert got["run_shell"].polarity.value == "CONTROL_ABSENT"
+
+
+def test_a_with_block_whose_context_manager_is_the_gate_counts(tmp_path: Path) -> None:
+    source = (
+        "from langchain_core.tools import tool\n\n\n@tool\ndef run_shell(cmd: str) -> str:\n"
+        "    with require_approval(cmd):\n        return eval(cmd)\n"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_DETECTED"

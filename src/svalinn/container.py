@@ -582,8 +582,12 @@ def _cleanup(outer: Path) -> None:
     with contextlib.suppress(OSError, NotImplementedError):
         for _root, dirs, _files, fd in os.fwalk(outer, follow_symlinks=False):
             for name in dirs:
+                # open without following a symlink, then chmod the descriptor: no window between
+                # a check and the change in which the name could be swapped for a symlink
                 with contextlib.suppress(OSError):
-                    info = os.stat(name, dir_fd=fd, follow_symlinks=False)
-                    if stat.S_ISDIR(info.st_mode):  # fwalk also lists symlinks to directories
-                        os.chmod(name, 0o700, dir_fd=fd)
+                    child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                    try:
+                        os.fchmod(child, 0o700)
+                    finally:
+                        os.close(child)
     shutil.rmtree(outer, ignore_errors=True)

@@ -364,6 +364,12 @@ def _gate_before_danger(
                 return False
             if any(_is_gate_call(c, table, wrapped) for c in test_calls):
                 return True
+        if isinstance(stmt, (ast.With, ast.AsyncWith)) and any(
+            _is_gate_call(c, table, wrapped)
+            for item in stmt.items
+            for c in _always_runs(item.context_expr)
+        ):
+            return True  # ``with gate(): ...``: the gate is entered before the body runs
         if any(_dangerous(c, table) for c in _calls(stmt, into_defs=True)):
             return False
         if isinstance(stmt, ast.ClassDef):

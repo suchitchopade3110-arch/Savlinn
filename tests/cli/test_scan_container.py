@@ -573,3 +573,18 @@ def test_cleanup_survives_a_symlink_to_a_directory_in_the_scratch_output(tmp_pat
     assert not outer.exists()
     assert target.exists()
     assert oct(target.stat().st_mode & 0o777) == "0o755"  # the link's target was not touched
+
+
+def test_cleanup_does_not_chmod_through_a_symlink_swapped_in_for_a_directory(
+    tmp_path: Path,
+) -> None:
+    """The chmod is done on a descriptor opened with O_NOFOLLOW, so a symlink in place of a
+    directory is never followed (and the link's target keeps its mode)."""
+    outer = tmp_path / "svalinn-scan-z"
+    (outer / "out").mkdir(parents=True)
+    target = tmp_path / "outside"
+    target.mkdir()
+    target.chmod(0o555)
+    (outer / "out" / "d").symlink_to(target)
+    container._cleanup(outer)
+    assert oct(target.stat().st_mode & 0o777) == "0o555"

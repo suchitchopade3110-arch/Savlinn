@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M3-B linking + image** (`goals/M3B-linking-and-image.md`, built on `claude/laughing-dijkstra-jdktsy`, draft PR #7) · Pass: 1 · M3-B built; independent design and security reviews done with fixes (re-check of the fix commits pending) · Last verified commit: M3-A merged in PR #6 (`a9222b7`); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1179 passed, 10 skipped), `make meta` (307) and `make bench` (BENCH OK) on it, 2026-11-04
+- Current milestone: **M3-B linking + image** (`goals/M3B-linking-and-image.md`, built on `claude/laughing-dijkstra-jdktsy`, draft PR #7) · Pass: 2 · M3-B built, reviewed and green in CI · Last verified commit: M3-A merged in PR #6 (`a9222b7`); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1179 passed, 10 skipped), `make meta` (307) and `make bench` (BENCH OK) on it, 2026-11-04
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
@@ -195,5 +195,5 @@ Single builder: sequential. M4.1 pre-registration can start during M3. Owned pat
 | F8 policy | Verified | `make policy-check` passes on the real image; `tests/test_policy_check.py` fails on denylisted, GPL/AGPL, registry-header fixtures, incl. derived real images |
 | F9 speed and budgets | Verified (speed, langchain budgets); budget hit recorded | `facts/M3-bench-static.md`; question for Suchit in DECISIONS |
 | F10 rule misses | Verified | `tests/rules/test_rule_misses.py`, `tests/rules` |
-| F11 meta, CI, packaging | Partially verified | `make meta`, `make image-test` (incl. `--meta`) run locally; CI jobs `image` and `bench-static` added but not yet seen green on GitHub; no new runtime dependency |
-| F12 independent reviews | Partially verified | design and security reviews done; every Critical/High: none; all majors/mediums fixed; **re-check of fix commits not yet done** |
+| F11 meta, CI, packaging | Verified | GitHub CI run 70 (`83598c3`): all 9 jobs green incl. `image` (hardening, traced egress, container and e2e tests, private-checkout test as a non-root runner, `--meta`, policy-check, light bench) and `bench-static`; `make check` on 3.11–3.13, probe jobs on 3.10, `make meta`, `make bench` green; no new runtime dependency |
+| F12 independent reviews | Verified (no open blocker/major/Critical/High; accepted lows listed in DECISIONS) | independent design and security reviews; three independent re-checks (`305eb1e`/`265e962`, `ea353cc`/`c1a118e`, `95a3b6d`) with every finding fixed or documented; the last small fix commit (descriptor chmod, `with` gate) is covered by tests but not independently re-read |
