@@ -232,3 +232,33 @@ def test_a_gate_in_a_nested_function_that_is_never_called_does_not_count(tmp_pat
     )
     got = sc2(scan_files(tmp_path, {"tools.py": source}))
     assert got["run_shell"].polarity.value == "CONTROL_ABSENT"
+
+
+@pytest.mark.parametrize(
+    "test",
+    [
+        "eval(cmd) and interrupt('ok?')",  # the dangerous call runs first
+        "flag or interrupt('ok?')",  # the gate is skipped when flag is true
+        "(interrupt('ok?') if flag else True)",  # only one branch gates
+    ],
+)
+def test_short_circuited_or_late_gates_in_an_if_test_do_not_count(
+    tmp_path: Path, test: str
+) -> None:
+    source = (
+        "from langchain_core.tools import tool\nfrom langgraph.types import interrupt\n\n\n"
+        f"@tool\ndef run_shell(cmd: str, flag: bool = False) -> str:\n    if {test}:\n"
+        "        return eval(cmd)\n    return 'no'\n"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_ABSENT"
+
+
+def test_a_dangerous_call_in_a_class_body_is_not_skipped(tmp_path: Path) -> None:
+    source = (
+        "from langchain_core.tools import tool\nfrom langgraph.types import interrupt\n\n\n"
+        "@tool\ndef run_shell(cmd: str) -> str:\n    class _:\n        y = eval(cmd)\n"
+        "    interrupt('ok?')\n    return 'x'\n"
+    )
+    got = sc2(scan_files(tmp_path, {"tools.py": source}))
+    assert got["run_shell"].polarity.value == "CONTROL_ABSENT"

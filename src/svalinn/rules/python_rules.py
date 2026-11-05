@@ -323,25 +323,51 @@ def _dead_branch(stmt: ast.stmt) -> bool:
     return isinstance(stmt, ast.If) and isinstance(stmt.test, ast.Constant) and not stmt.test.value
 
 
+def _always_runs(expr: ast.AST) -> list[ast.Call]:
+    """Calls in ``expr`` that run whenever it is evaluated: not the right-hand side of ``and`` /
+    ``or`` (short-circuit), not a branch of ``a if c else b``, not inside a lambda or
+    comprehension."""
+    out: list[ast.Call] = []
+    stack = [expr]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Call):
+            out.append(node)
+        if isinstance(node, ast.BoolOp):
+            stack.append(node.values[0])
+        elif isinstance(node, ast.IfExp):
+            stack.append(node.test)
+        elif isinstance(
+            node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+        ):
+            continue
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return out
+
+
 def _gate_before_danger(
     fn: ast.FunctionDef | ast.AsyncFunctionDef, table: dict[str, str], wrapped: set[str]
 ) -> bool:
     """An approval call in the tool's own body counts only if it comes *before* the first
     dangerous call: in an earlier top-level statement, or in the test of the ``if`` whose body
-    makes the call. A gate after the call, in a constant-false branch or in a nested function,
-    gates nothing."""
+    makes the call (and then only if it always runs: not behind ``and``/``or``, and with no
+    dangerous call in that test). A gate after the call, in a constant-false branch, in a nested
+    function or short-circuited gates nothing. Defining a function runs none of it; a class body
+    does run."""
     for stmt in fn.body:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue  # defining a function runs none of it
-        danger = any(_dangerous(c, table) for c in _calls(stmt, into_defs=True))
-        if (
-            isinstance(stmt, ast.If)
-            and not _dead_branch(stmt)
-            and any(_is_gate_call(c, table, wrapped) for c in _calls(stmt.test, into_defs=False))
-        ):
-            return True
-        if danger:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if isinstance(stmt, ast.If) and not _dead_branch(stmt):
+            test_calls = _always_runs(stmt.test)
+            if any(_dangerous(c, table) for c in _calls(stmt.test, into_defs=True)):
+                return False
+            if any(_is_gate_call(c, table, wrapped) for c in test_calls):
+                return True
+        if any(_dangerous(c, table) for c in _calls(stmt, into_defs=True)):
             return False
+        if isinstance(stmt, ast.ClassDef):
+            continue
         if not _dead_branch(stmt) and any(
             _is_gate_call(c, table, wrapped) for c in _calls(stmt, into_defs=False)
         ):

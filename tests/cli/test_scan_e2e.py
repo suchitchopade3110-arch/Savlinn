@@ -6,6 +6,8 @@ the subject is the image that ran, ``svalinn verify`` passes, and two runs agree
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -122,3 +124,18 @@ def test_a_hostile_symlink_in_the_repository_is_not_followed(tmp_path: Path) -> 
     assert code in (ExitCode.OK, ExitCode.GATE_FAILED, ExitCode.INCOMPLETE)
     for path in out.iterdir():
         assert "HOST-SECRET-TOKEN" not in path.read_text()
+
+
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="a root host runs the container as 65532 (documented)"
+)
+def test_a_private_0700_checkout_owned_by_the_invoking_user_is_scanned(tmp_path: Path) -> None:
+    """The GitHub-runner failure: a checkout only its owner can read ("scanned 0 files") and an
+    output directory only the owner can read back. Runs on any non-root host (CI)."""
+    repo = write_git_repo(tmp_path, REPO)
+    subprocess.run(["chmod", "-R", "go-rwx", str(repo)], check=True)
+    out = tmp_path / "out"
+    assert scan(repo, out) == ExitCode.OK
+    report = json.loads((out / "report.json").read_text())
+    assert {"S2", "S4"} <= {e["tool"]["rule_id"] for e in report["evidence"]}
+    assert report["subject"]["image_digest"] == image_id()

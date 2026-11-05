@@ -185,3 +185,16 @@ def unhardened_args(spec: object, docker: str = "docker") -> list[str]:
         "--mount", f"type=bind,source={spec.out_dir},target=/out",  # type: ignore[attr-defined]
         spec.image_id, "--image-digest", spec.image_id,  # type: ignore[attr-defined]
     ]  # fmt: skip
+
+
+def run_user_for(out_dir: object) -> str:
+    """The user ``svalinn scan`` would run the container as, with ``out_dir`` made writable for it
+    the way ``scan_in_container`` does (mode 0777 only when the host user is root)."""
+    import os
+
+    from svalinn import container
+
+    user = container.container_user()
+    if int(user.split(":")[0]) != os.stat(out_dir).st_uid:  # type: ignore[call-overload]
+        os.chmod(out_dir, 0o777)  # type: ignore[call-overload]
+    return user

@@ -575,7 +575,15 @@ def _tail(text: str, limit: int = 300) -> str:
 
 
 def _cleanup(outer: Path) -> None:
-    """Remove the scratch directory. Its files belong to the invoking user (or, for a root host,
-    to a user root can delete), so a plain recursive remove is enough; a failure leaves the
-    directory behind, under a 0700 parent."""
+    """Remove the scratch directory. The engine runs as the invoking user, so it can leave
+    directories this user can't enter (mode 000): make every directory enterable first, walking by
+    file descriptor so no symlink is followed, then remove the tree. A failure leaves the
+    directory behind under a 0700 parent."""
+    with contextlib.suppress(OSError, NotImplementedError):
+        for _root, dirs, _files, fd in os.fwalk(outer, follow_symlinks=False):
+            for name in dirs:
+                with contextlib.suppress(OSError):
+                    info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):  # fwalk also lists symlinks to directories
+                        os.chmod(name, 0o700, dir_fd=fd)
     shutil.rmtree(outer, ignore_errors=True)

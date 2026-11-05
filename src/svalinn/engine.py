@@ -123,7 +123,7 @@ class Budgets:
     max_structured_bytes: int = 32 * 1024 * 1024  # YAML / JSON / TOML parsed in total
     #: Raw notebook JSON held in memory in total (only the code cells count against the Python
     #: budget; this bounds the rest so many large notebooks can't exhaust memory)
-    max_notebook_bytes: int = 128 * 1024 * 1024
+    max_notebook_bytes: int = 48 * 1024 * 1024
     deadline_s: float = 1800.0
 
 

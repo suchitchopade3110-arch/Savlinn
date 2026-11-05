@@ -548,3 +548,28 @@ def test_the_scan_passes_the_invoking_users_uid_and_gid(
     scan_cli(repo, tmp_path / "out")
     run = next(c for c in calls(fake) if c[0] == "run")
     assert _flag(run, "--user") == "4242:4343"
+
+
+def test_cleanup_removes_directories_the_engine_made_unenterable(tmp_path: Path) -> None:
+    """The engine shares the host uid, so it can leave a mode-000 directory with a file in it."""
+    outer = tmp_path / "svalinn-scan-x"
+    hostile = outer / "out" / "d"
+    hostile.mkdir(parents=True)
+    (hostile / "f").write_text("x")
+    hostile.chmod(0)
+    container._cleanup(outer)
+    assert not outer.exists()
+
+
+def test_cleanup_survives_a_symlink_to_a_directory_in_the_scratch_output(tmp_path: Path) -> None:
+    outer = tmp_path / "svalinn-scan-y"
+    (outer / "out").mkdir(parents=True)
+    (outer / "out" / "link").symlink_to("/etc")
+    target = tmp_path / "keep"
+    target.mkdir()
+    target.chmod(0o755)
+    (outer / "out" / "link2").symlink_to(target)
+    container._cleanup(outer)
+    assert not outer.exists()
+    assert target.exists()
+    assert oct(target.stat().st_mode & 0o777) == "0o755"  # the link's target was not touched

@@ -24,7 +24,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from docker_support import detached_args, docker_ready, image_id, write_git_repo
+from docker_support import detached_args, docker_ready, image_id, run_user_for, write_git_repo
 
 from svalinn import container
 from svalinn.core.evidence import EvidenceFile
@@ -84,13 +84,13 @@ def traced(tmp_path: Path, code: str) -> tuple[list[str], Path]:
     repo = write_git_repo(tmp_path, REPO)
     out = tmp_path / "out"
     out.mkdir()
-    out.chmod(0o777)
     ident = image_id()
     spec = container.RunSpec(
         image_id=ident,
         repo=repo,
         out_dir=container.check_path(out, "out"),
         name=f"svalinn-egress-{uuid.uuid4().hex[:8]}",
+        user=run_user_for(out),
     )
     args = detached_args(container.run_args(spec), ident, ["-c", code, ident], network="bridge")
     started = subprocess.run(args, capture_output=True, text=True, check=False)

@@ -12,7 +12,14 @@ import uuid
 from pathlib import Path
 
 import pytest
-from docker_support import detached_args, docker_ready, image_id, unhardened_args, write_git_repo
+from docker_support import (
+    detached_args,
+    docker_ready,
+    image_id,
+    run_user_for,
+    unhardened_args,
+    write_git_repo,
+)
 
 from svalinn import container
 
@@ -55,13 +62,13 @@ def running(tmp_path: Path):  # type: ignore[no-untyped-def]
     repo = write_git_repo(tmp_path, {"a.py": "x = 1\n"})
     out = tmp_path / "out"
     out.mkdir()
-    out.chmod(0o777)
     ident = image_id()
     spec = container.RunSpec(
         image_id=ident,
         repo=repo,
         out_dir=container.check_path(out, "out"),
         name=f"svalinn-scan-test-{uuid.uuid4().hex[:8]}",
+        user=run_user_for(out),
     )
     args = detached_args(
         container.run_args(spec),
