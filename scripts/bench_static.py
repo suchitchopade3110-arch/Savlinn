@@ -315,15 +315,24 @@ def render(results: list[Result], mach: dict[str, str]) -> str:
                     f"{r.failure or other[0][2][:100]})"
                 )
                 continue
-            out.append(
-                f"- M3.9 budgets: {r.repo.name}: "
-                + (
-                    "**a budget was hit; recorded as a question for Suchit** (see Markers)"
-                    if hit
-                    else f"under the {PYTHON_BUDGET // MIB} MiB Python budget and the "
-                    f"{RLIMIT_AS // MIB // 1024} GiB `RLIMIT_AS` (no cap marker, no memory failure)"
+            python_hit = [m for m in hit if "bytes of Python source" in m[2]]
+            other_caps = [m for m in hit if m not in python_hit]
+            if python_hit:
+                verdict = (
+                    f"**the {PYTHON_BUDGET // MIB} MiB Python budget was hit; recorded as a question "
+                    "for Suchit** (see Markers)"
                 )
-            )
+            else:
+                verdict = (
+                    f"under the {PYTHON_BUDGET // MIB} MiB Python budget and the "
+                    f"{RLIMIT_AS // MIB // 1024} GiB `RLIMIT_AS` (no memory failure)"
+                )
+            if other_caps:
+                verdict += (
+                    f"; {len(other_caps)} per-file cap marker(s) (files over the walker's size cap) "
+                    "are listed under Markers"
+                )
+            out.append(f"- M3.9 budgets: {r.repo.name}: {verdict}")
     out += ["", "## Markers (every cap-hit INCOMPLETE marker names its cap and value)", ""]
     any_marker = False
     for r in results:
