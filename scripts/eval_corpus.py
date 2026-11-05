@@ -146,7 +146,7 @@ def gh_api(args: list[str], *, retries: int = 6) -> Any:
         if done.returncode == 0:
             return json.loads(done.stdout)
         last = (done.stderr or done.stdout)[:300]
-        if "404" in last or "Not Found" in last:
+        if "404" in last or "Not Found" in last or "HTTP 422" in last:
             raise LookupError(last)
         if "not enabled for this session" in last:
             raise RuntimeError(f"gh api {' '.join(args)}: {last}")
@@ -281,6 +281,9 @@ def walk(
                 record["result"] = "excluded: recorded repository (renamed)"
             elif meta["full_name"].lower() in taken or meta["id"] in taken:
                 record["result"] = "skipped: already in an earlier pool"
+            elif meta.get("unavailable"):
+                record["result"] = "rejected: metadata unavailable"
+                record["meta"] = meta
             else:
                 reason = reject_reason(meta)
                 record["result"] = f"rejected: {reason}" if reason else "accepted"
@@ -390,7 +393,7 @@ def cmd_collect() -> int:
             entry["id"] = meta["id"]
             entry["current_name"] = meta["full_name"]
         except LookupError:
-            entry["note"] = "not found on GitHub at collection time (excluded by name only)"
+            entry["note"] = "no metadata from repository search (404 or 422): excluded by name only"
         snapshot["exclusions"].append(entry)
     print(f"exclusions: {len(recorded)} recorded repositories", flush=True)
     for pool in POOL_ORDER:
@@ -410,7 +413,10 @@ def cmd_collect() -> int:
     def meta_for(name: str) -> dict[str, Any]:
         key = name.lower()
         if key not in cache:
-            cache[key] = metadata(name)
+            try:
+                cache[key] = metadata(name)
+            except LookupError:  # repository search refused it (404 or 422): rejected, recorded
+                cache[key] = {"unavailable": True, "full_name": name, "id": -1}
         return dict(cache[key])
 
     taken: set[Any] = set()

@@ -97,6 +97,12 @@ def sanitize(text: str) -> str:
     return _UNSAFE.sub(visible, text)
 
 
+def require_interactive(session: Session) -> None:
+    """Labels are typed by a person: refuse piped or scripted input (there is no import mode)."""
+    if not session.is_tty():
+        raise LabelError("labels are typed by a person: this tool refuses piped or scripted input")
+
+
 def check_relabel_allowed(round1_rows: list[dict[str, str]], now: datetime) -> datetime:
     """Refuse a relabel before the last round-1 timestamp + 14 days. Returns that earliest date."""
     if not round1_rows:
@@ -253,6 +259,19 @@ def render_detector_item(item: dict[str, Any], rubric: dict[str, Any], position:
         lines.append(f"  {sanitize(str(hit))[:200]}")
     if not item.get("search_hits"):
         lines.append("  (none)")
+    shown = {
+        "id",
+        "repo",
+        "url",
+        "capability",
+        "evidence_for",
+        "search_hits",
+        "unparsed",
+        "loaders",
+        "sha",
+    }
+    for key in sorted(set(item) - shown):  # nothing else is whitelisted: this prints nothing
+        lines.append(f"{key}: {sanitize(str(item[key]))}")
     lines.append(
         f"paths a parser could not read: {item.get('unparsed', 0)}; dynamic loaders: {item.get('loaders') or 'none'}"
     )
@@ -421,8 +440,7 @@ def status_text(paths: Paths) -> str:
 def run(session: Session, round_name: str) -> int:
     paths = session.paths
     rubric = load_rubric(paths.rubric)
-    if not session.is_tty():
-        raise LabelError("labels are typed by a person: this tool refuses piped or scripted input")
+    require_interactive(session)
     labels = paths.labels
     if round_name == DETECTORS:
         cells = load_jsonl(paths.detector_items, DETECTOR_ITEM_FIELDS)

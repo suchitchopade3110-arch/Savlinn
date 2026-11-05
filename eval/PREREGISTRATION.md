@@ -219,3 +219,10 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
   disabled, private, template, default branch) and the pinned SHA with
   `git ls-remote https://github.com/<owner>/<name>.git refs/heads/<default branch>`. Procedure freeze
   re-committed with the fixed script before `collect` was re-run.
+* **2026-11-05, before any query result was seen (implementation only).** A second dry start of
+  `collect` stopped on two recorded repositories (`anthropics/anthropic-quickstarts`,
+  `vercel/ai-chatbot`) for which repository search answers HTTP 422. Such a lookup is now a
+  non-retried "no metadata": an excluded repository is excluded by name only (its ID cannot be read),
+  and a candidate without metadata is rejected with the reason "metadata unavailable" and recorded in
+  the snapshot. Before re-running, all 19 queries were checked for syntax errors with a one-hit request
+  that read only the status code and `total_count`; no hit was read.
