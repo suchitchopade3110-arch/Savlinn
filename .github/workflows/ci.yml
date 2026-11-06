@@ -155,3 +155,37 @@ jobs:
       - name: results to the job summary
         if: always()
         run: cat docs/peakskill/facts/M3-bench-static.md >> "$GITHUB_STEP_SUMMARY"
+
+  action-selftest:
+    # M5-A / H7: the composite action (`uses: ./`) end to end on a fixture repository inside the
+    # workspace, with the workflow's read-only token. The fixture carries a baseline and a
+    # configuration "planted by the pull request"; the verify step asserts they were ignored (S1,
+    # T12), that SARIF is allowed on a push to the default branch only, and that the first push
+    # writes the baseline. SARIF upload is switched off here because this job has no
+    # `security-events: write`; the action's decision is asserted through its outputs.
+    name: action self-test (uses ./)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the pull request's base commit must be readable
+      - name: Build the fixture repository
+        run: python scripts/action_selftest_fixture.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/selftest-fixture"
+      - name: Run the action on the fixture
+        id: svalinn
+        uses: ./
+        with:
+          path: selftest-fixture
+          upload-sarif: "false"
+      - name: Check what the action did
+        run: python scripts/action_selftest_verify.py
+        env:
+          SELFTEST_EVENT: ${{ github.event_name }}
+          SELFTEST_GATE: ${{ steps.svalinn.outputs.gate }}
+          SELFTEST_BASELINE_SOURCE: ${{ steps.svalinn.outputs.baseline-source }}
+          SELFTEST_UPLOAD_SARIF: ${{ steps.svalinn.outputs.upload-sarif }}
+          SELFTEST_BASELINE_WRITTEN: ${{ steps.svalinn.outputs.baseline-written }}
+          SELFTEST_REPORT_PATH: ${{ steps.svalinn.outputs.report-path }}
+          SELFTEST_SARIF_PATH: ${{ steps.svalinn.outputs.sarif-path }}
