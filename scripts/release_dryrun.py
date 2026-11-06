@@ -181,9 +181,9 @@ def build(out: Path) -> dict[str, list[Path]]:
                 sys.executable,
                 "-m",
                 "build",
-                "--no-isolation",  # hatchling comes from release/requirements.lock, hashed
-                "--sdist",
-                "--wheel",
+                # hatchling comes from release/requirements.lock, hashed; with no --sdist/--wheel
+                # the wheel is built from the sdist, so what ships is what was tested
+                "--no-isolation",
                 "--outdir",
                 str(target),
                 str(where),
