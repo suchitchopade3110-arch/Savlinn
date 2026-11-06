@@ -1,0 +1,1144 @@
+{
+ "collected_utc": "2026-11-05T14:04:53+00:00",
+ "engine": {
+  "commit": "8403e877dd096086c5463093c5552e568283577c",
+  "image_id": "sha256:c2b34ff2df803c1add81d872957decb5c9548f6279d3c7910d123f3d2d5f197a",
+  "resolver_hash": "eb7855adb7d7ced5af900524b6043b4f09c8d1ed812ca826ca10361bac079ced",
+  "rule_pack_digest": "48c1d7740d4997be70be476b80bc1a7644de32ce17d983123d8e9df621389873"
+ },
+ "filters": {
+  "language": "Python",
+  "max_size_kb": 100000,
+  "min_stars": 5,
+  "not_archived": true,
+  "not_disabled": true,
+  "not_fork": true,
+  "not_private": true,
+  "not_template": true
+ },
+ "pool_order": [
+  "S2",
+  "S4",
+  "S1a",
+  "G"
+ ],
+ "pools": {
+  "G": {
+   "candidates": 1362,
+   "draw": [
+    {
+     "id": 1187652783,
+     "name": "KyaniteLabs/kinocut",
+     "position": 1,
+     "sha": "22c3eebff48ee3119c3e11d54125a3bf23d8bacf",
+     "size_kb": 27513,
+     "stars": 247,
+     "url": "https://github.com/KyaniteLabs/kinocut.git"
+    },
+    {
+     "id": 973788136,
+     "name": "taylorwilsdon/google_workspace_mcp",
+     "position": 2,
+     "sha": "aa91bf7573006f0e3ff28f23da0a82edee8c8cbf",
+     "size_kb": 20622,
+     "stars": 3477,
+     "url": "https://github.com/taylorwilsdon/google_workspace_mcp.git"
+    },
+    {
+     "id": 1175588150,
+     "name": "RyanAlberts/best-of-Agent-Harnesses",
+     "position": 3,
+     "sha": "036466ce1d9dd243aec2e231091cc7d9f561e7de",
+     "size_kb": 6844,
+     "stars": 1460,
+     "url": "https://github.com/RyanAlberts/best-of-Agent-Harnesses.git"
+    },
+    {
+     "id": 1329163060,
+     "name": "HarnessRouter/harnessrouter",
+     "position": 4,
+     "sha": "8e1cf1b598a7ea864fda3a5de064b11289b6ac84",
+     "size_kb": 52963,
+     "stars": 4209,
+     "url": "https://github.com/HarnessRouter/harnessrouter.git"
+    },
+    {
+     "id": 1203380576,
+     "name": "416rehman/DeepZero",
+     "position": 5,
+     "sha": "b26865ba5eed25a6eceabb930f04f86bf8243ae3",
+     "size_kb": 7599,
+     "stars": 770,
+     "url": "https://github.com/416rehman/DeepZero.git"
+    },
+    {
+     "id": 1095919974,
+     "name": "tarun7r/deep-research-agent",
+     "position": 6,
+     "sha": "a974b4cd03436d37d459170f2a524dace13d8482",
+     "size_kb": 54028,
+     "stars": 191,
+     "url": "https://github.com/tarun7r/deep-research-agent.git"
+    },
+    {
+     "id": 740001834,
+     "name": "tomasonjo/llm-movieagent",
+     "position": 7,
+     "sha": "71e7fff64d247bc31dac936ee32b51820dc6fa89",
+     "size_kb": 216,
+     "stars": 247,
+     "url": "https://github.com/tomasonjo/llm-movieagent.git"
+    },
+    {
+     "id": 1274547830,
+     "name": "ray-r-ren/agent-apprenticeship",
+     "position": 8,
+     "sha": "cfbd7a384adfb9f70546a01e34cd7f78aedba980",
+     "size_kb": 1217,
+     "stars": 1604,
+     "url": "https://github.com/ray-r-ren/agent-apprenticeship.git"
+    },
+    {
+     "id": 522158088,
+     "name": "zhayujie/CowAgent",
+     "position": 9,
+     "sha": "ee317c4afe048d5c3b42ef9422c6905071f56c68",
+     "size_kb": 22590,
+     "stars": 47803,
+     "url": "https://github.com/zhayujie/CowAgent.git"
+    },
+    {
+     "id": 1129669896,
+     "name": "DiTo97/deepagents-backends",
+     "position": 10,
+     "sha": "be319b5774acbb4f264403ca4c41411bbb5f026d",
+     "size_kb": 559,
+     "stars": 127,
+     "url": "https://github.com/DiTo97/deepagents-backends.git"
+    },
+    {
+     "id": 652545567,
+     "name": "AkshitIreddy/AI-Plays-God-of-War",
+     "position": 11,
+     "sha": "220ed9aeb5e5783edd93fbabc7ab1962bdb505b2",
+     "size_kb": 124,
+     "stars": 41,
+     "url": "https://github.com/AkshitIreddy/AI-Plays-God-of-War.git"
+    },
+    {
+     "id": 1086124473,
+     "name": "TeleAI-UAGI/Awesome-Agent-Memory",
+     "position": 12,
+     "sha": "e57c6eab103e920bedec61081551ed77ce95d68d",
+     "size_kb": 2490,
+     "stars": 707,
+     "url": "https://github.com/TeleAI-UAGI/Awesome-Agent-Memory.git"
+    },
+    {
+     "id": 877000812,
+     "name": "Integuru-AI/Integuru",
+     "position": 13,
+     "sha": "b063940a23deb9ac4d4ca4452731bc479b688f87",
+     "size_kb": 13899,
+     "stars": 4792,
+     "url": "https://github.com/Integuru-AI/Integuru.git"
+    },
+    {
+     "id": 1109762984,
+     "name": "flytohub/flyto-core",
+     "position": 14,
+     "sha": "a417ba88aea167b4da31da454d286402cac616cf",
+     "size_kb": 14551,
+     "stars": 483,
+     "url": "https://github.com/flytohub/flyto-core.git"
+    },
+    {
+     "id": 1215280164,
+     "name": "uber/ADR",
+     "position": 15,
+     "sha": "6b33dffecd719708c435f772c9e93f1210944e31",
+     "size_kb": 14023,
+     "stars": 2103,
+     "url": "https://github.com/uber/ADR.git"
+    },
+    {
+     "id": 1107212497,
+     "name": "LeslieLeung/glean",
+     "position": 16,
+     "sha": "a5e08e99c7b0b7b3ed8c34cb3a18848dacde2b47",
+     "size_kb": 21668,
+     "stars": 876,
+     "url": "https://github.com/LeslieLeung/glean.git"
+    },
+    {
+     "id": 925508103,
+     "name": "weiwill88/Local_Pdf_Chat_RAG",
+     "position": 17,
+     "sha": "38b39f641a5228673fc46a64c802307e2e6d5209",
+     "size_kb": 6296,
+     "stars": 958,
+     "url": "https://github.com/weiwill88/Local_Pdf_Chat_RAG.git"
+    },
+    {
+     "id": 942276025,
+     "name": "jagan-shanmugam/open-streetmap-mcp",
+     "position": 18,
+     "sha": "4319f9f0744f089209081e8c20fc854db7a1a43c",
+     "size_kb": 58740,
+     "stars": 232,
+     "url": "https://github.com/jagan-shanmugam/open-streetmap-mcp.git"
+    },
+    {
+     "id": 1340391518,
+     "name": "yuyuanweb/ai-ppt-generator",
+     "position": 19,
+     "sha": "e90a84741e14c5b09f9efe816fb38ac380a34138",
+     "size_kb": 1277,
+     "stars": 174,
+     "url": "https://github.com/yuyuanweb/ai-ppt-generator.git"
+    },
+    {
+     "id": 773345074,
+     "name": "LibreChat-AI/rag-api",
+     "position": 20,
+     "sha": "c4e5cbf79fcece1df9adfff5dfed983a5990ca9f",
+     "size_kb": 30352,
+     "stars": 918,
+     "url": "https://github.com/LibreChat-AI/rag-api.git"
+    }
+   ],
+   "examined": 24,
+   "extend_by": 0,
+   "queries": [
+    {
+     "kind": "repo",
+     "q": "topic:ai-agents language:python"
+    },
+    {
+     "kind": "repo",
+     "q": "topic:llm-agent language:python"
+    },
+    {
+     "kind": "repo",
+     "q": "topic:rag language:python"
+    },
+    {
+     "kind": "repo",
+     "q": "topic:langchain language:python"
+    },
+    {
+     "kind": "repo",
+     "q": "topic:mcp-server language:python"
+    }
+   ],
+   "rejected": 4,
+   "scan_first": 20
+  },
+  "S1a": {
+   "candidates": 1404,
+   "draw": [
+    {
+     "id": 967035558,
+     "name": "JCOMAIA/Aira",
+     "position": 1,
+     "sha": "244ac619aee9efba0bf43c97a75146913903f403",
+     "size_kb": 283,
+     "stars": 13,
+     "url": "https://github.com/JCOMAIA/Aira.git"
+    },
+    {
+     "id": 1196751870,
+     "name": "indranilbanerjee/socialforge",
+     "position": 2,
+     "sha": "552dba358f148de8439795c5e8becb57f9943ec8",
+     "size_kb": 1729,
+     "stars": 42,
+     "url": "https://github.com/indranilbanerjee/socialforge.git"
+    },
+    {
+     "id": 1300599779,
+     "name": "aws-bench/aws-bench",
+     "position": 3,
+     "sha": "e4bd657a2a1dcdc5e7af3a5fa741a397716e1517",
+     "size_kb": 2677,
+     "stars": 143,
+     "url": "https://github.com/aws-bench/aws-bench.git"
+    },
+    {
+     "id": 1034327661,
+     "name": "kky42/codex-as-mcp",
+     "position": 4,
+     "sha": "4642dff3849442828bb3adec8cac7bdb85c40f7b",
+     "size_kb": 2380,
+     "stars": 177,
+     "url": "https://github.com/kky42/codex-as-mcp.git"
+    },
+    {
+     "id": 957698317,
+     "name": "Heht571/ops-mcp-server",
+     "position": 5,
+     "sha": "5e7bc7ec0faf7219fc245fe52b55ab9cfde0a7bc",
+     "size_kb": 6725,
+     "stars": 59,
+     "url": "https://github.com/Heht571/ops-mcp-server.git"
+    },
+    {
+     "id": 1396688303,
+     "name": "feder-cr/invisible_playwright_mcp",
+     "position": 6,
+     "sha": "0df2a15e59f9d1d6dc56adc9f29cace1cbd4650e",
+     "size_kb": 21443,
+     "stars": 870,
+     "url": "https://github.com/feder-cr/invisible_playwright_mcp.git"
+    },
+    {
+     "id": 989702756,
+     "name": "aywengo/kafka-schema-reg-mcp",
+     "position": 7,
+     "sha": "37094c04e8a62d5c8e561ad98d4b79e4d005a4c5",
+     "size_kb": 4491,
+     "stars": 32,
+     "url": "https://github.com/aywengo/kafka-schema-reg-mcp.git"
+    },
+    {
+     "id": 1272418588,
+     "name": "wqq64842-commits/holojarvis",
+     "position": 8,
+     "sha": "7473f91e755b3683173de025c5ee32032dbdd75a",
+     "size_kb": 13901,
+     "stars": 75,
+     "url": "https://github.com/wqq64842-commits/holojarvis.git"
+    },
+    {
+     "id": 1122448233,
+     "name": "Veyllo-Labs/VAF",
+     "position": 9,
+     "sha": "4f4360b929f51ec686859f7fd38584720f214efe",
+     "size_kb": 53213,
+     "stars": 23,
+     "url": "https://github.com/Veyllo-Labs/VAF.git"
+    },
+    {
+     "id": 1003296712,
+     "name": "kiskander/mcp-splunk-meraki",
+     "position": 10,
+     "sha": "6666c429ff0d887b6f5e39e09b3e9ae13073e7c0",
+     "size_kb": 12,
+     "stars": 16,
+     "url": "https://github.com/kiskander/mcp-splunk-meraki.git"
+    },
+    {
+     "id": 994016531,
+     "name": "Nagharjun17/MCP-Ollama-Client",
+     "position": 11,
+     "sha": "aa54c8d8f808123ba26922138126afa6675dce68",
+     "size_kb": 398,
+     "stars": 8,
+     "url": "https://github.com/Nagharjun17/MCP-Ollama-Client.git"
+    },
+    {
+     "id": 954204775,
+     "name": "iddv/mcp-example",
+     "position": 12,
+     "sha": "2c6c238041caa097b0c920c4b817eec604d0cc18",
+     "size_kb": 233,
+     "stars": 9,
+     "url": "https://github.com/iddv/mcp-example.git"
+    },
+    {
+     "id": 1271763158,
+     "name": "yunlongwen/agently.top",
+     "position": 13,
+     "sha": "c3900311995f3751633f04501f933b2038075d6d",
+     "size_kb": 27276,
+     "stars": 9,
+     "url": "https://github.com/yunlongwen/agently.top.git"
+    },
+    {
+     "id": 969936030,
+     "name": "krishnaik06/MCP-CRASH-Course",
+     "position": 14,
+     "sha": "f630e66dda471cc323211e5c5829eee0610b3409",
+     "size_kb": 3135,
+     "stars": 98,
+     "url": "https://github.com/krishnaik06/MCP-CRASH-Course.git"
+    },
+    {
+     "id": 1232043173,
+     "name": "Friz-zy/ai-capability-registry",
+     "position": 15,
+     "sha": "ca7b72fa167f290d8668bb32f353a6513deb0c98",
+     "size_kb": 11466,
+     "stars": 12,
+     "url": "https://github.com/Friz-zy/ai-capability-registry.git"
+    },
+    {
+     "id": 1127552965,
+     "name": "happycastle114/dorico-mcp-server",
+     "position": 16,
+     "sha": "e7d6528effad64a0ad720d2895ad4b57c7b4c42c",
+     "size_kb": 124,
+     "stars": 15,
+     "url": "https://github.com/happycastle114/dorico-mcp-server.git"
+    },
+    {
+     "id": 1144668626,
+     "name": "happyren/mcp-servers",
+     "position": 17,
+     "sha": "8bacabab6372fcbd0b2ca30e9122950b185a43d2",
+     "size_kb": 417,
+     "stars": 5,
+     "url": "https://github.com/happyren/mcp-servers.git"
+    },
+    {
+     "id": 1008830490,
+     "name": "hqzhon/smart-deer-flow",
+     "position": 18,
+     "sha": "e580772711d39e1979d816065d3c82586ef15217",
+     "size_kb": 8057,
+     "stars": 8,
+     "url": "https://github.com/hqzhon/smart-deer-flow.git"
+    },
+    {
+     "id": 899179080,
+     "name": "3choff/mcp-chatbot",
+     "position": 19,
+     "sha": "e4b6a3b02d13c53d6dbaff4b4d079b88f13fdeb4",
+     "size_kb": 12,
+     "stars": 251,
+     "url": "https://github.com/3choff/mcp-chatbot.git"
+    },
+    {
+     "id": 1136293902,
+     "name": "BayInl/Dida-MCP",
+     "position": 20,
+     "sha": "3a0990c70da130faff3a4a9888a344fa1e101b9d",
+     "size_kb": 102,
+     "stars": 8,
+     "url": "https://github.com/BayInl/Dida-MCP.git"
+    },
+    {
+     "id": 1001041319,
+     "name": "Duke-CEI-Center/IoT-MCP-Servers",
+     "position": 21,
+     "sha": "5d83d2957955e6b3c8d6d7eedb064d0aa135a778",
+     "size_kb": 7418,
+     "stars": 17,
+     "url": "https://github.com/Duke-CEI-Center/IoT-MCP-Servers.git"
+    },
+    {
+     "id": 1203505784,
+     "name": "malkreide/swisstopo-mcp",
+     "position": 22,
+     "sha": "020aede2d261c3272e398625bb4c50f8c803e103",
+     "size_kb": 2123,
+     "stars": 12,
+     "url": "https://github.com/malkreide/swisstopo-mcp.git"
+    },
+    {
+     "id": 1057217923,
+     "name": "guillaumegay13/fieldflow",
+     "position": 23,
+     "sha": "dde727f84354feb315669417c744fc0b7501ee31",
+     "size_kb": 201,
+     "stars": 110,
+     "url": "https://github.com/guillaumegay13/fieldflow.git"
+    },
+    {
+     "id": 1303654689,
+     "name": "devrev/enterprise-bench",
+     "position": 24,
+     "sha": "6220f818b0cf678471168d2c626a12fcce24ccf6",
+     "size_kb": 15203,
+     "stars": 67,
+     "url": "https://github.com/devrev/enterprise-bench.git"
+    },
+    {
+     "id": 1113381446,
+     "name": "awslabs/agentcore-rl-toolkit",
+     "position": 25,
+     "sha": "15099a4ad3b428910d6b9c7749caf65838a7f7fe",
+     "size_kb": 5989,
+     "stars": 109,
+     "url": "https://github.com/awslabs/agentcore-rl-toolkit.git"
+    },
+    {
+     "id": 1034601037,
+     "name": "neo4j-field/text2cypher-react-agent-example",
+     "position": 26,
+     "sha": "78b8748e90bc862bbe42a29561a026eb7cf0fba1",
+     "size_kb": 361,
+     "stars": 25,
+     "url": "https://github.com/neo4j-field/text2cypher-react-agent-example.git"
+    },
+    {
+     "id": 1202455440,
+     "name": "Zenobia000/claude-Godzilla-z",
+     "position": 27,
+     "sha": "0b5267b90544b495a844bab45cf5a7afff8f86a3",
+     "size_kb": 15165,
+     "stars": 20,
+     "url": "https://github.com/Zenobia000/claude-Godzilla-z.git"
+    },
+    {
+     "id": 1130044190,
+     "name": "mixseek/mixseek-quant-insight",
+     "position": 28,
+     "sha": "9c48e08e2d0116d9349f494d27df1fed0e48e896",
+     "size_kb": 353,
+     "stars": 27,
+     "url": "https://github.com/mixseek/mixseek-quant-insight.git"
+    },
+    {
+     "id": 1084690866,
+     "name": "jwangkun/baymax-agent",
+     "position": 29,
+     "sha": "d3c56ef93c317628f45b6fdf3b1426f71214282f",
+     "size_kb": 688,
+     "stars": 55,
+     "url": "https://github.com/jwangkun/baymax-agent.git"
+    },
+    {
+     "id": 980172696,
+     "name": "Chandrahas455/PsMCP-MCP-Server-for-Photoshop",
+     "position": 30,
+     "sha": "1de3262612c6985a4b86b052eae5a341dbf7ba40",
+     "size_kb": 25202,
+     "stars": 10,
+     "url": "https://github.com/Chandrahas455/PsMCP-MCP-Server-for-Photoshop.git"
+    }
+   ],
+   "examined": 113,
+   "extend_by": 5,
+   "queries": [
+    {
+     "kind": "code",
+     "q": "filename:mcp.json npx"
+    },
+    {
+     "kind": "code",
+     "q": "filename:.mcp.json"
+    },
+    {
+     "kind": "code",
+     "q": "filename:claude_desktop_config.json mcpServers"
+    },
+    {
+     "kind": "code",
+     "q": "\"mcpServers\" \"uvx\" extension:json"
+    },
+    {
+     "kind": "code",
+     "q": "\"mcpServers\" \"docker\" extension:json"
+    },
+    {
+     "kind": "code",
+     "q": "StdioServerParameters language:Python"
+    }
+   ],
+   "rejected": 83,
+   "scan_first": 20
+  },
+  "S2": {
+   "candidates": 827,
+   "draw": [
+    {
+     "id": 826079923,
+     "name": "KangarooGroup/Kangaroo",
+     "position": 1,
+     "sha": "ffd689f11e02c94c1f454f41700fd98a3d1796d4",
+     "size_kb": 50855,
+     "stars": 67,
+     "url": "https://github.com/KangarooGroup/Kangaroo.git"
+    },
+    {
+     "id": 901680517,
+     "name": "hhhuang/CAG",
+     "position": 2,
+     "sha": "5c0d8ed6e28f34c72bb7208068f55cb3147d0c8c",
+     "size_kb": 3270,
+     "stars": 1614,
+     "url": "https://github.com/hhhuang/CAG.git"
+    },
+    {
+     "id": 630310058,
+     "name": "MrHaiPi/AnaGPT",
+     "position": 3,
+     "sha": "23adbce583a818bd2faeb5bebe8441a311a34a7d",
+     "size_kb": 2398,
+     "stars": 8,
+     "url": "https://github.com/MrHaiPi/AnaGPT.git"
+    },
+    {
+     "id": 743454103,
+     "name": "jwoongkim11/QA-RAG",
+     "position": 4,
+     "sha": "487983d31556cfa1112516fcf77726614e055710",
+     "size_kb": 46618,
+     "stars": 25,
+     "url": "https://github.com/jwoongkim11/QA-RAG.git"
+    },
+    {
+     "id": 953901079,
+     "name": "Euphoria16/DocMark",
+     "position": 5,
+     "sha": "6acd7f47e9bd8b3d74e24f44d1be42c7cb83e0a0",
+     "size_kb": 18897,
+     "stars": 17,
+     "url": "https://github.com/Euphoria16/DocMark.git"
+    },
+    {
+     "id": 721097415,
+     "name": "DataCanvasIO/Alaya",
+     "position": 6,
+     "sha": "a3374a23bf80bb4e39af52f7c75c0daeeab29f0f",
+     "size_kb": 759,
+     "stars": 48,
+     "url": "https://github.com/DataCanvasIO/Alaya.git"
+    },
+    {
+     "id": 813704225,
+     "name": "ZJU-DCDLab/Triad",
+     "position": 7,
+     "sha": "fd97ffbbaa8a99005546aeed1e6483f6c79c1f96",
+     "size_kb": 788,
+     "stars": 11,
+     "url": "https://github.com/ZJU-DCDLab/Triad.git"
+    },
+    {
+     "id": 952979148,
+     "name": "mshojaei77/ollama_rag",
+     "position": 8,
+     "sha": "69353f0adb58297f804264e40c0e66c04e7ce1d4",
+     "size_kb": 1410,
+     "stars": 41,
+     "url": "https://github.com/mshojaei77/ollama_rag.git"
+    },
+    {
+     "id": 1050810441,
+     "name": "galilai-group/llm-jepa",
+     "position": 9,
+     "sha": "ea0017c654ad917066ff32afc88276bea8ca5f7e",
+     "size_kb": 17635,
+     "stars": 351,
+     "url": "https://github.com/galilai-group/llm-jepa.git"
+    },
+    {
+     "id": 764096791,
+     "name": "ictnlp/TruthX",
+     "position": 10,
+     "sha": "a41093a6ae3bcbcb523759da782de0f329d03d91",
+     "size_kb": 33088,
+     "stars": 145,
+     "url": "https://github.com/ictnlp/TruthX.git"
+    },
+    {
+     "id": 974885654,
+     "name": "EvolvingLMMs-Lab/Aero-1",
+     "position": 11,
+     "sha": "de72158050fcb7c3f7726216b448f97255c2c919",
+     "size_kb": 85,
+     "stars": 79,
+     "url": "https://github.com/EvolvingLMMs-Lab/Aero-1.git"
+    },
+    {
+     "id": 814482210,
+     "name": "Stable-X/StableNormal",
+     "position": 12,
+     "sha": "594b934630ab3bc71f35c77d14ec7feb98480cd0",
+     "size_kb": 1372,
+     "stars": 790,
+     "url": "https://github.com/Stable-X/StableNormal.git"
+    },
+    {
+     "id": 727110963,
+     "name": "OpenDFM/MULTI-Benchmark",
+     "position": 13,
+     "sha": "e6428fe42de4e28ad5a1d8546d4e903db45b883f",
+     "size_kb": 41744,
+     "stars": 48,
+     "url": "https://github.com/OpenDFM/MULTI-Benchmark.git"
+    },
+    {
+     "id": 688010439,
+     "name": "OtterMind/chat2db-sqlcoder-deploy",
+     "position": 14,
+     "sha": "dcc758414857f8812ad6fac1fd1d4c39bbc57954",
+     "size_kb": 6,
+     "stars": 15,
+     "url": "https://github.com/OtterMind/chat2db-sqlcoder-deploy.git"
+    },
+    {
+     "id": 852758065,
+     "name": "cocktailpeanut/fluxgym",
+     "position": 15,
+     "sha": "0667073462fc226f2bf09c7d20b9eb99401de188",
+     "size_kb": 16909,
+     "stars": 3263,
+     "url": "https://github.com/cocktailpeanut/fluxgym.git"
+    },
+    {
+     "id": 993283408,
+     "name": "longmalongma/SynPO",
+     "position": 16,
+     "sha": "2d064fd27127e7ae0420e86c87aca8803edeba6c",
+     "size_kb": 16806,
+     "stars": 7,
+     "url": "https://github.com/longmalongma/SynPO.git"
+    },
+    {
+     "id": 817695938,
+     "name": "kongfoo-ai/KFM",
+     "position": 17,
+     "sha": "f2f96188537c705f28c06a48fc05ed7075bcc58e",
+     "size_kb": 26340,
+     "stars": 29,
+     "url": "https://github.com/kongfoo-ai/KFM.git"
+    },
+    {
+     "id": 781082198,
+     "name": "Ashish-D20/Indian-LawChatbot",
+     "position": 18,
+     "sha": "e2ddbd2edae2079af7e1306b21f7c207a39ab528",
+     "size_kb": 14896,
+     "stars": 6,
+     "url": "https://github.com/Ashish-D20/Indian-LawChatbot.git"
+    },
+    {
+     "id": 681106638,
+     "name": "ZhouhaoJiang/PdfReader-LangChian-LLM",
+     "position": 19,
+     "sha": "f0c34fbfde611f6cd6c72ec7afa126fef01a0ab3",
+     "size_kb": 2127,
+     "stars": 55,
+     "url": "https://github.com/ZhouhaoJiang/PdfReader-LangChian-LLM.git"
+    },
+    {
+     "id": 971072055,
+     "name": "ZHymLumine/NbBench",
+     "position": 20,
+     "sha": "67b1e8b3b41d3abad4e6164837cbd18387895188",
+     "size_kb": 3890,
+     "stars": 15,
+     "url": "https://github.com/ZHymLumine/NbBench.git"
+    },
+    {
+     "id": 986375173,
+     "name": "CycloneBoy/csc_sql",
+     "position": 21,
+     "sha": "0fafdf3ee7f334bb11653d890b6e818bf813be1d",
+     "size_kb": 14781,
+     "stars": 66,
+     "url": "https://github.com/CycloneBoy/csc_sql.git"
+    },
+    {
+     "id": 941252258,
+     "name": "colonel-aureliano/Excel-Agent",
+     "position": 22,
+     "sha": "0d75a46dc218a24536f45c92579c5acc592fb32d",
+     "size_kb": 22138,
+     "stars": 17,
+     "url": "https://github.com/colonel-aureliano/Excel-Agent.git"
+    },
+    {
+     "id": 647131716,
+     "name": "Leolty/repobench",
+     "position": 23,
+     "sha": "e0cfd34c9e7cd8f057efd32b9280b9719ae12a91",
+     "size_kb": 8870,
+     "stars": 214,
+     "url": "https://github.com/Leolty/repobench.git"
+    },
+    {
+     "id": 1047634963,
+     "name": "GaganVM/WildScore",
+     "position": 24,
+     "sha": "24025c4a5876faa1ccae0b706606462abb50b24a",
+     "size_kb": 16,
+     "stars": 14,
+     "url": "https://github.com/GaganVM/WildScore.git"
+    },
+    {
+     "id": 1247771356,
+     "name": "Muneerali199/RakshakAI",
+     "position": 25,
+     "sha": "4aaf29427d224c3b8f1c7c01fb2b963f60a427c9",
+     "size_kb": 4837,
+     "stars": 5,
+     "url": "https://github.com/Muneerali199/RakshakAI.git"
+    },
+    {
+     "id": 823625286,
+     "name": "ElmiraGhorbani/dynamic_prompting",
+     "position": 26,
+     "sha": "1b4ad256847f0f47f573e74984394cee6c859bc5",
+     "size_kb": 319,
+     "stars": 6,
+     "url": "https://github.com/ElmiraGhorbani/dynamic_prompting.git"
+    },
+    {
+     "id": 1339736623,
+     "name": "turkiyeyapayzekaakademisi/llm-rag-memory-ai-agents",
+     "position": 27,
+     "sha": "2715ed500ef2dc0ef7e7a5426efff2f249842b1c",
+     "size_kb": 7075,
+     "stars": 123,
+     "url": "https://github.com/turkiyeyapayzekaakademisi/llm-rag-memory-ai-agents.git"
+    },
+    {
+     "id": 836865157,
+     "name": "Shreyas9400/SearchGPT",
+     "position": 28,
+     "sha": "974d6474845ca59e93239a64c59bf7496520c891",
+     "size_kb": 78,
+     "stars": 16,
+     "url": "https://github.com/Shreyas9400/SearchGPT.git"
+    },
+    {
+     "id": 656862544,
+     "name": "vluz/CodeAssist",
+     "position": 29,
+     "sha": "f634da248cb208bdf80841f9064956f30320407e",
+     "size_kb": 5,
+     "stars": 7,
+     "url": "https://github.com/vluz/CodeAssist.git"
+    },
+    {
+     "id": 740734132,
+     "name": "yuanzhoulvpi2017/mamba4transformers",
+     "position": 30,
+     "sha": "d0bb8e8e9f8447f7eac54d07085320f7e0b8b1b3",
+     "size_kb": 53,
+     "stars": 14,
+     "url": "https://github.com/yuanzhoulvpi2017/mamba4transformers.git"
+    }
+   ],
+   "examined": 189,
+   "extend_by": 5,
+   "queries": [
+    {
+     "kind": "code",
+     "q": "trust_remote_code=True language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "allow_dangerous_deserialization=True language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "\"trust_remote_code=True\" extension:ipynb"
+    }
+   ],
+   "rejected": 159,
+   "scan_first": 20
+  },
+  "S4": {
+   "candidates": 1335,
+   "draw": [
+    {
+     "id": 1173279522,
+     "name": "zh417233956/MiniOpenClaw",
+     "position": 1,
+     "sha": "ad1ca74a76cfdd7db3061cd9039335ab56672169",
+     "size_kb": 63,
+     "stars": 8,
+     "url": "https://github.com/zh417233956/MiniOpenClaw.git"
+    },
+    {
+     "id": 1238334644,
+     "name": "advitrocks9/fullhouse-bot",
+     "position": 2,
+     "sha": "e504793d480b1b975f25258d25939b45c6dbd5a4",
+     "size_kb": 7867,
+     "stars": 9,
+     "url": "https://github.com/advitrocks9/fullhouse-bot.git"
+    },
+    {
+     "id": 1173831828,
+     "name": "Seekr-Technologies/seekr-hatchery",
+     "position": 3,
+     "sha": "9d671d45d1f6b57d77df83347aa68204fa6ef63b",
+     "size_kb": 1221,
+     "stars": 12,
+     "url": "https://github.com/Seekr-Technologies/seekr-hatchery.git"
+    },
+    {
+     "id": 470808495,
+     "name": "tansoft/aws-useful-code",
+     "position": 4,
+     "sha": "b91d368e388d17357e0ca1232959f525c2ba8b6d",
+     "size_kb": 54904,
+     "stars": 10,
+     "url": "https://github.com/tansoft/aws-useful-code.git"
+    },
+    {
+     "id": 673563729,
+     "name": "jbpayton/llm-auto-forge",
+     "position": 5,
+     "sha": "34d945976b953e9c1fec5e7d395073b130ec92a5",
+     "size_kb": 1417,
+     "stars": 126,
+     "url": "https://github.com/jbpayton/llm-auto-forge.git"
+    },
+    {
+     "id": 886658957,
+     "name": "louisgthier/decompai",
+     "position": 6,
+     "sha": "0c2398c09e318be1bb6f6a52d13e572fac7c519b",
+     "size_kb": 1126,
+     "stars": 243,
+     "url": "https://github.com/louisgthier/decompai.git"
+    },
+    {
+     "id": 983384609,
+     "name": "databrickslabs/kasal",
+     "position": 7,
+     "sha": "0cae469f391d160097cf43ecadcbd759e6cdf47e",
+     "size_kb": 58997,
+     "stars": 87,
+     "url": "https://github.com/databrickslabs/kasal.git"
+    },
+    {
+     "id": 1264424593,
+     "name": "keertipurswani/AgenticAISystemDesign",
+     "position": 8,
+     "sha": "d5304dc3ae53df768ca7f6d6ba8b61127ae48f88",
+     "size_kb": 146,
+     "stars": 16,
+     "url": "https://github.com/keertipurswani/AgenticAISystemDesign.git"
+    },
+    {
+     "id": 1035796484,
+     "name": "leslie89757/modelVS3",
+     "position": 9,
+     "sha": "1f1e7804cbc9f1ee4833cc316c993e640757e21c",
+     "size_kb": 788,
+     "stars": 5,
+     "url": "https://github.com/leslie89757/modelVS3.git"
+    },
+    {
+     "id": 799574583,
+     "name": "victordibia/designing-multiagent-systems",
+     "position": 10,
+     "sha": "67314785850ce8e7a6b02c9bdc760852fb8c679e",
+     "size_kb": 20311,
+     "stars": 1383,
+     "url": "https://github.com/victordibia/designing-multiagent-systems.git"
+    },
+    {
+     "id": 1083963236,
+     "name": "kshetrajna12/sparkstation",
+     "position": 11,
+     "sha": "4937348ed9b20c21bfcadea587480bdbd501f147",
+     "size_kb": 1397,
+     "stars": 9,
+     "url": "https://github.com/kshetrajna12/sparkstation.git"
+    },
+    {
+     "id": 1222533541,
+     "name": "aaronkazah/trunks",
+     "position": 12,
+     "sha": "35ce6e2551aa821cfa2e211bb13bec02216af776",
+     "size_kb": 1182,
+     "stars": 89,
+     "url": "https://github.com/aaronkazah/trunks.git"
+    },
+    {
+     "id": 1077877963,
+     "name": "microsoft/Simia-Agent-Training",
+     "position": 13,
+     "sha": "ea77d9d13362cc56cd1e0f33dc4cea4508aea28f",
+     "size_kb": 57523,
+     "stars": 70,
+     "url": "https://github.com/microsoft/Simia-Agent-Training.git"
+    },
+    {
+     "id": 1371129467,
+     "name": "Lucian1115/DASH-OPD",
+     "position": 14,
+     "sha": "dc0aa8666d924f170da7b3b74e54e1f00fcafd54",
+     "size_kb": 1078,
+     "stars": 7,
+     "url": "https://github.com/Lucian1115/DASH-OPD.git"
+    },
+    {
+     "id": 1039215717,
+     "name": "sevakavakians/kato",
+     "position": 15,
+     "sha": "c671ede4aa235cfb5aaebc8f37bda22d6a1d6a57",
+     "size_kb": 10958,
+     "stars": 8,
+     "url": "https://github.com/sevakavakians/kato.git"
+    },
+    {
+     "id": 895975614,
+     "name": "aws-samples/automated-devops-ai-toolkit",
+     "position": 16,
+     "sha": "1340587dd83b91266f34bf302551fab127b7e6c9",
+     "size_kb": 163,
+     "stars": 22,
+     "url": "https://github.com/aws-samples/automated-devops-ai-toolkit.git"
+    },
+    {
+     "id": 270276040,
+     "name": "pycontribs/mk",
+     "position": 17,
+     "sha": "db4de3f4ede5bbcd0cce4f2b3666027caad3786d",
+     "size_kb": 1262,
+     "stars": 142,
+     "url": "https://github.com/pycontribs/mk.git"
+    },
+    {
+     "id": 1189243755,
+     "name": "ignite0522/RLAgent",
+     "position": 18,
+     "sha": "a314f31922e1a6adcdcdf2e3d4bd41641b76fc07",
+     "size_kb": 4017,
+     "stars": 35,
+     "url": "https://github.com/ignite0522/RLAgent.git"
+    },
+    {
+     "id": 972085929,
+     "name": "secretflow/ACoLab",
+     "position": 19,
+     "sha": "f122d5913c090245ffb7bee86622f0e8e4845a46",
+     "size_kb": 93383,
+     "stars": 21,
+     "url": "https://github.com/secretflow/ACoLab.git"
+    },
+    {
+     "id": 1228642127,
+     "name": "yvbbrjdr/oh-my-llm",
+     "position": 20,
+     "sha": "5184fd84a4edaf76975a3754b7474a2feabaa0f9",
+     "size_kb": 58,
+     "stars": 6,
+     "url": "https://github.com/yvbbrjdr/oh-my-llm.git"
+    },
+    {
+     "id": 996012392,
+     "name": "e-alizadeh/GAIA-Agent",
+     "position": 21,
+     "sha": "203d3ee55dee640a3c898778c7def6c79347bc42",
+     "size_kb": 121,
+     "stars": 6,
+     "url": "https://github.com/e-alizadeh/GAIA-Agent.git"
+    },
+    {
+     "id": 949377565,
+     "name": "foreveryh/mentis",
+     "position": 22,
+     "sha": "7859b536b98b236a2266aa8e866b4f0c33fcf0c5",
+     "size_kb": 1521,
+     "stars": 294,
+     "url": "https://github.com/foreveryh/mentis.git"
+    },
+    {
+     "id": 1126827373,
+     "name": "rebekz/stockai",
+     "position": 23,
+     "sha": "2abf59ec6b65e8a79977a8f5ff29231c6182f5ec",
+     "size_kb": 2206,
+     "stars": 13,
+     "url": "https://github.com/rebekz/stockai.git"
+    },
+    {
+     "id": 634034176,
+     "name": "thaddavis/python_flask_langchain_open_ai_example",
+     "position": 24,
+     "sha": "6da245561600d0ff77b1e4c162eb26074c026616",
+     "size_kb": 71016,
+     "stars": 10,
+     "url": "https://github.com/thaddavis/python_flask_langchain_open_ai_example.git"
+    },
+    {
+     "id": 865164913,
+     "name": "aidev9/tuts",
+     "position": 25,
+     "sha": "b0cbbb9241197f92f0a7f3365484df4c1331a12c",
+     "size_kb": 2152,
+     "stars": 115,
+     "url": "https://github.com/aidev9/tuts.git"
+    },
+    {
+     "id": 984413599,
+     "name": "GH05TCREW/pentestagent",
+     "position": 26,
+     "sha": "8dde193e41d34ac53ee87374316e5d2fe7cec946",
+     "size_kb": 7879,
+     "stars": 3241,
+     "url": "https://github.com/GH05TCREW/pentestagent.git"
+    },
+    {
+     "id": 1189724618,
+     "name": "LeiGuo622/RetroPatch",
+     "position": 27,
+     "sha": "d5d0d5af925d41674f70d513ad838fc57f24a546",
+     "size_kb": 605,
+     "stars": 18,
+     "url": "https://github.com/LeiGuo622/RetroPatch.git"
+    },
+    {
+     "id": 834873433,
+     "name": "fzwark/Secure_LLM_System",
+     "position": 28,
+     "sha": "1bc4dc76b190f0a183fc6c61a6263e1e83a7cb05",
+     "size_kb": 5930,
+     "stars": 18,
+     "url": "https://github.com/fzwark/Secure_LLM_System.git"
+    },
+    {
+     "id": 623760713,
+     "name": "kreneskyp/ix",
+     "position": 29,
+     "sha": "d5868fc1d56d5616306e15b1a10a06256cc6e4d2",
+     "size_kb": 7089,
+     "stars": 1044,
+     "url": "https://github.com/kreneskyp/ix.git"
+    },
+    {
+     "id": 733929066,
+     "name": "kyaukyuai/gpt-all-star",
+     "position": 30,
+     "sha": "cc9336f763bfc4d1fc2f4d5c75e640f22d7d9ebc",
+     "size_kb": 4475,
+     "stars": 238,
+     "url": "https://github.com/kyaukyuai/gpt-all-star.git"
+    }
+   ],
+   "examined": 197,
+   "extend_by": 5,
+   "queries": [
+    {
+     "kind": "code",
+     "q": "ShellTool language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "PythonREPLTool language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "FileManagementToolkit language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "allow_code_execution=True language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "use_docker=False language:Python"
+    },
+    {
+     "kind": "code",
+     "q": "\"@tool\" \"subprocess.run\" language:Python"
+    }
+   ],
+   "rejected": 167,
+   "scan_first": 20
+  }
+ },
+ "schema": "svalinn.eval-manifest/v1",
+ "seed": "svalinn-m4-2026-11-05",
+ "snapshot_sha256": "4edf40849afd927c60290e6ff75b305b8f029d3c7207ece2d330dde789af78a7"
+}

@@ -9,7 +9,8 @@
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
 - M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
-- Next task: finish M3-B (re-check of fix commits, Suchit's answers), then **M4**; previously: **M3-B** via `HANDOVER.md` (includes M5.1, pulled forward); then **M4** evaluation (needs Suchit's labelling time). Suchit: run `make probe-real` with Ollama (D11). M0.3 and M0.5 still open; M1.8 waits on M0.5.
+- M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; **waiting for Suchit** (Hand-back 1: approve or edit `eval/rubric.yaml`, run round 1 and the detector round). Phase 2 (validate labels, preliminary numbers) and Phase 3 (relabel ≥ 14 days later, release bar, graduation, independent methodology review) follow. Goal: `goals/M4-evaluation.md` (on `origin/claude/laughing-dijkstra-jdktsy`, not yet on main).
+- Next task: **Suchit labels** (M4 Phase 2: round 1 + detector round; rubric `approved-1`); in parallel the builder runs **M5-A** (`goals/M5A-release-prep.md`). M4 Phase 3 after the relabel (≥ 14 days after the last round-1 label). Then M5-B (INCOMPLETE fix, register, final reviews, release).
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -74,11 +75,11 @@ Gate: independent review + security review (untrusted input).
 ## M4 — Evaluation (≈3.5 weeks)
 | # | Task | Acceptance criterion | Verify |
 |---|---|---|---|
-| M4.1 | Pre-registration: held-out corpus disjoint from the 37 prevalence repos; candidate pools; yes/no rubric; frozen rule version | Manifest committed (SHAs) before any held-out scan | `git log` |
+| M4.1 ✔ | Pre-registration: held-out corpus disjoint from the 37 prevalence repos; candidate pools; yes/no rubric; frozen rule version | Manifest committed (SHAs) before any held-out scan | `git log`; `make eval-corpus` (done in Phase 1; the 37-repo list was never recorded, DECISIONS 2026-11-05) |
 | M4.2 | Label S1a, S2, S4 (n ≥ 20 each, ≤ 5 per repo); others "experimental" | Inter-rater (if helper) or blind intra-rater on 30% sample: κ or PABAK ≥ 0.70; CSV published | `make eval-labels` |
 | M4.3 | Mutation recall (non-author operators where possible) | Evaluated rules ≥ 0.90; S3 cross-function recall reported; miss classes documented | `make eval-mutation` |
 | M4.4 | Release bar | Strict ≥ 0.80 (Wilson lo ≥ 0.65), lenient ≥ 0.95; median ≤ 10 findings/repo; failing rules downgraded | `make eval-report` |
-| M4.5 | False not-detected rate + determinism | FEATURE_NOT_DETECTED wrong ≤ 5%; 100% repos scan without crash; JSON identical ×3 | `make eval-na eval-determinism` |
+| M4.5 | False not-detected rate + determinism | FEATURE_NOT_DETECTED wrong ≤ 5%; 100% repos scan without crash; JSON identical ×3 | `make eval-determinism` (Phase 1); N12 detector error needs the detector round (`make eval-na`, Phase 2/3, not built) |
 | M4.6 | Side-by-side benchmark on `svalinn-bench` | Svalinn, garak and promptfoo run on the same apps; findings, setup steps and time recorded; published as-is, including where others do better | `make bench-compare` |
 Gate: independent methodology review (qa-engineer).
 
@@ -197,3 +198,15 @@ Single builder: sequential. M4.1 pre-registration can start during M3. Owned pat
 | F10 rule misses | Verified | `tests/rules/test_rule_misses.py`, `tests/rules` |
 | F11 meta, CI, packaging | Verified | GitHub CI run 72 (`e01677c`, non-root runner): all 9 jobs green incl. `image` (hardening, traced egress, container and e2e tests, private-checkout test as a non-root runner, `--meta`, policy-check, light bench) and `bench-static`; `make check` on 3.11–3.13, probe jobs on 3.10, `make meta`, `make bench` green; no new runtime dependency |
 | F12 independent reviews | Verified (no open blocker/major/Critical/High; accepted lows listed in DECISIONS) | independent design and security reviews; three independent re-checks (`305eb1e`/`265e962`, `ea353cc`/`c1a118e`, `95a3b6d`) with every finding fixed or documented; the last small fix commit (descriptor chmod, `with` gate) is covered by tests but not independently re-read |
+
+
+## M4 Phase 1 acceptance (2026-11-05; evidence in the Phase 1 PR, branch `peakskill/m4-phase1-prereg`)
+| # | State | Evidence |
+|---|---|---|
+| G1 pre-registration order, disjointness, reproducibility | Verified (independent order check: see the PR) | Procedure commit `706e3b9` (pushed 13:54:18Z) before any query; two implementation amendments (`b641667`, `24f2e15`) before any result; snapshot collected from 14:04:53Z; manifest commit `31cf339` (14:47:09Z, pushed 14:47:12Z) before the first scan (14:47:29Z); `scan` refuses unless the freeze is on the remote (`tests/eval/test_freeze.py`, meta-tested); `python scripts/eval_corpus.py --check` re-derives the pick from procedure + seed + snapshot, 110 repositories disjoint from the 19 recorded ones (by name and numeric ID); `tests/eval/test_corpus.py`. The plan's "37 prevalence repos" list was never recorded, so disjointness from it cannot be shown (DECISIONS 2026-11-05) |
+| G2 robustness | Verified | `make eval-determinism`: 90 repositories scanned in the image, 0 crashes, evidence byte-identical ×3 for 90 of 90; INCOMPLETE 23 of 90 (25.6%) with causes listed in `eval/PHASE1-RESULTS.md` (a handled fail-closed outcome; not a pass) |
+| G3 labelling kit | Verified | `pytest tests/eval`: severity, status and message never shown; detector verdict hidden; earlier labels hidden on relabel; seeded 30% draw (stratified by rule, independent re-implementation in the test); relabel before day 14 refused (and allowed at day 14); escape sequences and bidi overrides shown as visible escapes; piped input refused; no import mode; `make meta`: the 7 controls (field whitelist, earlier-label hiding, seeded keys, 14-day check, escape sanitising, interactive-only, push gate) each have a test that fails with the control removed (10 control-marked tests, all red when their control is off) |
+| G4 mutation recall | Verified (with a stated weakness: operators are not independent of the rule author) | `make eval-mutation`: over forms the definition names S1a 19/19, S2 recall 1.000, S4 recall 1.000 (bar 0.90); over all inserted S1a 1.000, S2 0.947, S4 0.955; negative controls flagged 0 of 9; S3 same-function 18/18, cross-function 0/9 reported separately; miss classes listed in `eval/mutation/RESULTS.md`; `git diff 8403e87 -- src probe/src docker` empty (no rule changed) |
+| G5 side-by-side | Verified | `make bench-compare` (after `make bench-compare-setup`): Svalinn, garak 0.17.1 and promptfoo 0.125.1 on all three bench configurations plus an adapter-off row; setup steps, time and findings in `eval/SIDE-BY-SIDE.md`; published as it came out, with its limits |
+| Pools | n ≥ 20 reached for S2 (68 capped, 30 items) and S4 (30); **S1a reached 19 after the whole draw list (< 20)**: by the pre-registration S1a stays experimental; question for Suchit in the PR |
+| Hand-back 1 | Open | Suchit: approve or edit `eval/rubric.yaml`, then `python scripts/label.py` (round 1) and `python scripts/label.py --round detectors` |

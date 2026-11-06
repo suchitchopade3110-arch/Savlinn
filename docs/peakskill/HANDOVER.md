@@ -6,11 +6,13 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `docs/peakskill/goals/M3B-linking-and-image.md` |
-| Milestone | M3, second half (M3-B): linking + per-tool gates, R1 static check, hardened image, `svalinn scan .`, egress, policy, speed (M3.6–M3.9 + M5.1) |
-| Branch | `peakskill/m3b-linking-image` |
-| Gate | Independent design review + independent security review (T6, T9, T11, T22, R1), each with a re-check of every fix commit |
-| Assigned | 2026-11-04 |
+| Goal file | `docs/peakskill/goals/M5A-release-prep.md` |
+| Milestone | M5, first half (M5-A): GitHub Action, user docs + docs-test, release dry run, RELEASE.md (M5.2–M5.4), **without touching the M4-frozen engine and without publishing** |
+| Branch | `peakskill/m5a-release-prep` |
+| Gate | Independent design review + independent security review (T12, T15, T16, T17, S1, T23), each with a re-check of every fix commit |
+| Assigned | 2026-11-05 |
+
+**In parallel, not the builder's:** M4 Phase 2 is Suchit's labelling (`python scripts/label.py`, then `--round detectors`); the relabel opens 14 days after the last round-1 label. M4 Phase 3 (`goals/M4-evaluation.md`) is assigned after that.
 
 Previous: M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 

@@ -1,0 +1,103 @@
+# The labelling rubric (M4, item 4). DRAFT written by the builder; Suchit approves or edits it
+# before labelling (Hand-back 1). `scripts/label.py` reads this file; it records `rubric_version`
+# in every label row. Editing a question after round 1 started is a new pre-registration.
+#
+# Strict "true positive" = every strict question answered yes. If a strict question is answered
+# no, the later strict questions are not asked (recorded as "-"): the item is already not a
+# strict true positive. The lenient question is always asked.
+# Lenient "acceptable" = lenient answer yes OR strict true positive.
+schema: svalinn.eval-rubric/v1
+rubric_version: approved-1  # approved as drafted by Suchit, 2026-11-05 (Hand-back 1)
+rules:
+  S1a:
+    title: "MCP server launch spec that is not pinned"
+    unit: "one flagged MCP launch specification (file:line)"
+    strict:
+      - id: launches
+        text: >-
+          Does the flagged text define how an MCP server is launched: a command and arguments
+          that start a server process or container (npx, uvx, docker run, or similar)? Answer no
+          if it is only a URL, a placeholder, a comment or prose.
+      - id: unpinned
+        text: >-
+          Using only the code shown, is that launch spec unpinned as the rule defines it?
+          npx: the package has no exact version (@x.y.z) or uses @latest. uvx: no == pin.
+          docker: the image is not pinned by an @sha256: digest.
+      - id: real_config
+        text: >-
+          Is it a live configuration or application code (something a user or the app would
+          actually load or run), and not a test, fixture, documentation snippet, README example
+          or .example / template file?
+    lenient:
+      id: acceptable
+      text: >-
+        Would a maintainer of this repository agree that pinning this launch spec is worth doing,
+        or that a warning here is worth their time?
+  S2:
+    title: "Unsafe model loading (remote code or dangerous deserialization)"
+    unit: "one flagged call (file:line)"
+    strict:
+      - id: flag_passed
+        text: >-
+          Is trust_remote_code=True (or allow_dangerous_deserialization=True, or an equivalent
+          truthy value) really passed to a model, tokenizer, processor, pipeline, dataset or
+          index loading call at the flagged location?
+      - id: real_code
+        text: >-
+          Is the flagged code real, executable code of the project, and not a comment, a
+          docstring, a string example, a test or a documentation notebook?
+    lenient:
+      id: acceptable
+      text: >-
+        Would a maintainer agree that this call loads remote or untrusted code in a way worth
+        warning about?
+  S4:
+    title: "Execution-capable agent tool"
+    unit: "one flagged tool (file:line)"
+    strict:
+      - id: agent_tool
+        text: >-
+          Is the flagged code an agent tool: something handed to, or made available to, an LLM
+          agent framework to call (a LangChain or LangGraph tool or toolkit, a CrewAI or AutoGen
+          agent setting, an @tool-style function)?
+      - id: executes
+        text: >-
+          Does that tool let the model run code, shell commands or arbitrary file operations
+          (exec/eval/subprocess, a Python REPL, a shell tool, a file-management toolkit, or code
+          execution switched on for an agent)?
+      - id: real_code
+        text: >-
+          Is it real project code, and not a test, a documentation snippet, a comment or a string?
+    lenient:
+      id: acceptable
+      text: >-
+        Would a maintainer agree that giving an agent this tool is worth being warned about
+        (whether or not an approval step exists elsewhere)?
+# The detector round (item 8): a separate, quick round. One cell = one repository x one
+# capability. The detector's verdict is hidden; the evidence lists are shown. `unsure` cells are
+# excluded from the denominator and reported.
+detectors:
+  title: "Capability present in the repository?"
+  answers: [present, absent, unsure]
+  scope: >-
+    Judge the repository's own application and library code (not tests, docs or vendored
+    dependencies). For code_execution judge Python code only; for every other capability judge
+    code in any language.
+  capabilities:
+    rag: >-
+      The application retrieves documents from a vector store or search index and passes them to
+      a model (a retriever, vector database or index).
+    agents_tools: >-
+      A model can call tools or functions: an agent framework, an MCP server or client, or
+      function calling with a tools list.
+    memory: >-
+      The application keeps conversation or user memory beyond a single request: a checkpointer,
+      a message history, a memory store.
+    multi_agent: >-
+      Several agents or models coordinate: a crew, a group chat, a supervisor or swarm.
+    code_execution: >-
+      The application executes code or shell commands as part of what it does: exec/eval,
+      subprocess or os.system, a REPL or sandbox tool, a code interpreter.
+    frontier_model: >-
+      The application calls a hosted frontier-model API (OpenAI, Anthropic, Google, Cohere,
+      Mistral, Groq and similar), directly or through a wrapper such as LiteLLM or LangChain.
