@@ -259,7 +259,10 @@ def build_backend_problems() -> list[str]:
     wanted = re.search(r"^hatchling==([\w.]+)", lock, re.MULTILINE)
     if wanted is None:
         return ["release/requirements.lock does not pin hatchling"]
-    have = importlib.metadata.version("hatchling")
+    try:
+        have = importlib.metadata.version("hatchling")
+    except importlib.metadata.PackageNotFoundError:
+        return ["hatchling is not installed (install release/requirements.lock)"]
     if have != wanted.group(1):
         return [f"hatchling {have} is installed, the lock pins {wanted.group(1)}"]
     return []

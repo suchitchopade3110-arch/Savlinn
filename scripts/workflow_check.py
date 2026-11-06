@@ -227,7 +227,8 @@ def check_release(data: Any, name: str) -> list[str]:
             if "pypi-publish" in str(step.get("uses", "")):
                 url = str(with_.get("repository-url", ""))
                 cond = str(step.get("if", ""))
-                if "test.pypi.org" not in url and "event_name == 'push'" not in cond:
+                exact = cond.replace("${{", "").replace("}}", "").replace(" ", "")
+                if "test.pypi.org" not in url and exact != "github.event_name=='push'":
                     problems.append(
                         f"REL-TARGET: {name}: a step publishing to the real PyPI is not limited "
                         "to a tag push"
@@ -254,7 +255,7 @@ def check_release(data: Any, name: str) -> list[str]:
 
 
 PYTHON_M = re.compile(
-    r"(?:python[\w.]*|\$\{?PYTHON\}?|/bin/python)\"?\s+(?P<flags>(?:-\S+\s+)*?)-m\b"
+    r"(?:python[\w.]*|\bpy\b|\"?\$\{?\w+\}?\"?|\$\(which python[\w.]*\))(?P<mid>[^;&|\n]*?)\s-m\b"
 )
 
 
@@ -271,7 +272,7 @@ def check_action(data: Any, name: str) -> list[str]:
         if isinstance(run, str):
             code = "\n".join(ln for ln in run.splitlines() if not ln.lstrip().startswith("#"))
             for match in PYTHON_M.finditer(code.replace("\\\n", " ")):
-                if "-I" not in match["flags"].split():
+                if "-I" not in match["mid"].split():
                     out.append(f"WF-PYTHON-M: {name}: `{match.group(0)}...` runs without -I")
     return out
 

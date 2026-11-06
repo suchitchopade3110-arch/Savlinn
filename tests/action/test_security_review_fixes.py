@@ -273,3 +273,46 @@ def test_annotation_messages_cannot_forge_a_second_command() -> None:
     assert "%250D" not in out
     assert "%0D%0A::error::forged" in out
     assert "a%25b" in out
+
+
+@pytest.mark.control("svalinn_ci.gitread.tracked_tree_is_clean", disabled=lambda repo: True)
+def test_ignored_files_in_a_prt_checkout_are_refused(tmp_path: Path) -> None:
+    sc = pull_request(
+        tmp_path, {".gitignore": "ignored/\n"}, {"evil.py": "x = 1\n"}, event="pull_request_target"
+    )
+    sc.environ["GITHUB_SHA"] = sc.base
+    sc.environ["GITHUB_REF"] = "refs/heads/main"
+    git(sc.repo, "checkout", "-q", sc.base)
+    (sc.repo / "ignored").mkdir()
+    (sc.repo / "ignored" / "x.py").write_text("print('hidden by .gitignore')\n")
+    assert refused(lambda: scan(sc, sc.repo / "ignored"))
+    assert refused(lambda: scan(sc))
+
+
+@pytest.mark.control("workflow_check.check_action", disabled=lambda data, name: [])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "python -W ignore -m venv x",
+        "python -X dev -m pip list",
+        '"$PY" -m venv x',
+        '"${PYBIN}" -m pip list',
+        "$(which python) -m pip list",
+        "py -m pip list",
+    ],
+)
+def test_python_m_forms_the_first_rule_missed_are_flagged(line: str) -> None:
+    action = {"runs": {"using": "composite", "steps": [{"shell": "bash", "run": line}]}}
+    assert "WF-PYTHON-M" in {p.split(":")[0] for p in wc.check_action(action, "action.yml")}
+
+
+@pytest.mark.control("workflow_check.check_release", disabled=lambda data, name: [])
+def test_a_push_or_true_condition_is_not_a_tag_push_only_condition() -> None:
+    def change(d: dict[str, Any]) -> None:
+        for step in d["jobs"]["publish"]["steps"]:
+            if "pypi-publish" in str(step.get("uses")) and "repository-url" not in step.get(
+                "with", {}
+            ):
+                step["if"] = "${{ github.event_name == 'push' || true }}"
+
+    assert "REL-TARGET" in release_mutant(change)

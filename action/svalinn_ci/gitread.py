@@ -166,7 +166,9 @@ def tracked_tree_is_clean(repo: Path) -> bool:
     """Nothing differs from HEAD: no modified or untracked file, and no file hidden from git with
     ``skip-worktree`` or ``assume-unchanged`` (used to refuse a ``pull_request_target`` checkout
     that has had pull-request content copied over the base commit)."""
-    done = run_git(repo, "status", "--porcelain", "--untracked-files=normal", check=False)
+    done = run_git(
+        repo, "status", "--porcelain", "--untracked-files=normal", "--ignored", check=False
+    )
     if done.returncode != 0 or done.stdout.strip():
         return False
     flags = run_git(repo, "ls-files", "-v", check=False)
