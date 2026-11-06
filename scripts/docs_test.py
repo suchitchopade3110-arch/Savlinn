@@ -260,7 +260,11 @@ def run_in_container(keep: bool) -> int:
             "docker", "run", "--rm", "--init",
             "-v", f"{work}:{work}", "-w", str(clone),
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
-            "-e", "HOME=/root", "-e", f"TMPDIR={tmp}", *extra, IMAGE,
+            "-e", "HOME=/root", "-e", f"TMPDIR={tmp}",
+            # the clone belongs to the invoking user, the container runs as root: git would refuse
+            # it as "dubious ownership" (a throwaway clone in a throwaway container)
+            "-e", "GIT_CONFIG_COUNT=1", "-e", "GIT_CONFIG_KEY_0=safe.directory",
+            "-e", "GIT_CONFIG_VALUE_0=*", *extra, IMAGE,
             "python", "scripts/docs_test.py", "--inside",
         ]  # fmt: skip
         print("docs-test: " + " ".join(shlex.quote(c) for c in command), flush=True)
@@ -271,7 +275,17 @@ def run_in_container(keep: bool) -> int:
         else:
             # files were created by root inside the container
             subprocess.run(
-                ["docker", "run", "--rm", "-v", f"{work}:{work}", IMAGE, "rm", "-rf", str(work)],
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-v",
+                    f"{work}:{work}",
+                    IMAGE,
+                    "sh",
+                    "-c",
+                    f"rm -rf '{work}'/* '{work}'/.[!.]*",
+                ],
                 check=False,
             )
             shutil.rmtree(work, ignore_errors=True)
