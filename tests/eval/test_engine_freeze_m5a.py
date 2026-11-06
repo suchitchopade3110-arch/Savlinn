@@ -22,4 +22,4 @@ def test_the_rule_pack_digest_is_the_frozen_one() -> None:
 def test_m5a_added_nothing_under_the_frozen_paths() -> None:
     # the new code lives in action/, scripts/, tests/, docs/, release/ and .github/
     assert eval_corpus.ENGINE_PATHS == ("src", "probe/src", "docker")
-    assert eval_corpus.ENGINE_MAY_CHANGE == {"src/svalinn/rules/maturity.yaml"}
+    assert {"src/svalinn/rules/maturity.yaml"} == eval_corpus.ENGINE_MAY_CHANGE

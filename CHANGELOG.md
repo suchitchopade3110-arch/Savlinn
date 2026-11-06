@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - R1 static check (M3.6): flags model clients, `create_agent` calls and tools that bypass `svalinn_probe` wrappers in repos that import it (experimental).
 - `make image-test` (inspect and traced-egress tests), `make policy-check` (N2 denylist, N10 licences, rules-dir grep), `make bench-static` (speed and budgets; results in `docs/peakskill/facts/M3-bench-static.md`); CI jobs `image` and `bench-static`.
 
+- GitHub Action (M5.2, `action.yml`): scan and `svalinn diff` against a baseline and `svalinn.yaml` read from a trusted ref (the pull request's base commit, or the default branch), never from the pull request's files; probes refused on pull-request events; `pull_request_target` refused with a head checkout; untrusted text reaches the log only through `::stop-commands::` and the report escaping; SARIF only on a push to the default branch; the first push to the default branch offers a baseline artifact. Example workflow `examples/ci/svalinn.yml`.
+- User guide `docs/` (M5.4) with `make docs-test`, which runs every documented command in a clean container.
+- Release dry run (M5.3): `make release-dryrun`, `.github/workflows/release.yml` (PyPI Trusted Publishing, `environment: release`) and `image.yml` (GHCR, digest to release notes), both validated with a pinned `actionlint` and not run; `docs/peakskill/RELEASE.md`.
+
 ### Changed
 - Report schema is `svalinn.report/v2` (adds `rows[].tool_links`); v1 reports no longer verify.
 - S4 gate detection is per tool; the repository-wide limit is gone. S4 also catches `getattr(module, name)(...)` and `__import__(...)` forms; S2 follows `**dict` arguments and any truthy constant.

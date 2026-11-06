@@ -100,6 +100,8 @@ Reports and baselines are **integrity-checked, not signed** (signing is planned 
 
 Target metric: **under 10 minutes from `pipx install` to the first verified finding** on the public demo app.
 
+The [user guide](docs/README.md) (quickstart, probe guide, CI, what a clean result means, limits, privacy) is tested: `make docs-test` runs every command in it in a clean container. The GitHub Action for pull requests is described in [`docs/ci.md`](docs/ci.md); it takes the baseline only from a trusted ref.
+
 ## Roadmap
 
 | Milestone | Content | Status |
@@ -109,7 +111,7 @@ Target metric: **under 10 minutes from `pipx install` to the first verified find
 | M2 | Probe harness end to end on one demo app (**first complete demo**) | Planned |
 | M3 | Static scanner and hardened container | Planned |
 | M4 | Evaluation (precision and recall) and side-by-side benchmark | Planned |
-| M5 | PyPI release and GitHub Action | Planned |
+| M5 | PyPI release and GitHub Action | M5-A built (Action, docs, release dry run); nothing published |
 
 After v0.1: streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps. Details are in [`docs/peakskill/TASKS.md`](docs/peakskill/TASKS.md) and [`REQUIREMENTS.md`](docs/peakskill/REQUIREMENTS.md).
 
