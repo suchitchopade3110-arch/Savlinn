@@ -49,7 +49,7 @@ def test_action_yml_passes() -> None:
 
 def test_the_example_is_read_only_on_pull_requests() -> None:
     data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
-    assert wc._triggers(data) == {"pull_request", "push"}
+    assert wc._triggers(data) == {"pull_request", "push", "workflow_dispatch"}
     assert data["permissions"] == {"contents": "read"}
     pr = data["jobs"]["pull-request"]
     assert pr["permissions"] == {"contents": "read"}
@@ -195,3 +195,14 @@ def test_unsupported_events_are_refused(event: str) -> None:
     except Exception as exc:
         caught = exc
     assert isinstance(caught, Refused)
+
+
+def test_the_docs_show_the_example_workflow_verbatim() -> None:
+    doc = (ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+    assert "```yaml\n" + EXAMPLE.read_text(encoding="utf-8").rstrip("\n") + "\n```" in doc
+
+
+def test_the_docs_pin_the_action_by_sha_and_say_the_example_sha_is_a_placeholder() -> None:
+    doc = (ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+    assert "full commit SHA, not" in doc
+    assert "placeholder" in doc

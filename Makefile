@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -29,7 +29,7 @@ test:
 
 # Security meta-tests (M1.9): each control is disabled in turn and its test must fail.
 meta:
-	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli tests/eval tests/test_policy_check.py probe/tests --meta
+	$(PY) -m pytest tests/security tests/prober tests/rules tests/detectors tests/cli tests/eval tests/action tests/docs tests/release tests/test_policy_check.py probe/tests --meta
 
 license-check:
 	$(PY) -m pytest -q tests/test_layout.py -k licences
@@ -143,3 +143,11 @@ bench-compare:
 # exit 3 and never pass.
 eval-labels eval-report:
 	@echo "$@: not available until the labels exist (M4 Phase 2/3); exiting 3" >&2; exit 3
+
+# ---- M5-A (docs/peakskill/goals/M5A-release-prep.md) ------------------------------------------------
+# M5.4 / H8: run every command in docs/*.md in a clean container (fresh clone of HEAD, no cache),
+# failing on any mismatch with the documented exit code or output. Needs Docker; installs from PyPI
+# and builds the scanner image inside the run (several minutes). Behind a TLS-inspecting proxy set
+# DOCS_TEST_DOCKER_ARGS (extra `docker run` arguments: proxy variables, a CA bundle mount).
+docs-test:
+	$(PY) scripts/docs_test.py

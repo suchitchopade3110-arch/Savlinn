@@ -120,6 +120,7 @@ extra-standard-library = ["tomllib"]
 "scripts/bench_static.py" = ["E501", "S603", "S607", "S310"]
 "scripts/eval_*.py" = ["E501", "S603", "S607", "S310", "S108", "S101"]  # M4 evaluation tooling
 "scripts/label.py" = ["E501"]
+"scripts/docs_test.py" = ["E501", "S101", "PT018", "S603", "S607"]  # M5.4 docs runner
 "scripts/bench_compare.py" = ["E501", "S603", "S607", "S105"]
 "tests/eval/**" = ["PT018"]
 "tests/action/**" = ["PT018"]
