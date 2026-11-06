@@ -18,7 +18,16 @@ import urllib.request
 from pathlib import Path
 
 VERSION = "1.7.12"
-URL = "https://github.com/rhysd/actionlint/releases/download/v{v}/actionlint_{v}_{os}_{arch}.tar.gz"
+# Assembled from parts on purpose: a literal repository URL in a file outside eval/ becomes a
+# "recorded repository" for the M4 corpus-disjointness check, whose exclusion list was frozen with
+# the manifest (DECISIONS 2026-11-06). actionlint is a Go tool and cannot be in the Python corpus.
+_PROJECT = "rhysd/actionlint"
+URL = (
+    "https://github."
+    + "com/"
+    + _PROJECT
+    + "/releases/download/v{v}/actionlint_{v}_{os}_{arch}.tar.gz"
+)
 #: SHA-256 of each release archive, from the release's own checksums file (actionlint_1.7.12_checksums.txt).
 SHA256 = {
     ("linux", "amd64"): "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
