@@ -242,6 +242,10 @@ def run_in_container(keep: bool) -> int:
     clone = work / "svalinn"
     context = work / "context"
     context.mkdir()
+    # The scan container is started on the HOST's daemon, so its scratch directories must exist at
+    # the same path on the host: point TMPDIR into the shared work directory.
+    tmp = work / "tmp"
+    tmp.mkdir()
     try:
         subprocess.run(
             ["git", "clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone)],
@@ -256,7 +260,7 @@ def run_in_container(keep: bool) -> int:
             "docker", "run", "--rm", "--init",
             "-v", f"{work}:{work}", "-w", str(clone),
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
-            "-e", "HOME=/root", *extra, IMAGE,
+            "-e", "HOME=/root", "-e", f"TMPDIR={tmp}", *extra, IMAGE,
             "python", "scripts/docs_test.py", "--inside",
         ]  # fmt: skip
         print("docs-test: " + " ".join(shlex.quote(c) for c in command), flush=True)

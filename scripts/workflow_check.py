@@ -15,6 +15,16 @@ Violation codes (every one is a rule of the safe CI pattern):
 * ``WF-CREDS``         ``actions/checkout`` without ``persist-credentials: false``
 * ``WF-RUN-EXPR``      a ``${{ ... }}`` expression inside a ``run:`` script
 * ``WF-CACHE``         a cache in a job that holds elevated permissions
+
+Release workflows (``check_release``) add:
+
+* ``REL-TRIGGER``      anything but a version-tag push (and, for ``release.yml``, a manual run)
+* ``REL-ENV``          a job with permissions beyond ``contents: read`` that is not in the
+  ``release`` environment (the one with a required reviewer)
+* ``REL-OIDC``         ``id-token: write`` anywhere but the publish job
+* ``REL-SECRET``       any secret other than the workflow's own token, or a PyPI password/user
+* ``REL-NEEDS``        a publishing job that does not need the build job
+* ``REL-TARGET``       a manual run that can reach the real PyPI
 """
 
 from __future__ import annotations
@@ -136,6 +146,79 @@ def check_workflow(data: Any, name: str, policy: Policy | None = None) -> list[s
             if not SHA_RE.fullmatch(ref):
                 out.append(f"WF-UNPINNED: {where}: reusable workflow '{uses_job}' is not pinned")
     return out
+
+
+RELEASE_JOBS = {
+    # workflow -> (job allowed to hold the elevated scope, the scope)
+    "release.yml": ("publish", "id-token: write"),
+    "image.yml": ("push", "packages: write"),
+}
+
+
+def check_release(data: Any, name: str) -> list[str]:
+    """``release.yml`` and ``image.yml``: tag-triggered, approval-gated, least privilege (T23)."""
+    job_name, scope = RELEASE_JOBS[name]
+    policy = Policy({job_name: frozenset({scope})})
+    problems = check_workflow(data, name, policy)
+    if not isinstance(data, dict):
+        return problems
+    on = data.get("on", data.get(True))
+    allowed = {"push", "workflow_dispatch"} if name == "release.yml" else {"push"}
+    triggers = _triggers(data)
+    if not triggers <= allowed or "push" not in triggers:
+        problems.append(
+            f"REL-TRIGGER: {name}: triggers {sorted(triggers)}, allowed {sorted(allowed)}"
+        )
+    push = on.get("push") if isinstance(on, dict) else None
+    tags = push.get("tags") if isinstance(push, dict) else None
+    if not isinstance(push, dict) or set(push) != {"tags"}:
+        problems.append(f"REL-TRIGGER: {name}: push must filter on version tags only (no branches)")
+    elif not all(isinstance(t, str) and t.startswith("v[0-9]") for t in tags or []):
+        problems.append(f"REL-TRIGGER: {name}: the tag filter is not a version pattern")
+    jobs = data.get("jobs") or {}
+    for jname, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        granted = _perm_strings(job.get("permissions")) - {"contents: read"}
+        if granted and job.get("environment") != "release":
+            problems.append(
+                f"REL-ENV: {name} job '{jname}': elevated permissions without environment: release"
+            )
+        if "id-token: write" in granted and jname != "publish":
+            problems.append(
+                f"REL-OIDC: {name} job '{jname}': id-token: write outside the publish job"
+            )
+        if jname == job_name and "build" in jobs:
+            needs = job.get("needs")
+            needs = [needs] if isinstance(needs, str) else (needs or [])
+            if "build" not in needs:
+                problems.append(f"REL-NEEDS: {name} job '{jname}': does not need the build job")
+        for step in _steps(job):
+            with_ = step.get("with") or {}
+            if "pypi-publish" in str(step.get("uses", "")) and ({"password", "user"} & set(with_)):
+                problems.append(
+                    f"REL-SECRET: {name}: a PyPI password/user is set (use Trusted Publishing)"
+                )
+            if "pypi-publish" in str(step.get("uses", "")):
+                url = str(with_.get("repository-url", ""))
+                cond = str(step.get("if", ""))
+                if "workflow_dispatch" in cond and "test.pypi.org" not in url:
+                    problems.append(
+                        f"REL-TARGET: {name}: a manual run can publish to the real PyPI"
+                    )
+    text = yaml.safe_dump(data)
+    for secret in re.findall(r"secrets\.([A-Za-z0-9_]+)", text):
+        if secret != "GITHUB_TOKEN":  # noqa: S105 (a name, not a value)
+            problems.append(f"REL-SECRET: {name}: uses secrets.{secret}")
+    inputs = (
+        ((on or {}).get("workflow_dispatch") or {}).get("inputs") if isinstance(on, dict) else None
+    )
+    for iname, spec in (inputs or {}).items():
+        if isinstance(spec, dict) and spec.get("options") not in (["testpypi"], None):
+            problems.append(
+                f"REL-TARGET: {name}: manual input '{iname}' allows {spec.get('options')}"
+            )
+    return problems
 
 
 def check_action(data: Any, name: str) -> list[str]:

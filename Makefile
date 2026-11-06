@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: release-dryrun docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -151,3 +151,16 @@ eval-labels eval-report:
 # DOCS_TEST_DOCKER_ARGS (extra `docker run` arguments: proxy variables, a CA bundle mount).
 docs-test:
 	$(PY) scripts/docs_test.py
+
+# M5.3 / H9: build and check both distributions, install each wheel in a fresh venv, check versions
+# and artefact contents, validate the release and image workflows with the pinned actionlint, and
+# run tests/release. Uploads and pushes nothing (release.yml and image.yml are never run here).
+RELEASE_VENV ?= .release-venv
+release-dryrun:
+	$(PY) -m venv $(RELEASE_VENV)
+	$(RELEASE_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps -r release/requirements.lock
+	$(PY) scripts/install_actionlint.py
+	.tools-ci/bin/actionlint .github/workflows/*.yml
+	$(PY) scripts/workflow_check.py .github/workflows/ci.yml .github/workflows/facts-docker.yml action.yml
+	$(RELEASE_VENV)/bin/python scripts/release_dryrun.py
+	SVALINN_REQUIRE_ACTIONLINT=1 $(PY) -m pytest tests/release -q

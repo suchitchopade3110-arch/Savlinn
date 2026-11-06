@@ -1,0 +1,67 @@
+name: image
+
+# M5-A: written and validated, NOT run. Builds the scanner image from docker/scanner.Dockerfile
+# (digest-pinned bases, hash-locked packages) and pushes it to GHCR when a `v<x.y.z>` tag is
+# pushed, after a person approves the `release` environment. The pushed digest is written to the
+# job summary and to an artifact to paste into the release notes. Signing and an SBOM are v0.2.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: build and push the scanner image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release  # required reviewer
+    permissions:
+      contents: read
+      packages: write  # push to ghcr.io/<owner>/svalinn-scanner; only this job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check that the tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Build the image
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "IMAGE=ghcr.io/${owner}/svalinn-scanner" >> "$GITHUB_ENV"
+          docker build -f docker/scanner.Dockerfile -t "ghcr.io/${owner}/svalinn-scanner:${GITHUB_REF_NAME}" .
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push and record the digest
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${GITHUB_REF_NAME}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${IMAGE}:${GITHUB_REF_NAME}")"
+          mkdir -p release-notes
+          {
+            echo "### Scanner image"
+            echo
+            echo "\`${digest}\`"
+            echo
+            echo "Pass it to the CLI with \`svalinn scan --image ${digest}\`."
+          } > release-notes/image-digest.md
+          cat release-notes/image-digest.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the release-notes snippet
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes-image
+          path: release-notes/image-digest.md
+          if-no-files-found: error
+          retention-days: 30

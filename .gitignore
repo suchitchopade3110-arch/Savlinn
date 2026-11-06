@@ -44,3 +44,6 @@ svalinn-out/
 .eval-cache
 .compare-tools/
 selftest-fixture/
+.tools-ci/
+dist-dryrun/
+.release-venv/
