@@ -40,7 +40,10 @@ def test_the_example_workflow_passes_the_pattern_checks() -> None:
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_workflow_of_this_repository_passes(path: Path) -> None:
-    assert wc.check_path(path) == []
+    if path.name in wc.RELEASE_JOBS:  # the release workflows have their own, stricter policy
+        assert wc.check_release(wc.load(path), path.name) == []
+    else:
+        assert wc.check_path(path) == []
 
 
 def test_action_yml_passes() -> None:
