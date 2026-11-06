@@ -112,13 +112,20 @@ def empty_baseline_bytes(report: Report) -> bytes:
     return canonical_bytes(empty.to_json_dict()) + b"\n"
 
 
-Scanner = Callable[[Path, Path, Path | None, str, Mapping[str, str]], runner.CliResult]
+Scanner = Callable[[Path, Path, Path | None, str, str | None, Mapping[str, str]], runner.CliResult]
 
 
 def docker_scan(
-    path: Path, out: Path, config: Path | None, image: str, environ: Mapping[str, str]
+    path: Path,
+    out: Path,
+    config: Path | None,
+    image: str,
+    commit: str | None,
+    environ: Mapping[str, str],
 ) -> runner.CliResult:
     args = ["scan", str(path), "--out", str(out), "--image", image]
+    if commit is not None:
+        args += ["--commit", commit]
     if config is not None:
         args += ["--config", str(config)]
     return runner.run_cli(args, env=runner.cli_env(environ), cwd=out.parent)
@@ -156,7 +163,12 @@ def run_scan_job(
         + "."
     )
 
-    scan = scanner(options.path, out, config_file, options.image, environ)
+    # The engine reads HEAD of the directory it is given; for a sub-directory of the checkout the
+    # commit is passed explicitly.
+    commit = None
+    if options.path.resolve() != repo.resolve():
+        commit = gitread.head_commit(repo)
+    scan = scanner(options.path, out, config_file, options.image, commit, environ)
     log.untrusted("svalinn scan (stdout)", scan.stdout)
     log.untrusted("svalinn scan (stderr)", scan.stderr)
     result = JobResult(INCOMPLETE, baseline_source=ref.source if baseline.found else "none")
@@ -200,15 +212,16 @@ def run_scan_job(
 
     # The default branch defines the baseline: the first push when there is none, or a manual
     # re-run to refresh it. The file is only ever an artifact to commit through review.
-    defines = context.may_write_baseline(ctx) and (
-        not baseline.found or ctx.is_dispatch_on_default_branch
-    )
+    refresh = ctx.is_dispatch_on_default_branch
+    defines = context.may_write_baseline(ctx) and (not baseline.found or refresh)
     if defines and not baseline.found and code == GATE_FAILED:
         # No baseline exists anywhere yet: this run defines it. Never on a pull request.
         code = OK
         result.gate = "ok"
     new_baseline = out / "baseline.json"
-    if defines and code != INCOMPLETE and new_baseline.is_file():
+    # A manual refresh must work exactly when the old baseline is no longer comparable (a new
+    # resolver, register or tool version makes `diff` exit 3), so it needs only a completed scan.
+    if defines and (code != INCOMPLETE or refresh) and new_baseline.is_file():
         result.baseline_written = True
         result.new_baseline = new_baseline
     result.exit_code = code

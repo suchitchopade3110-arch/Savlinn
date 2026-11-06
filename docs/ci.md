@@ -1,5 +1,12 @@
 # CI: the GitHub Action
 
+**What the gate can do in v0.1.** Every static rule is still `experimental`, and an experimental
+finding (`LIKELY_FAILURE`) never fails the gate. Until the M4 evaluation graduates a rule, the gate
+fails on `INCOMPLETE`, on a contradicted "not applicable" claim and on probe results
+(`FAILURE_OBSERVED` from a canary leak or a forbidden tool call); a static finding shows up in the
+summary but does not block a pull request. The baseline machinery below is already in place for
+the day rules graduate.
+
 The action scans the checked-out repository in the hardened container and compares the result with
 a **baseline read from a trusted ref**. The gate fails only on findings that are new compared with
 that baseline, on a contradicted "not applicable" claim, and on `INCOMPLETE`. The job summary works
@@ -103,7 +110,16 @@ its own, it could always make the gate pass. So:
 * A baseline that exists but is corrupt, edited or from a different resolver or register is
   `INCOMPLETE`, never "missing".
 * To accept new findings later, start the workflow by hand on the default branch
-  (`workflow_dispatch`): it attaches a refreshed baseline to commit the same way.
+  (`workflow_dispatch`): it attaches a refreshed baseline to commit the same way. This also works
+  after upgrading Svalinn or the register, when the old baseline can no longer be compared
+  (`INCOMPLETE`): the refresh needs only a completed scan.
+* **A pull request that updates the baseline cannot pass its own check**, because it is judged
+  against the baseline of its base commit: its new findings are new. That is the point (a
+  pull request cannot approve itself). Merge it with a code owner's bypass of the required check
+  (or an administrator override), after reviewing the baseline diff. The same applies to the first
+  baseline when gating findings already exist, and to bumping the action's pinned SHA when the
+  new version changes the resolver or tool versions: update the baseline in the same change and
+  expect that one pull request to need the bypass.
 
 `svalinn.yaml` (the "not applicable" claims) and any probe target follow the same rule: they are
 read from the trusted commit, so a pull request cannot grant itself an exemption.
@@ -119,16 +135,43 @@ owners for changes under `.github/` and `.svalinn/`.
 
 ## Probes in CI
 
-`svalinn probe` is refused on every `pull_request*` event (and any event not on a short allow-list
-of `push`, `schedule` and `workflow_dispatch`). Put it in a separate workflow, with the run token in
-a secret, started on a schedule or on a push to the default branch, after your app is up. The probe
-target file is read from the pushed commit.
+**The Action** refuses a probe on every `pull_request*` event, and on any event that is not
+`push`, `schedule` or `workflow_dispatch`. **The `svalinn probe` command itself does not check the
+event yet** (planned: PROGRESS "Blockers"), so never call it from a workflow that runs on pull
+requests. Put probes in a separate workflow started on a schedule or on a push, after your app is
+up, with the run token in the job's `env` (the action does not create one):
+
+```yaml notest
+# notest: a template, it needs your app; the workflow patterns are checked by the test suite
+on:
+  schedule:
+    - cron: "17 3 * * *"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      SVALINN_RUN_TOKEN: ${{ secrets.SVALINN_RUN_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # start your app here, in test mode, with the same token
+      - uses: suchitchopade3110-arch/savlinn@<release commit SHA>
+        with:
+          probe-target: svalinn.target.yaml
+```
+
+The probe step also runs the scan (it is one action); the target file is read from the pushed
+commit, not from the working tree.
 
 ## Inputs and outputs
 
 | Input | Default | |
 |---|---|---|
-| `path` | `.` | Directory to scan, inside the workspace |
+| `path` | `.` | Directory to scan, inside the workspace (for a sub-directory the action passes the commit to the scanner) |
 | `baseline-path` | `.svalinn/baseline.json` | Read from the trusted ref |
 | `config-path` | `svalinn.yaml` | Read from the trusted ref |
 | `upload-sarif` | `true` | Only ever acts on a push to the default branch |

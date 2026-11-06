@@ -210,3 +210,54 @@ def test_a_manual_run_on_another_branch_writes_no_baseline(tmp_path: Path) -> No
     result = run(sc, GATING)
     assert result.baseline_written is False
     assert result.upload_sarif is False
+
+
+def baseline_from_another_resolver() -> bytes:
+    """A well-formed baseline that `svalinn diff` cannot compare (different resolver/register)."""
+    from svalinn.core.baseline import make_baseline
+
+    old = make_baseline("a" * 64, "b" * 64, (), set(), "c" * 64)
+    return canonical_bytes(old.to_json_dict()) + b"\n"
+
+
+@pytest.mark.control("svalinn_ci.context.may_write_baseline", disabled=lambda ctx: False)
+def test_a_manual_refresh_works_when_the_old_baseline_is_no_longer_comparable(
+    tmp_path: Path,
+) -> None:
+    # after a Svalinn or register upgrade `diff` refuses the old baseline (exit 3); the refresh
+    # run must still hand over a new one, or the baseline could never be renewed
+    sc = dispatch_on(tmp_path, "refs/heads/main", {BASELINE: baseline_from_another_resolver()})
+    result = run(sc, GATING)
+    assert result.exit_code == 3
+    assert result.baseline_written is True
+
+
+def test_a_pull_request_against_an_incomparable_baseline_is_incomplete_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    sc = pull_request(tmp_path, {BASELINE: baseline_from_another_resolver()}, {})
+    result = run(sc, GATING)
+    assert result.exit_code == 3
+    assert result.baseline_written is False
+
+
+def test_a_sub_directory_scan_passes_the_commit(tmp_path: Path) -> None:
+    from typing import Any
+
+    sc = pull_request(tmp_path, {"svc/app.py": "x = 1\n"}, {})
+    seen: dict[str, Any] = {}
+    options = pipeline.ScanOptions(
+        path=sc.repo / "svc", workdir=Path(sc.environ["RUNNER_TEMP"]) / "svalinn-scan"
+    )
+    pipeline.run_scan_job(
+        sc.environ, options, logsafe.Log(stream=_Sink()), scanner=fake_scanner(NONGATING, seen=seen)
+    )
+    assert seen["commit"] == sc.merge
+    seen.clear()
+    options = pipeline.ScanOptions(
+        path=sc.repo, workdir=Path(sc.environ["RUNNER_TEMP"]) / "svalinn-scan"
+    )
+    pipeline.run_scan_job(
+        sc.environ, options, logsafe.Log(stream=_Sink()), scanner=fake_scanner(NONGATING, seen=seen)
+    )
+    assert seen["commit"] is None

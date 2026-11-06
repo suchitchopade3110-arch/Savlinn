@@ -175,9 +175,15 @@ def fake_scanner(*records: dict[str, Any], seen: dict[str, Any] | None = None) -
     from svalinn.core.report import report_to_baseline
 
     def scan(
-        path: Path, out: Path, config: Path | None, image: str, environ: Mapping[str, str]
+        path: Path,
+        out: Path,
+        config: Path | None,
+        image: str,
+        commit: str | None,
+        environ: Mapping[str, str],
     ) -> runner.CliResult:
         if seen is not None:
+            seen["commit"] = commit
             seen["config"] = config.read_bytes() if config is not None else None
             seen["path"] = path
         result = build_report_from(*records)

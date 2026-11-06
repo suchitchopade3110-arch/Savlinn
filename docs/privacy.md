@@ -1,6 +1,8 @@
 # Privacy
 
-**Svalinn sends nothing anywhere.** It has no telemetry, no update check and no account.
+**Svalinn sends no data about your code or your app anywhere.** It has no telemetry, no update
+check and no account. (Installing it, or building the scanner image, downloads packages and base
+images from their registries, like any install; the scan itself makes no connection.)
 
 * **Static scans are offline.** The scanner runs in a container with networking disabled, and a test
   traces every network connection the container tries to make (there are none).
@@ -16,5 +18,6 @@ calls a hosted LLM provider, that provider receives the test prompts and the syn
 not want that, point the app at a local model (Ollama, vLLM) for the probe. Svalinn cannot see
 or stop traffic that your app, your libraries or your tools send.
 
-In CI, the GitHub Action does not send anything either; GitHub itself sees your workflow's
-logs, summary and (on a push to the default branch) the SARIF you choose to upload.
+In CI, the GitHub Action sends nothing about your code either; GitHub itself sees your workflow's
+logs and summary and, on a push to the default branch, the SARIF (uploaded by default; set
+`upload-sarif: "false"` to turn it off).

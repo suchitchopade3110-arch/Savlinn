@@ -202,7 +202,12 @@ def check_release(data: Any, name: str) -> list[str]:
             if "pypi-publish" in str(step.get("uses", "")):
                 url = str(with_.get("repository-url", ""))
                 cond = str(step.get("if", ""))
-                if "workflow_dispatch" in cond and "test.pypi.org" not in url:
+                if "test.pypi.org" not in url and "event_name == 'push'" not in cond:
+                    problems.append(
+                        f"REL-TARGET: {name}: a step publishing to the real PyPI is not limited "
+                        "to a tag push"
+                    )
+                elif "workflow_dispatch" in cond and "test.pypi.org" not in url:
                     problems.append(
                         f"REL-TARGET: {name}: a manual run can publish to the real PyPI"
                     )

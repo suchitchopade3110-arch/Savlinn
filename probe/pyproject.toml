@@ -25,3 +25,6 @@ dependencies = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/svalinn_probe"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/LICENSE", "/README.md", "/pyproject.toml"]

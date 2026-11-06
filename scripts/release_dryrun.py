@@ -132,11 +132,38 @@ def artifact_problems(path: Path, names: list[str], read: Reader, *, package: st
             problems.append(
                 f"{label}: ships register data ({register_files[0]}) without its CC BY-SA 4.0 licence"
             )
+    if not is_wheel:
+        problems += sdist_layout_problems(label, names, package)
     if not is_wheel and package == "svalinn":
         lic = [n for n in names if n.endswith("register/LICENSE")]
         if lic and CC_BY_SA not in read(lic[0]).decode("utf-8", "replace"):
             problems.append(f"{label}: register/LICENSE is not the CC BY-SA 4.0 text")
     return problems
+
+
+#: What a source distribution of each package may contain at its top level (anything else, such as
+#: eval/, docs/peakskill or scripts/, is a leak of repository content into a public artefact).
+SDIST_TOP = {
+    "svalinn": {
+        "src",
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "pyproject.toml",
+        "PKG-INFO",
+        "CHANGELOG.md",
+        ".gitignore",
+    },
+    "svalinn-probe": {"src", "LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore"},
+}
+
+
+def sdist_layout_problems(label: str, names: list[str], package: str) -> list[str]:
+    tops = {n.split("/")[1] for n in names if n.count("/") >= 1}
+    extra = sorted(tops - SDIST_TOP[package])
+    return (
+        [f"{label}: unexpected top-level entries in the sdist: {', '.join(extra)}"] if extra else []
+    )
 
 
 def run(cmd: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
@@ -154,6 +181,7 @@ def build(out: Path) -> dict[str, list[Path]]:
                 sys.executable,
                 "-m",
                 "build",
+                "--no-isolation",  # hatchling comes from release/requirements.lock, hashed
                 "--sdist",
                 "--wheel",
                 "--outdir",
@@ -201,6 +229,8 @@ def install_test(name: str, wheel: Path, work: Path) -> tuple[str, str]:
             ]
         )
     run([py, "-m", "pip", "install", "--quiet", "--no-deps", str(wheel)])
+    # the wheel's own Requires-Dist must resolve from the index too (what `pipx install` will do)
+    run([py, "-m", "pip", "install", "--quiet", "--dry-run", str(wheel)])
     # run from a neutral directory with -I so nothing from this checkout is importable
     neutral = work / "neutral"
     neutral.mkdir(exist_ok=True)

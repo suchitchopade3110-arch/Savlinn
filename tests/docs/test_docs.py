@@ -126,3 +126,36 @@ def test_a_session_carries_state_between_commands(tmp_path: Path) -> None:
         assert code == 7
     finally:
         session.close()
+
+
+def test_a_command_that_reads_stdin_does_not_swallow_the_next_command(tmp_path: Path) -> None:
+    import os
+
+    session = docs_test.Session(tmp_path, dict(os.environ))
+    try:
+        assert session.run("cat")[0] == 0  # would block on the shared stdin without the redirect
+        assert session.run("echo next")[1].strip() == "next"
+    finally:
+        session.close()
+
+
+def test_the_numbers_in_the_docs_match_the_code() -> None:
+    from svalinn.core.evidence import Status
+    from svalinn.prober import stats, store
+
+    text = (DOCS / "clean-result.md").read_text(encoding="utf-8")
+    assert "11 risks" in text
+    assert len(Status) == 9  # the nine statuses of the table
+    bound = stats.approx_upper_bound(5)
+    assert f"{bound:.2f}".startswith("0.45")
+    assert "about **45%**" in text
+    assert "mode 0600" in (DOCS / "probe-guide.md").read_text(encoding="utf-8")
+    assert store.TTL_SECONDS == 7 * 24 * 3600
+
+
+def test_the_limits_page_has_its_specific_sentences() -> None:
+    text = (DOCS / "limits.md").read_text(encoding="utf-8")
+    assert "Tool names are matched\nby text" in text
+    assert "`experimental` until the M4 evaluation" in text
+    assert "does not refuse pull-request events yet" in text
+    assert "cannot fail on a static finding" in text

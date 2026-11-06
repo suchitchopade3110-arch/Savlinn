@@ -48,4 +48,5 @@ Exit 1: a failure was observed. Exit 3: incomplete.
 
 **Probes are never run on pull requests.** A pull request controls the target file and the app, and
 the probe step holds the run token. The GitHub Action refuses a probe on every `pull_request*`
-event; run probes on `push` to the default branch or on a schedule ([CI](ci.md)).
+event; run probes on `push` or on a schedule ([CI](ci.md)). The `svalinn probe` command does not
+check the event itself yet, so do not call it from a pull-request workflow.

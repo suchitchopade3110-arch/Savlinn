@@ -80,7 +80,9 @@ engine-tools = [
 packages = ["src/svalinn"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["probe/", "bench/", ".github/"]
+# An allow-list: the source distribution carries the package, its licences and README, nothing
+# else of the repository (no evaluation scans, plan files, scripts or workflows).
+include = ["/src", "/LICENSE", "/NOTICE", "/README.md", "/CHANGELOG.md", "/pyproject.toml"]
 
 # ---------- tooling ----------
 

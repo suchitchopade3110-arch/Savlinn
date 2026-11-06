@@ -55,7 +55,11 @@ def main(argv: list[str], environ: dict[str, str]) -> int:
         )
 
     result = pipeline.run_guarded(job, log)
-    pipeline.write_outputs(environ, result)
+    try:
+        pipeline.write_outputs(environ, result)
+    except pipeline.CIError as exc:
+        log.annotate("error", logsafe.clean_line(str(exc))[:300])
+        return exc.exit_code
     if result.exit_code != 0:
         log.annotate("error", f"svalinn {command}: exit {result.exit_code} (gate: {result.gate})")
     return result.exit_code

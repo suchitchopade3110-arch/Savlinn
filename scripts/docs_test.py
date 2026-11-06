@@ -178,7 +178,9 @@ class Session:
 
     def run(self, command: str, timeout: int = STEP_TIMEOUT) -> tuple[int, str]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
-        self.proc.stdin.write(f'{command}\necho "{SENTINEL} $?"\n')
+        # the group runs in the current shell (cd and activate carry over); stdin is closed for
+        # the command, so one that reads it cannot swallow the commands that follow
+        self.proc.stdin.write(f'{{\n{command}\n}} < /dev/null\necho "{SENTINEL} $?"\n')
         self.proc.stdin.flush()
         collected: list[str] = []
         deadline = time.monotonic() + timeout

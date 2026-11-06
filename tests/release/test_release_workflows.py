@@ -161,7 +161,16 @@ def _wide_top(d: dict[str, Any]) -> None:
     d["permissions"] = "write-all"
 
 
+def _publish_any_event(d: dict[str, Any]) -> None:
+    for step in d["jobs"]["publish"]["steps"]:
+        if "pypi-publish" in str(step.get("uses")) and "test.pypi.org" not in str(
+            step.get("with", {}).get("repository-url", "")
+        ):
+            step.pop("if", None)
+
+
 MUTANTS = {
+    "real-pypi-step-without-a-push-condition": ("REL-TARGET", RELEASE, _publish_any_event),
     "oidc-in-build-job": ("REL-OIDC", RELEASE, _oidc_in_build),
     "oidc-at-top-level": ("WF-PERM-WIDE", RELEASE, _oidc_at_top),
     "write-all": ("WF-PERM-WIDE", RELEASE, _wide_top),

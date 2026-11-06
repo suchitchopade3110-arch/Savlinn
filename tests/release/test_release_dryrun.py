@@ -221,3 +221,29 @@ def test_every_supported_platform_has_a_pinned_checksum() -> None:
     }
     assert all(re.fullmatch(r"[0-9a-f]{64}", v) for v in ia.SHA256.values())
     assert re.fullmatch(r"\d+\.\d+\.\d+", ia.VERSION)
+
+
+@pytest.mark.control("release_dryrun.artifact_problems", disabled=lambda *a, **k: [])
+@pytest.mark.parametrize(
+    "leak", ["eval/scans/x.json", "docs/peakskill/PLAN.md", "scripts/facts/f.py"]
+)
+def test_an_sdist_carrying_repository_content_is_reported(tmp_path: Path, leak: str) -> None:
+    files = {
+        "svalinn-1/LICENSE": "a",
+        "svalinn-1/NOTICE": "n",
+        "svalinn-1/src/svalinn/__init__.py": "",
+        f"svalinn-1/{leak}": "x",
+    }
+    found = problems(sdist(tmp_path, "svalinn-1.tar.gz", files), "svalinn")
+    assert any("unexpected top-level" in p for p in found), found
+
+
+def test_the_real_sdist_configuration_is_an_allow_list() -> None:
+    import tomllib
+
+    for where in (ROOT / "pyproject.toml", ROOT / "probe" / "pyproject.toml"):
+        sdist_cfg = tomllib.loads(where.read_text(encoding="utf-8"))["tool"]["hatch"]["build"][
+            "targets"
+        ]["sdist"]
+        assert "include" in sdist_cfg, where
+        assert "exclude" not in sdist_cfg, where

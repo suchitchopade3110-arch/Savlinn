@@ -12,7 +12,7 @@ outside the repository), **Open**, **Decision needed**.
 
 | # | Blocker | Status | Evidence | Owner | Clears when |
 |---|---|---|---|---|---|
-| 1 | **S1** baseline only from a trusted ref (M1 High, accepted residual risk; v0.1 blocker 5) | **Closed when M5-A merges** (control built and tested; the unsigned-baseline residual stays until v0.2 signing and is documented in `docs/limits.md`) | `tests/action/test_baseline_trust.py` (planted/rewritten/deleted baseline cannot change the gate; missing baseline on a PR = every gating finding new; corrupt = INCOMPLETE), meta-tests red when disabled, CI job `action-selftest` on a fixture repo | Builder (done); Suchit merges | PR merged with `action-selftest` green |
+| 1 | **S1** baseline only from a trusted ref (M1 High, accepted residual risk; v0.1 blocker 5) | **Built; closes on merge** after the independent reviews and a green `action-selftest` (the unsigned-baseline residual stays until v0.2 signing and is documented in `docs/limits.md`) | `tests/action/test_baseline_trust.py` (planted/rewritten/deleted baseline cannot change the gate; missing baseline on a PR = every gating finding new; corrupt = INCOMPLETE), meta-tests red when disabled, CI job `action-selftest` on a fixture repo | Builder (done); Suchit merges | PR merged with `action-selftest` green |
 | 2 | **R1** adapter blind to unwrapped clients/tools (v0.1 blocker 6) | **Decision needed.** Narrowed by the request counter (M2-B) and the static check (M3-B); still open for dynamic construction and hosted providers | SECURITY-REVIEW blocker 6; `docs/limits.md` §R1 | **Suchit**: accept the remainder for v0.1 (recommended: accept, it is documented to users) or ask for more | Suchit's answer recorded in DECISIONS |
 | 3 | **T16** safe CI pattern, **T17** no probes on PRs, **T12** base-branch config (blocker 4) | **T16 and T12 Closed by M5-A. T17: action side Closed; CLI side needs a decision** (the `svalinn probe` refusal lives in `src/svalinn/cli.py`, which the M4 freeze `engine_diff()` covers) | `tests/action/test_workflow_patterns.py`, `test_base_branch_config.py`, `test_probe_gating.py`; strict-xfail `test_cli_refuses_probe_on_pull_request_events` | **Suchit** decides how to land the CLI guard (options in PROGRESS "Blockers"; recommended: amend the freeze to exclude `src/svalinn/cli.py` and a new `src/svalinn/ci_env.py`, with a dated entry in PREREGISTRATION "Amendments", or land the guard after M4 Phase 3 in M5-B); builder implements | The xfail test XPASSes (then the marker is removed) |
 | 4 | **M4 Phase 3** graduation: relabel ≥ 14 days after the last round-1 label, release bar, independent methodology review | Open (waiting on Suchit's labels) | `eval/PREREGISTRATION.md`, `goals/M4-evaluation.md` | Suchit (labels), builder (Phase 3) | `make eval-report` published; graduation recorded in `rules/maturity.yaml` only |
@@ -23,10 +23,9 @@ outside the repository), **Open**, **Decision needed**.
 | 9 | **Publishing setup** | Not started. Written down in §3 | `.github/workflows/release.yml`, `image.yml` (validated, not run) | **Suchit** | §3 steps done and the TestPyPI rehearsal green |
 | 10 | **Final independent review and security review** | Open (M5-B). M5-A has its own reviews (SECURITY-REVIEW gate log) | — | Builder arranges, independent reviewers | No open blocker, major, Critical or unaccepted High |
 
-Also open from M5-A (not release blockers, but unverified): a real **fork-pull-request** run to see
-the token is read-only for `pull_request` from a fork (M0.4 F7.3 was checked against documentation
-only), and the **GitHub UI rendering** of SARIF in code scanning (M1.4, B4). Both need a real
-repository run after merge; owner Suchit or the builder in M5-B.
+| 11 | **Fork pull request** run: the token is read-only for `pull_request` from a fork (M0.4 F7.3 was checked against documentation only) | Untested | — | Suchit or builder (M5-B), needs a real fork | One fork PR run with the example workflow, result recorded |
+| 12 | **SARIF in the GitHub UI**: rendering of escaped text in code scanning (M1.4, B4) | Untested | — | Suchit or builder (M5-B), needs a repository with code scanning | A push to `main` with `security-events: write`, screenshot or note in the gate log |
+| 13 | **Claim the PyPI names** `svalinn` and `svalinn-probe` (both were unregistered on 2026-11-06; a typosquat is T23) | Open | — | **Suchit** | Pending publishers created on PyPI/TestPyPI (§3.2) soon, not on release day |
 
 ## 2. What M5-A built (all verified locally; CI results on the PR)
 
@@ -43,8 +42,12 @@ repository run after merge; owner Suchit or the builder in M5-B.
 ## 3. Publishing setup (Suchit; the builder does not touch repository settings)
 
 1. **GitHub environment.** Settings → Environments → create `release`; add yourself as a required
-   reviewer; restrict deployment to tags `v*`. Both workflows' publishing jobs use it, so nothing
-   publishes without a click.
+   reviewer; restrict deployment to tags `v*` **and the branch `main`** (the TestPyPI rehearsal runs
+   from `main`). Both workflows' publishing jobs use it, so nothing publishes without a click.
+   **Trap:** a job that names an environment that does not exist makes GitHub create it with *no*
+   reviewers, and the gate silently disappears. Before the first tag, open the environment and
+   confirm it shows the required reviewer; treat the rehearsal as passing only if it *paused* for
+   your approval.
 2. **PyPI Trusted Publishers.** On pypi.org, create the projects `svalinn` and `svalinn-probe`
    (a "pending publisher" works before the first upload) with: owner `suchitchopade3110-arch`,
    repository `Savlinn`, workflow `release.yml`, environment `release`. Repeat on test.pypi.org.
@@ -53,8 +56,9 @@ repository run after merge; owner Suchit or the builder in M5-B.
    visibility to public and link it to the repository afterwards.
 4. **Branch protection on `main`.** Make the Svalinn check required; require review from code
    owners for `.github/` and `.svalinn/` (a pull request can edit the workflow that runs the check).
-5. **TestPyPI rehearsal.** Actions → release → Run workflow (`target: testpypi`), approve the
-   `release` environment. It builds, checks and uploads both packages to TestPyPI only.
+5. **TestPyPI rehearsal.** Actions → release → Run workflow on `main` (`target: testpypi`), approve
+   the `release` environment. It builds, checks and uploads both packages to TestPyPI only. (A
+   version can be uploaded to TestPyPI once; bump it for the real tag.)
 6. **Version.** Set `0.1.0` in `pyproject.toml`, `probe/pyproject.toml` and
    `probe/src/svalinn_probe/__init__.py`; update `CHANGELOG.md`. `scripts/release_dryrun.py` fails
    if the versions disagree or the tag is not `v0.1.0`.
@@ -64,11 +68,15 @@ repository run after merge; owner Suchit or the builder in M5-B.
 1. `make check`, `make meta`, `make bench`, `make image-test`, `make docs-test`, `make release-dryrun`
    all green on the commit to release; CI green on `main`.
 2. Tag the commit on `main`: `git tag -s v0.1.0 && git push origin v0.1.0`. Both workflows start and
-   wait for approval; approve `release` once for each after reading the build job's log.
+   wait for approval. In `release.yml` the build job runs first without approval, so read its log
+   before approving `publish`. `image.yml` has one job, gated before it builds, so its build runs
+   only after you approve; its hardening is covered by `make image-test` in CI on the tagged commit
+   (check that run is green first).
 3. Copy the image digest from the `image` run's summary (or the `release-notes-image` artifact) into
-   the GitHub release notes.
-4. Pin the new SHA in `examples/ci/svalinn.yml`, `docs/ci.md` and the README; replace the
-   placeholder SHA there.
+   the GitHub release notes by hand (the workflow has no permission to edit a release).
+4. Pin the **tagged commit's** SHA in `examples/ci/svalinn.yml`, `docs/ci.md` and the README (a
+   follow-up commit after the tag; replace the placeholder SHA there and update the test that
+   checks the docs say it is one).
 5. Install from PyPI in a clean environment and run the quickstart again.
 
 ## 5. Not part of v0.1

@@ -18,7 +18,8 @@ is worded that way on purpose.
 | `INCOMPLETE` | Something failed, timed out, hit a cap or ran uninstrumented. Counts as a failure, never as a pass |
 
 The gate fails on a **new** verified error finding, a contradicted "not applicable" claim, and
-`INCOMPLETE`. `LIKELY_FAILURE` never fails the default gate.
+`INCOMPLETE`. `LIKELY_FAILURE` never fails the default gate. In v0.1 every static rule is experimental, so only
+probe results, `INCOMPLETE` and contradicted claims can fail it.
 
 ## `NO_FAILURE_OBSERVED` is bounded
 

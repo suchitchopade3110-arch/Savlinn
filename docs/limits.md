@@ -52,6 +52,9 @@ experimental after M4 whatever the numbers say.
   fewer) are not recognised as leaks.
 * The static scan reads the files in the repository. It does not see what is configured at run
   time, in a database, or in a model provider's console.
+* `svalinn probe` run directly (not through the Action) does not refuse pull-request events yet.
+  Never call it from a workflow that runs on pull requests.
+* The static gate cannot fail on a static finding until a rule graduates from `experimental`.
 * A pull request can edit the workflow that runs Svalinn. Make the check required and require
   review for changes under `.github/workflows` ([CI](ci.md)).
 

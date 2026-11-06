@@ -194,8 +194,10 @@ def hostile_report() -> Any:
 def run_pipeline(sc: Any, records: Any, scan_stdout: str) -> tuple[str, Path]:
     inner = fake_scanner(*records)
 
-    def scanner(path: Path, out: Path, config: Any, image: str, env: Any) -> runner.CliResult:
-        done = inner(path, out, config, image, env)
+    def scanner(
+        path: Path, out: Path, config: Any, image: str, commit: Any, env: Any
+    ) -> runner.CliResult:
+        done = inner(path, out, config, image, commit, env)
         return runner.CliResult(done.returncode, scan_stdout, scan_stdout)
 
     sink = io.StringIO()
