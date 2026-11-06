@@ -249,6 +249,22 @@ def install_test(name: str, wheel: Path, work: Path) -> tuple[str, str]:
     return "", out
 
 
+def build_backend_problems() -> list[str]:
+    """The wheels are built with the hatchling pinned (with hashes) in release/requirements.lock,
+    not whatever the index offers on the day: the installed one must be that version."""
+    import importlib.metadata
+    import re
+
+    lock = (ROOT / "release" / "requirements.lock").read_text(encoding="utf-8")
+    wanted = re.search(r"^hatchling==([\w.]+)", lock, re.MULTILINE)
+    if wanted is None:
+        return ["release/requirements.lock does not pin hatchling"]
+    have = importlib.metadata.version("hatchling")
+    if have != wanted.group(1):
+        return [f"hatchling {have} is installed, the lock pins {wanted.group(1)}"]
+    return []
+
+
 def tag_on_main(sha: str) -> bool:
     done = subprocess.run(
         ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", sha, "origin/main"],
@@ -289,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
             names, read = members(f)
             problems += artifact_problems(f, names, read, package=name)
 
+    problems += build_backend_problems()
     found = versions()
     installed = probe_version = ""
     with tempfile.TemporaryDirectory(prefix="svalinn-dryrun-") as tmp:

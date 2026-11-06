@@ -127,6 +127,13 @@ read from the trusted commit, so a pull request cannot grant itself an exemption
 Reports and baselines are integrity-checked, not signed (signing is planned for v0.2); see
 [limits](limits.md).
 
+## Run Svalinn in its own job, first
+
+Put the action in a job of its own, **before any step that runs the pull request's code** (tests,
+builds, scripts). A step that ran that code earlier in the same job can rewrite the event file the
+action reads, put its own programs first on `PATH`, or change files the action trusts. Use
+GitHub-hosted runners for pull requests from forks; a self-hosted runner keeps state between jobs.
+
 ## What a pull request can still do
 
 A pull request can edit the workflow file that runs Svalinn, or remove the check. No action can stop

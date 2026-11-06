@@ -44,6 +44,12 @@ outside the repository), **Open**, **Decision needed**.
 1. **GitHub environment.** Settings → Environments → create `release`; add yourself as a required
    reviewer; restrict deployment to tags `v*` **and the branch `main`** (the TestPyPI rehearsal runs
    from `main`). Both workflows' publishing jobs use it, so nothing publishes without a click.
+   Do not widen "deployment branches" beyond `main` and `v*` tags: any other branch could carry an
+   edited `release.yml` and still ask for the approval that grants the OIDC token. Add a **tag
+   ruleset** (Settings → Rules) so only maintainers can create `v*` tags, because the "tag is on
+   `main`" check inside the workflow is part of the tagged commit and cannot protect against a tag
+   on a commit that removed it. When approving, compare the tagged commit with `main` yourself
+   (GitHub does not let you block self-review as the only maintainer).
    **Trap:** a job that names an environment that does not exist makes GitHub create it with *no*
    reviewers, and the gate silently disappears. Before the first tag, open the environment and
    confirm it shows the required reviewer; treat the rehearsal as passing only if it *paused* for

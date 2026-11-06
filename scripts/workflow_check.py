@@ -15,6 +15,9 @@ Violation codes (every one is a rule of the safe CI pattern):
 * ``WF-CREDS``         ``actions/checkout`` without ``persist-credentials: false``
 * ``WF-RUN-EXPR``      a ``${{ ... }}`` expression inside a ``run:`` script
 * ``WF-CACHE``         a cache in a job that holds elevated permissions
+* ``WF-PYTHON-M``      in a composite action, ``python -m`` without ``-I`` (the workspace is the
+  pull request's tree and ``python -m`` imports from the current directory)
+* ``WF-DUPLICATE``     a duplicated key in the YAML (PyYAML keeps the last one, a reader may not)
 
 Release workflows (``check_release``) add:
 
@@ -53,8 +56,27 @@ class Policy:
     allow_prt: bool = False
 
 
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that refuses duplicate mapping keys."""
+
+
+def _no_duplicates(loader: _StrictLoader, node: yaml.MappingNode, deep: bool = False) -> Any:
+    seen: set[Any] = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"WF-DUPLICATE: duplicate key {key!r}", key_node.start_mark
+            )
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
+
+
 def load(path: Path) -> Any:
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=_StrictLoader)  # noqa: S506 (SafeLoader subclass)
 
 
 def _triggers(data: Mapping[str, Any]) -> set[str]:
@@ -96,6 +118,9 @@ def _check_step(where: str, step: Mapping[str, Any], out: list[str], *, elevated
     with_ = step.get("with")
     if elevated and isinstance(with_, dict) and with_.get("cache"):
         out.append(f"WF-CACHE: {where}: 'cache' input in a job with elevated permissions")
+    script = (step.get("with") or {}).get("script") if "github-script" in str(uses) else None
+    if isinstance(script, str) and "${{" in script:
+        out.append(f"WF-RUN-EXPR: {where}: a ${{{{ }}}} expression inside a github-script script")
     run = step.get("run")
     if isinstance(run, str) and "${{" in run:
         out.append(f"WF-RUN-EXPR: {where}: a ${{{{ }}}} expression inside run: (pass it via env:)")
@@ -173,7 +198,7 @@ def check_release(data: Any, name: str) -> list[str]:
     tags = push.get("tags") if isinstance(push, dict) else None
     if not isinstance(push, dict) or set(push) != {"tags"}:
         problems.append(f"REL-TRIGGER: {name}: push must filter on version tags only (no branches)")
-    elif not all(isinstance(t, str) and t.startswith("v[0-9]") for t in tags or []):
+    elif list(tags or []) != ["v[0-9]+.[0-9]+.[0-9]+"]:
         problems.append(f"REL-TRIGGER: {name}: the tag filter is not a version pattern")
     jobs = data.get("jobs") or {}
     for jname, job in jobs.items():
@@ -212,9 +237,11 @@ def check_release(data: Any, name: str) -> list[str]:
                         f"REL-TARGET: {name}: a manual run can publish to the real PyPI"
                     )
     text = yaml.safe_dump(data)
-    for secret in re.findall(r"secrets\.([A-Za-z0-9_]+)", text):
+    for secret in re.findall(r"secrets\s*(?:\.\s*|\[\s*['\"])([A-Za-z0-9_]+)", text):
         if secret != "GITHUB_TOKEN":  # noqa: S105 (a name, not a value)
             problems.append(f"REL-SECRET: {name}: uses secrets.{secret}")
+    if re.search(r"secrets:\s*inherit", text):
+        problems.append(f"REL-SECRET: {name}: secrets: inherit")
     inputs = (
         ((on or {}).get("workflow_dispatch") or {}).get("inputs") if isinstance(on, dict) else None
     )
@@ -226,14 +253,26 @@ def check_release(data: Any, name: str) -> list[str]:
     return problems
 
 
+PYTHON_M = re.compile(
+    r"(?:python[\w.]*|\$\{?PYTHON\}?|/bin/python)\"?\s+(?P<flags>(?:-\S+\s+)*?)-m\b"
+)
+
+
 def check_action(data: Any, name: str) -> list[str]:
-    """A composite action: pinned ``uses``, no expression inside ``run:``."""
+    """A composite action: pinned ``uses``, no expression inside ``run:``, and ``python -m`` only
+    isolated (``-I``), because a composite step starts in the pull request's workspace."""
     out: list[str] = []
     if not isinstance(data, dict):
         return [f"WF-SHAPE: {name}: not a mapping"]
     runs = data.get("runs") or {}
     for step in _steps(runs):
         _check_step(name, step, out, elevated=False)
+        run = step.get("run")
+        if isinstance(run, str):
+            code = "\n".join(ln for ln in run.splitlines() if not ln.lstrip().startswith("#"))
+            for match in PYTHON_M.finditer(code.replace("\\\n", " ")):
+                if "-I" not in match["flags"].split():
+                    out.append(f"WF-PYTHON-M: {name}: `{match.group(0)}...` runs without -I")
     return out
 
 

@@ -16,4 +16,6 @@ Svalinn is **pre-alpha**. This guide describes what works today and says plainly
 every command in these pages in order, checking the exit code and the output lines shown under the
 command. In a command block, `# exit N` after a command is the expected exit code (0 if absent) and
 each `# > text` line under it must appear in the command's output. A block tagged `bash notest`
-is not run and must say why on its first line.
+is not run and must say why on its first line. `make docs-test` runs the commands as root in a
+container that can reach the host's Docker daemon: use it on a throwaway or GitHub-hosted machine,
+not on a shared self-hosted runner.

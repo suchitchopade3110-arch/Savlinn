@@ -32,6 +32,8 @@ def git_env() -> dict[str, str]:
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": os.devnull,
+        # refs/replace/* could point a trusted commit's objects at others (S1): never honour them
+        "GIT_NO_REPLACE_OBJECTS": "1",
     }
     return env
 
@@ -41,7 +43,18 @@ def run_git(
 ) -> subprocess.CompletedProcess[bytes]:
     try:
         done = subprocess.run(  # noqa: S603
-            ["git", "-c", "core.fsmonitor=false", "-C", str(repo), *args],  # noqa: S607
+            [  # noqa: S607
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "gc.auto=0",
+                "-c",
+                "maintenance.auto=false",
+                "-C",
+                str(repo),
+                *args,
+            ],
             capture_output=True,
             env=git_env(),
             timeout=_GIT_TIMEOUT,
@@ -92,7 +105,8 @@ def ensure_commit(repo: Path, sha: str, *, allow_fetch: bool = True) -> str:
         return sha
     if allow_fetch:
         run_git(
-            repo, "fetch", "--no-tags", "--depth=1", "--no-write-fetch-head", "origin", sha,
+            repo, "fetch", "--no-tags", "--no-recurse-submodules", "--depth=1",
+            "--no-write-fetch-head", "origin", sha,
             check=False,
         )  # fmt: skip
         if has_commit(repo, sha):
@@ -149,5 +163,12 @@ def head_commit(repo: Path) -> str | None:
 
 
 def tracked_tree_is_clean(repo: Path) -> bool:
-    done = run_git(repo, "status", "--porcelain", "--untracked-files=no", check=False)
-    return done.returncode == 0 and not done.stdout.strip()
+    """Nothing differs from HEAD: no modified or untracked file, and no file hidden from git with
+    ``skip-worktree`` or ``assume-unchanged`` (used to refuse a ``pull_request_target`` checkout
+    that has had pull-request content copied over the base commit)."""
+    done = run_git(repo, "status", "--porcelain", "--untracked-files=normal", check=False)
+    if done.returncode != 0 or done.stdout.strip():
+        return False
+    flags = run_git(repo, "ls-files", "-v", check=False)
+    hidden = [ln for ln in flags.stdout.splitlines() if ln[:1] != b"H"]
+    return flags.returncode == 0 and not hidden

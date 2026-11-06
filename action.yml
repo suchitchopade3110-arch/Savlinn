@@ -77,12 +77,15 @@ runs:
         PYTHON: ${{ steps.py.outputs.python-path }}
       run: |
         set -euo pipefail
-        "$PYTHON" -m venv "$RUNNER_TEMP/svalinn-venv"
-        "$RUNNER_TEMP/svalinn-venv/bin/python" -m pip install --quiet --disable-pip-version-check \
+        # A step starts in the workspace, which is the pull request's tree: `python -m venv` would
+        # import a `venv/` package from there. Leave it, and run Python isolated (-I) as well.
+        cd "$RUNNER_TEMP"
+        "$PYTHON" -I -m venv "$RUNNER_TEMP/svalinn-venv"
+        "$RUNNER_TEMP/svalinn-venv/bin/python" -I -m pip install --quiet --disable-pip-version-check \
           --require-hashes --no-deps \
           -r "$ACTION_PATH/docker/requirements-runtime.lock" \
           -r "$ACTION_PATH/docker/requirements-build.lock"
-        "$RUNNER_TEMP/svalinn-venv/bin/python" -m pip install --quiet --disable-pip-version-check \
+        "$RUNNER_TEMP/svalinn-venv/bin/python" -I -m pip install --quiet --disable-pip-version-check \
           --no-deps --no-build-isolation "$ACTION_PATH"
 
     # Until the scanner image is published (M5-B) it is built from the repository's pinned
@@ -93,6 +96,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
+        cd "$RUNNER_TEMP"
         docker build -f "$ACTION_PATH/docker/scanner.Dockerfile" -t svalinn-scanner:action "$ACTION_PATH"
 
     - name: Scan and diff against the trusted baseline

@@ -66,7 +66,9 @@ class JobResult:
         }
 
 
-def guard_pull_request_target(repo: Path, ctx: context.Context) -> None:
+def guard_pull_request_target(
+    repo: Path, ctx: context.Context, options_path: Path | None = None
+) -> None:
     """``pull_request_target`` runs with secrets and a write token. Scanning is allowed only when
     the checkout is exactly the base commit (``GITHUB_SHA`` of that event) and nothing tracked has
     been changed; a head checkout, or anything we cannot tell, is refused (T16)."""
@@ -74,6 +76,8 @@ def guard_pull_request_target(repo: Path, ctx: context.Context) -> None:
         return
     head = gitread.head_commit(repo)
     reasons = []
+    if options_path is not None and options_path.resolve() != repo.resolve():
+        reasons.append("the scanned path is not the root of the checkout")
     if head is None:
         reasons.append("the checkout has no readable HEAD")
     elif head != ctx.sha:
@@ -141,7 +145,7 @@ def run_scan_job(
     ctx = context.from_environ(environ)
     context.ensure_scan_event(ctx)
     repo = gitread.repo_root(options.path)
-    guard_pull_request_target(repo, ctx)
+    guard_pull_request_target(repo, ctx, options.path)
 
     ref = trusted.pick_trusted_ref(repo, ctx)
     baseline = trusted.read_trusted(repo, ref, options.baseline_path)
