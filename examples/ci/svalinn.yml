@@ -1,0 +1,58 @@
+# Svalinn in CI: the safe pattern (T12, T15, T16, T17, S1).
+#
+# * `pull_request`, never `pull_request_target`: the pull request's code runs with a read-only token
+#   and no secrets.
+# * `permissions: contents: read` for the whole workflow. Only the job that runs on a push to the
+#   default branch also gets `security-events: write`, to upload SARIF.
+# * `persist-credentials: false`, and every action pinned to a full commit SHA.
+# * `fetch-depth: 0` so the pull request's base commit is in the checkout: the baseline and
+#   `svalinn.yaml` are read from it, never from the pull request's files.
+# * No probes here. `svalinn probe` is refused on pull-request events; run it in a separate
+#   workflow on `push` or `schedule`.
+name: svalinn
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # run by hand on main to get a refreshed baseline
+
+permissions:
+  contents: read
+
+concurrency:
+  group: svalinn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pull-request:
+    name: Svalinn (pull request)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # REPLACE the SHA with the commit of the Svalinn release you reviewed (not a tag).
+      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0
+        with:
+          upload-sarif: "false"
+
+  default-branch:
+    name: Svalinn (default branch)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # SARIF upload; drop this and set upload-sarif: "false" without code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0

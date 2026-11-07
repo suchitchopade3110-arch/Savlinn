@@ -1,0 +1,7 @@
+# Release tooling (M5-A): build and check the two distributions. Dev and CI only, never a runtime
+# dependency of svalinn or svalinn-probe. Locked with hashes in requirements.lock:
+#   uv pip compile release/requirements.in --generate-hashes --python-version 3.11 \
+#       --universal -o release/requirements.lock
+build
+twine
+hatchling>=1.27

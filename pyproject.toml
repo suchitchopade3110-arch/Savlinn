@@ -80,14 +80,16 @@ engine-tools = [
 packages = ["src/svalinn"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["probe/", "bench/", ".github/"]
+# An allow-list: the source distribution carries the package, its licences and README, nothing
+# else of the repository (no evaluation scans, plan files, scripts or workflows).
+include = ["/src", "/LICENSE", "/NOTICE", "/README.md", "/CHANGELOG.md", "/pyproject.toml"]
 
 # ---------- tooling ----------
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"   # lowest version across both packages
-src = ["src", "probe/src"]
+src = ["src", "probe/src", "action"]
 extend-exclude = [
     "docs/peakskill/spikes",        # reference prototypes, not product code
     "scripts/facts/fixtures",       # deliberately vulnerable fixture repos (M0.4)
@@ -120,8 +122,13 @@ extra-standard-library = ["tomllib"]
 "scripts/bench_static.py" = ["E501", "S603", "S607", "S310"]
 "scripts/eval_*.py" = ["E501", "S603", "S607", "S310", "S108", "S101"]  # M4 evaluation tooling
 "scripts/label.py" = ["E501"]
+"scripts/docs_test.py" = ["E501", "S101", "PT018", "S603", "S607"]  # M5.4 docs runner
+"scripts/release_dryrun.py" = ["E501", "S603", "S607", "SIM115"]  # M5.3 build/check, fixed argument lists
+"scripts/install_actionlint.py" = ["E501", "S310"]  # pinned https download, checksum-verified
 "scripts/bench_compare.py" = ["E501", "S603", "S607", "S105"]
 "tests/eval/**" = ["PT018"]
+"tests/action/**" = ["PT018"]
+"tests/release/**" = ["PT018"]
 # The bench demo app and its runner use fake tokens and start local subprocesses on purpose.
 "tests/cli/test_integration_guide.py" = ["PT018"]
 "tests/core/test_resolver.py" = ["PT018"]
@@ -147,8 +154,8 @@ extra-standard-library = ["tomllib"]
 [tool.mypy]
 strict = true
 python_version = "3.11"
-mypy_path = ["src", "probe/src"]
-packages = ["svalinn", "svalinn_probe"]
+mypy_path = ["src", "probe/src", "action"]
+packages = ["svalinn", "svalinn_probe", "svalinn_ci"]
 
 # PyYAML ships no type information and its stub package is not an allowed dependency
 # (M1 goal item 11); the loader in core/register.py types its result explicitly.
@@ -159,7 +166,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests", "probe/tests"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
-pythonpath = ["tests", "probe/tests", "bench", "scripts"]
+pythonpath = ["tests", "probe/tests", "bench", "scripts", "action"]
 markers = [
     "control(target, disabled=None): security test guarding the named control; run with --meta to disable it and expect a failure",
 ]

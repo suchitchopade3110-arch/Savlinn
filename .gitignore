@@ -43,3 +43,7 @@ svalinn-out/
 # M4 evaluation checkouts of held-out repositories (never committed)
 .eval-cache
 .compare-tools/
+selftest-fixture/
+.tools-ci/
+dist-dryrun/
+.release-venv/
