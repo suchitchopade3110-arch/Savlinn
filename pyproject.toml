@@ -48,11 +48,11 @@ dev = [
 # Test-only libraries for the svalinn-probe adapter tests (M2-A goal item 5), pinned to the
 # versions M0.4 verified. They are never runtime dependencies of either package.
 probe-tests = [
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.4.9",
+    "langchain-core==1.7.6",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.4",
+    "openai==3.46.0",
     "httpx==0.28.1",
 ]
 
@@ -60,11 +60,11 @@ probe-tests = [
 bench = [
     "fastapi==0.162.0",
     "uvicorn==0.54.0",
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.4.9",
+    "langchain-core==1.7.6",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.4",
+    "openai==3.46.0",
     "httpx==0.28.1",
 ]
 
