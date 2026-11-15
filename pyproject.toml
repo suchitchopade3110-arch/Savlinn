@@ -48,23 +48,23 @@ dev = [
 # Test-only libraries for the svalinn-probe adapter tests (M2-A goal item 5), pinned to the
 # versions M0.4 verified. They are never runtime dependencies of either package.
 probe-tests = [
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.5.0",
+    "langchain-core==1.8.0",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.4",
+    "openai==3.49.0",
     "httpx==0.28.1",
 ]
 
 # The bench demo app (bench/, M2.9): pinned, never a runtime dependency of svalinn or svalinn-probe.
 bench = [
-    "fastapi==0.162.0",
+    "fastapi==0.162.5",
     "uvicorn==0.54.0",
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.5.0",
+    "langchain-core==1.8.0",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.4",
+    "openai==3.49.0",
     "httpx==0.28.1",
 ]
 
@@ -72,7 +72,7 @@ bench = [
 # installed into a separate virtual environment (`make install-tools` -> .tools/) because
 # Semgrep's pins conflict with the bench app's, and by the M3-B scanner image.
 engine-tools = [
-    "semgrep==1.183.0",
+    "semgrep==1.185.0",
     "bandit==1.9.4",
 ]
 
