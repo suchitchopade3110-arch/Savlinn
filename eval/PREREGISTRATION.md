@@ -284,3 +284,13 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
   `src/svalinn/rules/maturity.yaml` is not changed. Graduation still needs human labels.
 * **Known limit:** `feder-cr/invisible_playwright_mcp` is no longer reachable on GitHub; its items
   are labelled from the code shown in the item view only.
+
+### Amendment 2026-11-28 (2) — labeller model changed before any label
+
+The three Fable 5.1 labellers stopped on their first request: the account had no Fable usage
+credits left; none wrote a label (`/tmp/labels/` was never created). Per Suchit's crew-routing rule
+("no Fable: Opus 5.5 at max effort in a fresh session"), the three labellers are re-run as
+fresh-context **Claude Opus 5.5 at max effort**, with the same instructions. The agreement checker is
+also Opus 5.5 (fresh context, high effort, launched independently), so the two labellers are now the
+same model in separate sessions: **model-vs-model agreement is weaker evidence of independence** than
+it would have been across models, and the report says so.
