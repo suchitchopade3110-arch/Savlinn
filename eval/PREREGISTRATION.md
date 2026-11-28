@@ -259,3 +259,28 @@ runs. The scan environment (image ID, pinned tool versions, host) is recorded wi
   for the 14-day rule come from the CSV and the system clock. The 30% relabel set is a function of the public
   seed by design (seeded draw), so it is predictable, not secret.
 
+
+### Amendment 2026-11-28 — model labelling (Suchit's decision; written before any label exists)
+
+* **Who labels:** Suchit chose not to label the items himself and asked Claude to label them, with
+  **no human check**. No label of any kind existed when this amendment was committed
+  (`eval/labels/` holds only its README).
+* **Labellers:** three fresh-context subagents on **Claude Fable 5.1** (a different model from the
+  ones that wrote the rules, per Suchit's crew-routing rule): S2 + S1a items, S4 items, and the
+  detector cells. They see exactly the human view from `scripts/label.py` (same field allow-list,
+  renderers and rubric `approved-1`), may read the held-out repositories at the pinned SHAs as text,
+  and may use web search for framework, security and governance documentation; every source used
+  is recorded per label. They never see Svalinn's statuses, severities, the rule code or other
+  labellers' answers.
+* **Agreement check (replaces the human 14-day relabel):** a fresh-context **Claude Opus 5.5**
+  subagent labels the same seeded 30% rule sample (`label.relabel_sample`) and a seeded 30% of
+  detector cells, independently. κ/PABAK are reported as model-vs-model agreement, not the
+  pre-registered human intra-rater check.
+* **Files:** `eval/model-labels/{model-round1,model-detectors,model-check,model-check-detectors}.csv`
+  written by `scripts/eval_model_labels.py import`, with `labeller` and `sources` columns. The
+  human path (`eval/labels/`, `scripts/label.py`) is unchanged and unused.
+* **Consequence:** the report (`eval/model-labels/REPORT.md`) is headed "model-labelled, not
+  human-verified" and is **preliminary**. Per Suchit, **no rule graduates on these labels**:
+  `src/svalinn/rules/maturity.yaml` is not changed. Graduation still needs human labels.
+* **Known limit:** `feder-cr/invisible_playwright_mcp` is no longer reachable on GitHub; its items
+  are labelled from the code shown in the item view only.
