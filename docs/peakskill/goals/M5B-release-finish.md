@@ -52,7 +52,7 @@ Changing any of these is a **stop**.
    - update the pinned versions in `engine-tools`, the image and NOTICE;
    - re-run `make bench`, `make bench-static` and `make image-test`;
    - re-scan the held-out corpus and record any finding that changed between the old and new Semgrep. Only S3 uses Semgrep, so expect S3-only differences and explain any other.
-4. **Register (M0.3 / M0.5).** This is a decision Suchit has to make; the builder asks it once, at Step 0, with a recommendation. What each risk ID R01–R37 means is defined only in Suchit's course workbook. The options:
+4. **Register (M0.3 / M0.5): Suchit chose option (c), register-lite, on 2026-11-29** (DECISIONS); implement (c), no question needed. What each risk ID R01–R37 means is defined only in Suchit's course workbook. The options:
    - **(a) Workbook export + course permission:** the full Svalinn Risk Register, the workbook-derived text under CC BY-SA 4.0 with attribution in NOTICE.
    - **(b) Workbook export, no permission:** a clean-room register. Svalinn writes its own titles and short descriptions, cites only public framework IDs (OWASP LLM 2025, OWASP Agentic 2026, NIST AI 600-1, EU AI Act articles) and reuses no workbook wording.
    - **(c) No workbook by the time Step 4 starts:** **register-lite.** Only the 11 assessable risks (R01, R03, R04, R05, R06, R07, R11, R12, R14, R15, R36) get Svalinn-written titles, derived from what Svalinn's own rules and probes test, plus public crosswalk IDs. The other 26 are listed as "reserved, not assessed in v0.1", and the README says so.
@@ -89,7 +89,7 @@ Changing any of these is a **stop**.
 | J11 | Everything green: `make check`, `meta`, `bench`, `image-test`, `bench-static`, `docs-test`, `release-dryrun`, `policy-check`; CI green on the PR | CI |
 
 ## Steps
-- **Step 0:** preconditions (above). Ask Suchit the register question (decided item 4) with a recommendation: option (b) if he can share the workbook export, otherwise (c).
+- **Step 0:** preconditions (above). The register is already decided: option (c), register-lite.
 - **Step 1:** CLI probe guard (J3). It is small, so it goes first.
 - **Step 2:** Dependabot #11 and the re-benchmarks (J4).
 - **Step 3:** INCOMPLETE: measure, design the skip categories with their tests, implement, re-scan (J2).
