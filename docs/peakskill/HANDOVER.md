@@ -6,11 +6,11 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | none: **no builder assignment** |
-| Milestone | M4 Phase 2 is Suchit's labelling (`python3 scripts/label.py`, then `--round detectors`). The builder's next assignment is M4 Phase 2 validation once `eval/labels/round1.csv` and `detectors.csv` are on `main` (`goals/M4-evaluation.md`, "Phase 2"), then Phase 3 after the relabel |
-| Branch | — |
-| Gate | — |
-| Assigned | 2026-11-10 (status only) |
+| Goal file | `docs/peakskill/goals/M5B-release-finish.md` |
+| Milestone | M5, second half (M5-B): INCOMPLETE-rate fix, CLI probe guard, Dependabot #11 + re-benchmarks, register + NOTICE, release notes, R1 memo, final reviews — **nothing published** |
+| Branch | `peakskill/m5b-release-finish` |
+| Gate | Step 0 preconditions (CI running, PR #12 merged); independent design + security reviews with re-checks |
+| Assigned | 2026-11-29 (council decision) |
 
 Previous: M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 

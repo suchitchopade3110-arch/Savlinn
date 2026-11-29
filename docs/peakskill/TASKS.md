@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M4 Phase 2 — waiting for Suchit's labels** (no builder assignment). Last verified commit: `1de6650` (PR #9 merged); lead re-ran `SVALINN_REQUIRE_TOOLS=1 make check` (1664 passed, 32 skipped, 1 xfailed), `tests/eval` (55) and `eval_corpus.py --check` (OK, freeze intact) on it, 2026-11-10; all 13 CI jobs green on `1de6650`.
+- Current milestone: **M4 done (model-labelled, preliminary; no graduation)**, PR pending. Next builder assignment: **M5-B** (goal to be written).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
@@ -11,7 +11,7 @@
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
 - M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **Phase 2 not started: no labels yet (2026-11-10).**
 - M5-A done: PR #9 merged 2026-11-07 (Verified 9 · Partially verified 3: H4, H7, H12). CLI-side probe refusal deferred to M5-B by Suchit (2026-11-10); the Action already refuses. Nothing published.
-- Next task: **Suchit runs M4 round 1 + detector round** (`python3 scripts/label.py`, then `--round detectors`) and pushes `eval/labels/`. Then the builder validates (Phase 2); relabel opens 14 days after the last round-1 label; then M4 Phase 3, then M5-B (INCOMPLETE fix, CLI probe guard, Dependabot #10 + bench re-run, register/NOTICE, final reviews, release).
+- Next task: merge the M4 model-labels PR; then **M5-B** (INCOMPLETE-rate fix, CLI probe guard, Dependabot #11 incl. Semgrep + bench re-run, register (M0.3) or clean-room fallback (M0.5), NOTICE, final independent and security reviews, Suchit's publishing setup and R1 decision).
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)

@@ -1,0 +1,82 @@
+{
+  "agreement": {
+    "kappa": 0.8139534883720929,
+    "n": 24,
+    "observed": 0.9166666666666666,
+    "pabak": 0.8333333333333333
+  },
+  "detector_cross": {
+    "agents_tools": {
+      "miss": 1,
+      "tn": 5,
+      "tp": 14
+    },
+    "code_execution": {
+      "fp": 2,
+      "tn": 9,
+      "tp": 9
+    },
+    "frontier_model": {
+      "fp": 1,
+      "miss": 2,
+      "tn": 3,
+      "tp": 14
+    },
+    "memory": {
+      "miss": 9,
+      "tn": 10,
+      "tp": 1
+    },
+    "multi_agent": {
+      "miss": 6,
+      "tn": 14
+    },
+    "rag": {
+      "miss": 3,
+      "tn": 13,
+      "tp": 4
+    }
+  },
+  "detector_error": {
+    "decided": 29,
+    "eligible": 29,
+    "present": 3,
+    "rate": 0.10344827586206896,
+    "wilson_upper": 0.26385447247069155
+  },
+  "rules": {
+    "S1a": {
+      "acceptable": 14,
+      "lenient_precision": 0.7368421052631579,
+      "n": 19,
+      "strict_precision": 0.7368421052631579,
+      "strict_tp": 14,
+      "wilson": [
+        0.5120803155892935,
+        0.8819376166045982
+      ]
+    },
+    "S2": {
+      "acceptable": 25,
+      "lenient_precision": 0.8333333333333334,
+      "n": 30,
+      "strict_precision": 0.8333333333333334,
+      "strict_tp": 25,
+      "wilson": [
+        0.6643529481431982,
+        0.9266356575964831
+      ]
+    },
+    "S4": {
+      "acceptable": 18,
+      "lenient_precision": 0.6,
+      "n": 30,
+      "strict_precision": 0.43333333333333335,
+      "strict_tp": 13,
+      "wilson": [
+        0.2737723743061511,
+        0.6080299045459127
+      ]
+    }
+  }
+}
