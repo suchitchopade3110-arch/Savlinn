@@ -50,6 +50,9 @@ class Corpus:
         default_factory=dict
     )  # name -> (file, version)
     long_lines: list[str] = field(default_factory=list)
+    #: files skipped because no rule can read them as they are (``relevance.SkipCategory`` value ->
+    #: paths); reported in the evidence, never silent (M5-B)
+    skipped: dict[str, list[str]] = field(default_factory=dict)
     #: bytes of Python / structured files read against the engine's total budgets (M3.9)
     budget_use: dict[str, int] = field(default_factory=dict)
 

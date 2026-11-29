@@ -387,12 +387,8 @@ def _same_file(info: os.stat_result, entry: FileEntry) -> bool:
     )
 
 
-def read_file(
-    root: str | os.PathLike[str], entry: FileEntry, max_bytes: int | None = None
-) -> bytes:
-    """The bytes of ``entry``, opened component by component with ``O_NOFOLLOW`` and checked to
-    be the same regular, singly-linked file that ``walk`` listed. Raises ``ReadError``."""
-    cap = DEFAULT_LIMITS.max_file_bytes if max_bytes is None else max_bytes
+def _open_listed(root: str | os.PathLike[str], entry: FileEntry) -> int:
+    """A descriptor for ``entry``, opened component by component with ``O_NOFOLLOW``."""
     parts = entry.path.split("/")
     fds: list[int] = []
     try:
@@ -401,7 +397,7 @@ def read_file(
         for part in parts[:-1]:
             current = _open_dir(part, current)
             fds.append(current)
-        fd = os.open(
+        return os.open(
             parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=current
         )
     except OSError as exc:
@@ -410,6 +406,15 @@ def read_file(
         for opened in fds:
             with contextlib.suppress(OSError):
                 os.close(opened)
+
+
+def read_file(
+    root: str | os.PathLike[str], entry: FileEntry, max_bytes: int | None = None
+) -> bytes:
+    """The bytes of ``entry``, opened component by component with ``O_NOFOLLOW`` and checked to
+    be the same regular, singly-linked file that ``walk`` listed. Raises ``ReadError``."""
+    cap = DEFAULT_LIMITS.max_file_bytes if max_bytes is None else max_bytes
+    fd = _open_listed(root, entry)
     try:
         info = os.fstat(fd)
         if not _same_file(info, entry):
@@ -428,6 +433,38 @@ def read_file(
         if len(data) > cap:
             raise ReadError(f"{escape(entry.path)} grew beyond {cap} bytes while reading")
         return data
+    except OSError as exc:
+        raise ReadError(f"cannot read {escape(entry.path)} ({exc.strerror})") from None
+    finally:
+        os.close(fd)
+
+
+def stream_file(
+    root: str | os.PathLike[str],
+    entry: FileEntry,
+    max_bytes: int,
+    chunk_bytes: int = 1024 * 1024,
+) -> Iterator[bytes]:
+    """The content of ``entry`` in pieces, for a file too large for ``read_file`` (a plain search
+    for key words never needs it whole). Same safe open and same-file check as ``read_file``;
+    refuses a file larger than ``max_bytes`` (also when it grows while being read). Constant
+    memory. Raises ``ReadError``."""
+    fd = _open_listed(root, entry)
+    try:
+        info = os.fstat(fd)
+        if not _same_file(info, entry):
+            raise ReadError(f"{escape(entry.path)} changed since it was listed")
+        if info.st_size > max_bytes:
+            raise ReadError(f"{escape(entry.path)} is larger than {max_bytes} bytes")
+        seen = 0
+        while True:
+            chunk = os.read(fd, chunk_bytes)
+            if not chunk:
+                return
+            seen += len(chunk)
+            if seen > max_bytes:
+                raise ReadError(f"{escape(entry.path)} grew beyond {max_bytes} bytes while reading")
+            yield chunk
     except OSError as exc:
         raise ReadError(f"cannot read {escape(entry.path)} ({exc.strerror})") from None
     finally:

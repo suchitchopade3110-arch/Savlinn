@@ -4,26 +4,33 @@ Copyright 2026 Suchit Chopade
 This product's source code is licensed under the Apache License, Version 2.0
 (see LICENSE).
 
-The risk-register data in the register/ directory is licensed under the
-Creative Commons Attribution-ShareAlike 4.0 International licence
-(see register/LICENSE), because it adapts material that is itself published
-under CC BY-SA 4.0.
+The risk register shipped with Svalinn ("register-lite", src/svalinn/data/register.yaml)
+was written for Svalinn from what its own rules and probes test. It is offered under the
+Creative Commons Attribution-ShareAlike 4.0 International licence (src/svalinn/data/register-LICENSE,
+the same text as register/LICENSE), separately from the Apache-2.0 code.
 
-Third-party sources for the register
-------------------------------------
-To be completed in milestone M0.2/M0.3. Each entry must give the source name,
-URL, licence and the changes made. Expected sources:
+Sources of the register
+-----------------------
+No text, weights or wording of any third-party register was copied or adapted. The register cites
+public frameworks by their public identifiers only, as cross-references:
 
-- OWASP Top 10 for LLM Applications 2025 (CC BY-SA 4.0)
-- OWASP Top 10 for Agentic Applications 2026 (CC BY-SA 4.0)
-- NIST AI RMF 1.0 and NIST AI 600-1 (U.S. Government work; cited by ID)
-- EU AI Act (Regulation (EU) 2024/1689; cited by article)
-- MIT AI Risk Repository (licence to be confirmed)
+- OWASP Top 10 for LLM Applications 2025: identifiers LLM01-LLM10. Work published under CC BY-SA 4.0.
+  https://genai.owasp.org/llm-top-10/
+- OWASP Top 10 for Agentic Applications 2026: identifiers ASI01-ASI10. Work published under
+  CC BY-SA 4.0. https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
+- NIST AI 600-1, Artificial Intelligence Risk Management Framework: Generative AI Profile
+  (U.S. Government work): its twelve risk category names, e.g. "Information Security".
+  https://doi.org/10.6028/NIST.AI.600-1
+- EU AI Act, Regulation (EU) 2024/1689: article numbers (Art. 14, 15, 51, 55).
+  https://eur-lex.europa.eu/eli/reg/2024/1689/oj
 
-Register text and weights derived from the course's 37-risk AI workbook
-(the Svalinn Risk Register) are included only if the course grants permission
-(TASKS M0.5).
-Otherwise the register cites external IDs only.
+Changes made: none to those works; an identifier is only a pointer. The titles and sub-control
+sentences in the register are Svalinn's own.
+
+The risk numbers R01-R37 are Svalinn's identifiers. The 37-risk course workbook they came from is
+not part of this repository and none of its titles, descriptions, weights or scoring is used.
+Eleven risks (R01, R03, R04, R05, R06, R07, R11, R12, R14, R15, R36) have written titles and
+sub-controls; the other 26 are reserved ("not assessed in v0.1").
 
 Software distributed in the scanner image
 -----------------------------------------
@@ -36,8 +43,14 @@ The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-
   /usr/share/doc/svalinn/licences/LGPL-2.1.txt (and docker/licences/LGPL-2.1.txt in the
   source tree). Source code: https://github.com/semgrep/semgrep (tag v1.185.0). A pointer is also
   in the image at /usr/share/doc/svalinn/licences/SEMGREP-SOURCE.txt.
-- Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI.
+- Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI. https://pypi.org/project/bandit/
+  (source: https://bandit.readthedocs.io/). Svalinn runs it as a separate program with its own
+  configuration file and ingests its output.
 - The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
   is collected under /usr/share/doc/svalinn/licences/<package>/.
-- A distroless Python 3 base image (Debian 12 packages, unmodified); the Debian packages'
-  copyright files are in /usr/share/doc/<package>/ of the image.
+- A distroless Python 3 base image (Debian 12 packages, unmodified, pinned by digest in
+  docker/scanner.Dockerfile). The Debian packages' copyright files are in
+  /usr/share/doc/<package>/ of the image. The reviewed list of base-OS packages whose licences
+  include a GPL-family licence (scripts/policy_check.py, BASE_IMAGE_GPL_ACKNOWLEDGED) is: base-files, ca-certificates, gcc-12-base, libbz2-1.0, libc6, libcom-err2, libcrypt1, libdb5.3, libexpat1, libffi8, libgcc-s1, libgomp1, libgssapi-krb5-2, libk5crypto3, libkeyutils1, libkrb5-3, libkrb5support0, liblzma5, libncursesw6, libnsl2, libpython3.11-minimal, libpython3.11-stdlib, libreadline8, libsqlite3-0, libssl3, libstdc++6, libtinfo6, libtirpc3, libuuid1, media-types, netbase, python3-distutils, python3.11-minimal, tzdata, zlib1g.
+  They are not modified and not linked into Svalinn; each is available as source from Debian
+  (https://www.debian.org/distrib/packages) at the version the pinned base image holds.

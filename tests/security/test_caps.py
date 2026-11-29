@@ -43,7 +43,11 @@ def test_a_redos_bait_line_is_reported_incomplete_and_fast(tmp_path: Path) -> No
 def test_a_billion_laughs_mcp_config_is_incomplete_not_expanded(tmp_path: Path) -> None:
     lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
     lines += [f"a{i}: &a{i} [{', '.join(f'*a{i - 1}' for _ in range(9))}]" for i in range(1, 10)]
-    result = timed(lambda: scan_files(tmp_path, {"mcp.yaml": "\n".join(lines) + "\n"}))
+    # holds an MCP key, so the rules that read configuration could act on it: INCOMPLETE
+    # (a bomb with no such key is skipped and listed instead: test_skip_relevance.py)
+    result = timed(
+        lambda: scan_files(tmp_path, {"mcp.yaml": "mcpServers: {}\n" + "\n".join(lines) + "\n"})
+    )
     assert any("mcp.yaml" in m and "more than 20 aliases" in m for m in markers(result))
     assert result.incomplete
 
@@ -52,7 +56,8 @@ def test_a_billion_laughs_mcp_config_is_incomplete_not_expanded(tmp_path: Path) 
 def test_a_deep_json_config_and_a_deep_notebook_are_incomplete(tmp_path: Path) -> None:
     deep = "[" * 100 + "]" * 100  # within the C parser's own limit: only our cap stops it
     nb = '{"cells": [], "x": ' + deep + "}"
-    result = timed(lambda: scan_files(tmp_path, {"cfg.json": deep, "n.ipynb": nb}))
+    cfg = '{"mcpServers": ' + deep + "}"  # an MCP key keeps it relevant: INCOMPLETE, not skipped
+    result = timed(lambda: scan_files(tmp_path, {"cfg.json": cfg, "n.ipynb": nb}))
     details = markers(result)
     assert any("cfg.json" in m and "nested deeper" in m for m in details)
     assert any("n.ipynb" in m and "nested deeper" in m for m in details)

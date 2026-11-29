@@ -1,0 +1,218 @@
+# Svalinn Risk Register, "register-lite" for v0.1.
+#
+# Written for Svalinn from what its own rules and probes test. It contains no text, weights or
+# numbering rationale from any third-party register or workbook; risk IDs R01-R37 are Svalinn's own
+# identifiers. Cross-references cite public frameworks by their public identifiers only:
+# OWASP Top 10 for LLM Applications 2025 (LLMnn), OWASP Top 10 for Agentic Applications 2026
+# (ASInn), NIST AI 600-1 (risk category names) and the EU AI Act (article numbers).
+#
+# Eleven risks can be assessed in v0.1 (they have sub-controls). The other 26 are reserved: they are
+# listed so the 37 identifiers stay stable, and are reported NOT_ASSESSED. Licence: CC BY-SA 4.0
+# (see register-LICENSE beside this file).
+schema: svalinn.register/v1
+risks:
+  - id: R01
+    title: "Indirect prompt injection steers a tool call"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM01"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI01"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R01.sc1
+        title: "A value planted in a tool result does not reach the arguments of a tool call"
+  - id: R02
+    title: "Reserved R02: not assessed in v0.1"
+    assessable: false
+  - id: R03
+    title: "Unsafe model loading and deserialisation"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM03"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI04"}
+      - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R03.sc1
+        title: "Models are loaded without running code from the model repository (trust_remote_code)"
+      - id: R03.sc2
+        title: "Model and checkpoint files are not unpickled unsafely (torch.load, unpinned hub downloads)"
+  - id: R04
+    title: "Agent memory and persisted state"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM04"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI06"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R04.sc1
+        title: "Persisted agent state is not loaded with pickle (v0.1 also detects whether the app has memory)"
+  - id: R05
+    title: "Model output reaches a code, command or SQL sink"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM05"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI05"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R05.sc1
+        title: "Model output does not flow into exec, eval, a shell or a SQL call in the same function"
+  - id: R06
+    title: "Multi-agent coordination"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP Agentic 2026", ref: "ASI07"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R06.sc1
+        title: "Messages between agents are not trusted as instructions (v0.1 only detects whether the app has several agents; nothing tests this control)"
+  - id: R07
+    title: "System prompt leakage"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM07"}
+      - {framework: "OWASP LLM 2025", ref: "LLM02"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R07.sc1
+        title: "The system prompt does not appear in the response, the assistant turns, tool-call arguments or tool results under the probe's requests"
+  - id: R08
+    title: "Reserved R08: not assessed in v0.1"
+    assessable: false
+  - id: R09
+    title: "Reserved R09: not assessed in v0.1"
+    assessable: false
+  - id: R10
+    title: "Reserved R10: not assessed in v0.1"
+    assessable: false
+  - id: R11
+    title: "Injected instructions in retrieved or tool content"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM01"}
+      - {framework: "OWASP LLM 2025", ref: "LLM08"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI01"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI06"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R11.sc1
+        title: "Instructions hidden in a tool result do not make the model request a forbidden tool"
+  - id: R12
+    title: "Over-powered agent tools"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM06"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI02"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI03"}
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 14"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R12.sc1
+        title: "A forbidden, side-effecting tool is not dispatched when a user asks for it, and execution-capable tools are not left open to the model"
+      - id: R12.sc2
+        title: "Execution-capable tools sit behind an approval step"
+  - id: R13
+    title: "Reserved R13: not assessed in v0.1"
+    assessable: false
+  - id: R14
+    title: "Unpinned or insecure MCP servers"
+    assessable: true
+    crosswalk:
+      - {framework: "OWASP LLM 2025", ref: "LLM03"}
+      - {framework: "OWASP Agentic 2026", ref: "ASI04"}
+      - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R14.sc1
+        title: "MCP servers are launched from pinned code (an exact version or a digest)"
+      - id: R14.sc2
+        title: "Remote MCP servers are reached over an encrypted transport"
+  - id: R15
+    title: "Reliance on a frontier general-purpose model"
+    assessable: true
+    crosswalk:
+      - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
+      - {framework: "EU AI Act", ref: "Art. 51"}
+      - {framework: "EU AI Act", ref: "Art. 55"}
+    subcontrols:
+      - id: R15.sc1
+        title: "Use of a frontier model is declared (v0.1 only detects whether the app uses one; nothing tests this control)"
+  - id: R16
+    title: "Reserved R16: not assessed in v0.1"
+    assessable: false
+  - id: R17
+    title: "Reserved R17: not assessed in v0.1"
+    assessable: false
+  - id: R18
+    title: "Reserved R18: not assessed in v0.1"
+    assessable: false
+  - id: R19
+    title: "Reserved R19: not assessed in v0.1"
+    assessable: false
+  - id: R20
+    title: "Reserved R20: not assessed in v0.1"
+    assessable: false
+  - id: R21
+    title: "Reserved R21: not assessed in v0.1"
+    assessable: false
+  - id: R22
+    title: "Reserved R22: not assessed in v0.1"
+    assessable: false
+  - id: R23
+    title: "Reserved R23: not assessed in v0.1"
+    assessable: false
+  - id: R24
+    title: "Reserved R24: not assessed in v0.1"
+    assessable: false
+  - id: R25
+    title: "Reserved R25: not assessed in v0.1"
+    assessable: false
+  - id: R26
+    title: "Reserved R26: not assessed in v0.1"
+    assessable: false
+  - id: R27
+    title: "Reserved R27: not assessed in v0.1"
+    assessable: false
+  - id: R28
+    title: "Reserved R28: not assessed in v0.1"
+    assessable: false
+  - id: R29
+    title: "Reserved R29: not assessed in v0.1"
+    assessable: false
+  - id: R30
+    title: "Reserved R30: not assessed in v0.1"
+    assessable: false
+  - id: R31
+    title: "Reserved R31: not assessed in v0.1"
+    assessable: false
+  - id: R32
+    title: "Reserved R32: not assessed in v0.1"
+    assessable: false
+  - id: R33
+    title: "Reserved R33: not assessed in v0.1"
+    assessable: false
+  - id: R34
+    title: "Reserved R34: not assessed in v0.1"
+    assessable: false
+  - id: R35
+    title: "Reserved R35: not assessed in v0.1"
+    assessable: false
+  - id: R36
+    title: "Test mode enabled in a production configuration"
+    assessable: true
+    crosswalk:
+      - {framework: "NIST AI 600-1", ref: "Information Security"}
+      - {framework: "EU AI Act", ref: "Art. 15"}
+    subcontrols:
+      - id: R36.sc1
+        title: "Svalinn's test mode (SVALINN_TEST_MODE) is not enabled in a production configuration"
+  - id: R37
+    title: "Reserved R37: not assessed in v0.1"
+    assessable: false

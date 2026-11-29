@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-29 (M4 done as a model-labelled, preliminary evaluation).
+Last updated: 2026-11-29 (M5-B in progress: Steps 1-6 built, reviews pending).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -129,3 +129,14 @@ S1a stays experimental and its 19 items are labelled; detector round = 20 repos 
 - **M4 done as a model-labelled evaluation** (Suchit's choice, 2026-11-28): Claude Opus 5.5 labelled all 79 items and 120 detector cells, a separate Opus session labelled a seeded 30% for agreement. Report: `eval/model-labels/REPORT.md`, headed "model-labelled, not human-verified", preliminary. **Every rule stays experimental.**
 - What the labels say (preliminary): S2 is the strongest rule (strict 0.833) but most of its findings are not worth a warning to a maintainer (lenient 0.833 < 0.95). S4 flags many fixed-command or allow-listed tools (strict 0.433). Detectors miss memory and multi-agent capabilities often.
 - Next: **M5-B** (INCOMPLETE-rate fix, CLI probe guard, Dependabot #11 incl. Semgrep bump + bench re-run, register/NOTICE, final reviews), then release. Rule-quality fixes suggested by the labels (S4 fixed-command tools, S2 noise, memory/multi-agent detectors) are v0.1.1 candidates.
+
+## Status 2026-11-29 (M5-B, branch `peakskill/m5b-release-finish`, draft PR #14)
+- **Done (local checks; CI results on the PR):** Step 1 CLI probe guard (`core/ci_guard.py`, 13 meta-tested cases, the M5-A strict xfail now passes); the M4 engine freeze lifted in `eval_corpus --check`; Step 2 Dependabot #11 merged into this branch with py3.10 markers for the `probe-tests` group, Semgrep 1.185.0 in the image lock, tools pin and NOTICE (`make bench` OK, `make image-test` 126 passed, `make bench-static` OK, held-out finding diff 0); Step 3 skip categories + `make eval-incomplete`; Step 4 register-lite and NOTICE; Step 5 `R1-DECISION.md`; Step 6 generated release notes.
+- **INCOMPLETE rate: 25.6% → 14.4% (23 → 13 of 90); target ≤ 10% NOT met** (see DECISIONS and `facts/M5B-incomplete.md`). 0 findings changed, so the skipping hid nothing the M4 scans had found.
+- **Next:** Step 7 independent design and security reviews (Fable 5.1 if available, else a fresh Opus 5.5 at max effort), re-checks of every fix commit; Step 8 `RELEASE.md`, state files, HANDOVER §9 report in the PR description, PR marked ready only by Suchit.
+
+## Questions for Suchit (M5-B), each with a recommendation
+1. **R1** (`R1-DECISION.md`): accept as a documented v0.1 limit, or keep blocking? *Recommendation: accept (A).* Set `release/inputs.json` `r1.status` to `accepted` with the date and re-run `python scripts/release_notes.py` after you decide.
+2. **INCOMPLETE rate is 14.4%, not ≤ 10%.** The 13 repositories left are all files a rule could read. Options, none done: (a) accept 14.4% for v0.1 and say so (the release notes already do); (b) rebuild the scanner image on a Python 3.12 or later base so newer syntax parses (would fix 4 repositories, 4.4 points → about 10.0%; changes the digest-pinned base image, the reviewed base-OS list and every image test, so it needs its own review); (c) treat IPython magic lines (`%`, `!`) in notebook cells as non-Python lines instead of INCOMPLETE (2 more repositories, changes what is read from notebooks); (d) a larger per-file cap for lock files (1 repository). *Recommendation: (a) for v0.1, then (b) in v0.1.1.*
+3. **Register numbering:** the register keeps the workbook's numbers R01-R37 as Svalinn identifiers and nothing else from it (decided item 4c). Confirm that is fine. *Recommendation: yes.*
+4. **Fork-PR run and SARIF-in-GitHub-UI checks** (`RELEASE.md` rows 11, 12) need a real fork or a code-scanning repository; the repository is public now, so both can be done by you in a few minutes.

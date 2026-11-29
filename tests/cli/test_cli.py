@@ -14,12 +14,10 @@ def test_version() -> None:
     assert __version__ in result.output
 
 
-@pytest.mark.parametrize("argv", [["register", "validate"]])
-def test_unbuilt_commands_fail_closed(argv: list[str]) -> None:
-    """A stub must never exit 0: a CI job wired up early must not pass by accident."""
-    result = runner.invoke(app, argv)
-    assert result.exit_code == ExitCode.INCOMPLETE
-    assert "not implemented" in result.output
+def test_no_command_is_a_stub_any_more() -> None:
+    """M5-B built the last one (`register validate`): none may say "not implemented"."""
+    for argv in (["register", "validate"], ["--help"], ["register", "--help"]):
+        assert "not implemented" not in runner.invoke(app, argv).output
 
 
 @pytest.mark.parametrize("argv", [["report"], ["diff"], ["verify"], ["probe"]])

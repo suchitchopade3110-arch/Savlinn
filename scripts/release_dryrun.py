@@ -34,7 +34,7 @@ PACKAGES = {"svalinn": ROOT, "svalinn-probe": ROOT / "probe"}
 MAX_MEMBER_BYTES = 8 * 1024 * 1024
 FORBIDDEN_PARTS = (".git", ".venv", ".tools", ".svalinn", ".env", "__pycache__", ".eval-cache")
 CC_BY_SA = "Attribution-ShareAlike 4.0"
-STUB_REGISTER = "svalinn/data/stub-register.yaml"
+STUB_REGISTER = "svalinn/data/stub-register.yaml"  # retired in M5-B: no artefact may ship it
 
 
 def versions(root: Path = ROOT) -> dict[str, str]:
@@ -118,12 +118,14 @@ def artifact_problems(path: Path, names: list[str], read: Reader, *, package: st
     def is_register_data(name: str) -> bool:
         if not name.endswith((".yaml", ".yml")):
             return False
-        in_data = "/data/" in "/" + name and not name.endswith(STUB_REGISTER)
+        in_data = "/data/" in "/" + name
         in_register_dir = name.split("/", 1)[-1].startswith("register/") or name.startswith(
             "register/"
         )
         return in_data or in_register_dir
 
+    if any(n.endswith(STUB_REGISTER) for n in names):
+        problems.append(f"{label}: ships the retired stub register ({STUB_REGISTER})")
     register_files = [n for n in names if is_register_data(n)]
     if register_files:
         carried = [n for n in names if n.endswith("LICENSE") and "register" in n.lower()]

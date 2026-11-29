@@ -143,9 +143,10 @@ owners for changes under `.github/` and `.svalinn/`.
 ## Probes in CI
 
 **The Action** refuses a probe on every `pull_request*` event, and on any event that is not
-`push`, `schedule` or `workflow_dispatch`. **The `svalinn probe` command itself does not check the
-event yet** (planned: PROGRESS "Blockers"), so never call it from a workflow that runs on pull
-requests. Put probes in a separate workflow started on a schedule or on a push, after your app is
+`push`, `schedule` or `workflow_dispatch`. **`svalinn probe` itself refuses too** (exit 2, before it
+reads anything): under GitHub Actions it applies the same rule to `GITHUB_EVENT_NAME`,
+`GITHUB_BASE_REF` and `GITHUB_HEAD_REF`, so a workflow that calls it directly is covered as well. Put
+probes in a separate workflow started on a schedule or on a push, after your app is
 up, with the run token in the job's `env` (the action does not create one):
 
 ```yaml notest

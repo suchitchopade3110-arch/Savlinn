@@ -1,0 +1,365 @@
+{
+ "label": "final",
+ "rows": [
+  {
+   "name": "3choff/mcp-chatbot",
+   "wall_s": 5.5
+  },
+  {
+   "name": "416rehman/DeepZero",
+   "wall_s": 7.5
+  },
+  {
+   "name": "AkshitIreddy/AI-Plays-God-of-War",
+   "wall_s": 10.2
+  },
+  {
+   "name": "Ashish-D20/Indian-LawChatbot",
+   "wall_s": 5.9
+  },
+  {
+   "name": "BayInl/Dida-MCP",
+   "wall_s": 5.6
+  },
+  {
+   "name": "Chandrahas455/PsMCP-MCP-Server-for-Photoshop",
+   "wall_s": 5.9
+  },
+  {
+   "name": "DataCanvasIO/Alaya",
+   "wall_s": 5.9
+  },
+  {
+   "name": "DiTo97/deepagents-backends",
+   "wall_s": 6.6
+  },
+  {
+   "name": "Duke-CEI-Center/IoT-MCP-Servers",
+   "wall_s": 6.7
+  },
+  {
+   "name": "Euphoria16/DocMark",
+   "wall_s": 20.3
+  },
+  {
+   "name": "EvolvingLMMs-Lab/Aero-1",
+   "wall_s": 9.8
+  },
+  {
+   "name": "Friz-zy/ai-capability-registry",
+   "wall_s": 12.6
+  },
+  {
+   "name": "HarnessRouter/harnessrouter",
+   "wall_s": 42.8
+  },
+  {
+   "name": "Heht571/ops-mcp-server",
+   "wall_s": 6.5
+  },
+  {
+   "name": "Integuru-AI/Integuru",
+   "wall_s": 10.7
+  },
+  {
+   "name": "JCOMAIA/Aira",
+   "wall_s": 6.7
+  },
+  {
+   "name": "KangarooGroup/Kangaroo",
+   "wall_s": 9.6
+  },
+  {
+   "name": "KyaniteLabs/kinocut",
+   "wall_s": 46.3
+  },
+  {
+   "name": "LeslieLeung/glean",
+   "wall_s": 11.3
+  },
+  {
+   "name": "LibreChat-AI/rag-api",
+   "wall_s": 6.4
+  },
+  {
+   "name": "Lucian1115/DASH-OPD",
+   "wall_s": 17.0
+  },
+  {
+   "name": "MrHaiPi/AnaGPT",
+   "wall_s": 5.9
+  },
+  {
+   "name": "Nagharjun17/MCP-Ollama-Client",
+   "wall_s": 5.1
+  },
+  {
+   "name": "OpenDFM/MULTI-Benchmark",
+   "wall_s": 6.6
+  },
+  {
+   "name": "OtterMind/chat2db-sqlcoder-deploy",
+   "wall_s": 5.1
+  },
+  {
+   "name": "RyanAlberts/best-of-Agent-Harnesses",
+   "wall_s": 25.9
+  },
+  {
+   "name": "Seekr-Technologies/seekr-hatchery",
+   "wall_s": 11.2
+  },
+  {
+   "name": "Stable-X/StableNormal",
+   "wall_s": 8.1
+  },
+  {
+   "name": "TeleAI-UAGI/Awesome-Agent-Memory",
+   "wall_s": 5.1
+  },
+  {
+   "name": "Veyllo-Labs/VAF",
+   "wall_s": 101.9
+  },
+  {
+   "name": "ZHymLumine/NbBench",
+   "wall_s": 8.8
+  },
+  {
+   "name": "ZJU-DCDLab/Triad",
+   "wall_s": 6.2
+  },
+  {
+   "name": "Zenobia000/claude-Godzilla-z",
+   "wall_s": 6.0
+  },
+  {
+   "name": "ZhouhaoJiang/PdfReader-LangChian-LLM",
+   "wall_s": 5.7
+  },
+  {
+   "name": "aaronkazah/trunks",
+   "wall_s": 10.5
+  },
+  {
+   "name": "advitrocks9/fullhouse-bot",
+   "wall_s": 7.7
+  },
+  {
+   "name": "aws-bench/aws-bench",
+   "wall_s": 25.6
+  },
+  {
+   "name": "aws-samples/automated-devops-ai-toolkit",
+   "wall_s": 5.7
+  },
+  {
+   "name": "awslabs/agentcore-rl-toolkit",
+   "wall_s": 15.2
+  },
+  {
+   "name": "aywengo/kafka-schema-reg-mcp",
+   "wall_s": 13.4
+  },
+  {
+   "name": "cocktailpeanut/fluxgym",
+   "wall_s": 5.8
+  },
+  {
+   "name": "databrickslabs/kasal",
+   "wall_s": 96.5
+  },
+  {
+   "name": "devrev/enterprise-bench",
+   "wall_s": 6.5
+  },
+  {
+   "name": "feder-cr/invisible_playwright_mcp",
+   "wall_s": 8.6
+  },
+  {
+   "name": "flytohub/flyto-core",
+   "wall_s": 51.8
+  },
+  {
+   "name": "galilai-group/llm-jepa",
+   "wall_s": 6.4
+  },
+  {
+   "name": "guillaumegay13/fieldflow",
+   "wall_s": 5.7
+  },
+  {
+   "name": "happycastle114/dorico-mcp-server",
+   "wall_s": 6.0
+  },
+  {
+   "name": "happyren/mcp-servers",
+   "wall_s": 7.1
+  },
+  {
+   "name": "hhhuang/CAG",
+   "wall_s": 5.6
+  },
+  {
+   "name": "hqzhon/smart-deer-flow",
+   "wall_s": 15.9
+  },
+  {
+   "name": "ictnlp/TruthX",
+   "wall_s": 135.1
+  },
+  {
+   "name": "iddv/mcp-example",
+   "wall_s": 5.4
+  },
+  {
+   "name": "ignite0522/RLAgent",
+   "wall_s": 6.9
+  },
+  {
+   "name": "indranilbanerjee/socialforge",
+   "wall_s": 9.4
+  },
+  {
+   "name": "jagan-shanmugam/open-streetmap-mcp",
+   "wall_s": 5.8
+  },
+  {
+   "name": "jbpayton/llm-auto-forge",
+   "wall_s": 5.5
+  },
+  {
+   "name": "jwangkun/baymax-agent",
+   "wall_s": 5.9
+  },
+  {
+   "name": "jwoongkim11/QA-RAG",
+   "wall_s": 11.5
+  },
+  {
+   "name": "keertipurswani/AgenticAISystemDesign",
+   "wall_s": 6.6
+  },
+  {
+   "name": "kiskander/mcp-splunk-meraki",
+   "wall_s": 5.9
+  },
+  {
+   "name": "kky42/codex-as-mcp",
+   "wall_s": 6.0
+  },
+  {
+   "name": "kongfoo-ai/KFM",
+   "wall_s": 6.4
+  },
+  {
+   "name": "krishnaik06/MCP-CRASH-Course",
+   "wall_s": 5.5
+  },
+  {
+   "name": "kshetrajna12/sparkstation",
+   "wall_s": 8.1
+  },
+  {
+   "name": "leslie89757/modelVS3",
+   "wall_s": 7.9
+  },
+  {
+   "name": "longmalongma/SynPO",
+   "wall_s": 43.9
+  },
+  {
+   "name": "louisgthier/decompai",
+   "wall_s": 5.8
+  },
+  {
+   "name": "malkreide/swisstopo-mcp",
+   "wall_s": 7.0
+  },
+  {
+   "name": "microsoft/Simia-Agent-Training",
+   "wall_s": 24.5
+  },
+  {
+   "name": "mixseek/mixseek-quant-insight",
+   "wall_s": 6.3
+  },
+  {
+   "name": "mshojaei77/ollama_rag",
+   "wall_s": 5.5
+  },
+  {
+   "name": "neo4j-field/text2cypher-react-agent-example",
+   "wall_s": 10.5
+  },
+  {
+   "name": "pycontribs/mk",
+   "wall_s": 5.8
+  },
+  {
+   "name": "ray-r-ren/agent-apprenticeship",
+   "wall_s": 9.0
+  },
+  {
+   "name": "secretflow/ACoLab",
+   "wall_s": 27.9
+  },
+  {
+   "name": "sevakavakians/kato",
+   "wall_s": 15.0
+  },
+  {
+   "name": "tansoft/aws-useful-code",
+   "wall_s": 6.2
+  },
+  {
+   "name": "tarun7r/deep-research-agent",
+   "wall_s": 6.1
+  },
+  {
+   "name": "taylorwilsdon/google_workspace_mcp",
+   "wall_s": 18.2
+  },
+  {
+   "name": "tomasonjo/llm-movieagent",
+   "wall_s": 5.7
+  },
+  {
+   "name": "uber/ADR",
+   "wall_s": 22.6
+  },
+  {
+   "name": "victordibia/designing-multiagent-systems",
+   "wall_s": 21.1
+  },
+  {
+   "name": "weiwill88/Local_Pdf_Chat_RAG",
+   "wall_s": 5.9
+  },
+  {
+   "name": "wqq64842-commits/holojarvis",
+   "wall_s": 6.5
+  },
+  {
+   "name": "yunlongwen/agently.top",
+   "wall_s": 10.7
+  },
+  {
+   "name": "yuyuanweb/ai-ppt-generator",
+   "wall_s": 8.2
+  },
+  {
+   "name": "yvbbrjdr/oh-my-llm",
+   "wall_s": 5.7
+  },
+  {
+   "name": "zh417233956/MiniOpenClaw",
+   "wall_s": 5.8
+  },
+  {
+   "name": "zhayujie/CowAgent",
+   "wall_s": 39.4
+  }
+ ]
+}

@@ -52,8 +52,9 @@ experimental after M4 whatever the numbers say.
   fewer) are not recognised as leaks.
 * The static scan reads the files in the repository. It does not see what is configured at run
   time, in a database, or in a model provider's console.
-* `svalinn probe` run directly (not through the Action) does not refuse pull-request events yet.
-  Never call it from a workflow that runs on pull requests.
+* `svalinn probe` refuses pull-request events itself, but only when the runner's GitHub variables
+  say so (`GITHUB_ACTIONS`, `GITHUB_EVENT_NAME`, `GITHUB_BASE_REF`, `GITHUB_HEAD_REF`). On another CI
+  system it cannot know: keep probes out of pull-request jobs there too.
 * The static gate cannot fail on a static finding until a rule graduates from `experimental`.
 * A pull request can edit the workflow that runs Svalinn. Make the check required and require
   review for changes under `.github/workflows` ([CI](ci.md)).
@@ -82,3 +83,23 @@ A run is `INCOMPLETE`, never a pass, when:
 
 Each message says which. If many of your runs are `INCOMPLETE` for the same cap, that is a
 tuning problem to report, not something to switch off.
+
+## Files skipped because no rule can read them
+
+A file a rule could read stays a reason for `INCOMPLETE` (an unparseable `.py` file or notebook, a
+lock file, a requirements file or `pyproject.toml` over the size cap, a JSON/YAML/TOML file that
+holds an MCP key and does not parse, any cap or tool error). Only two kinds of file are skipped
+instead, and every one is listed:
+
+| Category (in `report.json`, `skipped_files`) | What it is |
+|---|---|
+| `config_not_parsed_no_rule_keyword` | A JSON, YAML or TOML file that did not parse (a Helm template, a templated config), hit a parser cap, or came after the 32 MiB total budget, and whose text holds none of the key words the rules that read configuration need |
+| `oversize_data_no_rule_keyword` | A JSON, YAML or TOML data file over the 2 MiB per-file cap, read in full in pieces (up to 256 MiB), that holds none of those key words |
+
+The key words are the MCP server keys (`mcp`, `servers`, in any letter case), `SVALINN_TEST_MODE`
+and any escaped ASCII letter (a key spelled `\u006dcpServers`). Without one of them neither the MCP
+server rules nor the test-mode rule has anything to find in the file. The terminal report, the job
+summary and `report.json` name the category, the number of files and (up to 200 per category) their
+paths. **Limit:** the key-word test is on the text, so a key spelled in a way that is neither
+plain nor escaped as above (an encoding no JSON, YAML or TOML parser decodes) would be missed; no
+such spelling is known.
