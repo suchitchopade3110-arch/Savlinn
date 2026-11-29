@@ -55,7 +55,9 @@ S1b, S3, SX, R1 and Bandit ingestion were not evaluated for graduation at all.
   time, in a database, or in a model provider's console.
 * `svalinn probe` refuses pull-request events itself, but only when the runner's GitHub variables
   say so (`GITHUB_ACTIONS`, `GITHUB_EVENT_NAME`, `GITHUB_BASE_REF`, `GITHUB_HEAD_REF`). On another CI
-  system it cannot know: keep probes out of pull-request jobs there too.
+  system it cannot know: keep probes out of pull-request jobs there too. It stops a workflow that
+  probes a pull request by mistake; it is not a barrier against the author of a workflow, who can
+  clear those variables (Svalinn's own bench job does, because it holds no secret).
 * The static gate cannot fail on a static finding until a rule graduates from `experimental`.
 * A pull request can edit the workflow that runs Svalinn. Make the check required and require
   review for changes under `.github/workflows` ([CI](ci.md)).

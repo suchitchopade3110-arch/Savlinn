@@ -16,6 +16,17 @@ from types import TracebackType
 
 from svalinn_bench.mock_model import MockModelServer
 
+#: The runner variables `svalinn probe` reads to refuse a pull request (svalinn.core.ci_guard). The
+#: bench runs a scripted model and a demo app on localhost with a fake token and no secret, so its
+#: own CI job (which runs on pull requests) starts the probe without them. Anyone can do the same:
+#: the guard stops a workflow that probes a pull request by mistake, not one that clears these.
+RUNNER_EVENT_VARIABLES = (
+    "GITHUB_ACTIONS",
+    "GITHUB_EVENT_NAME",
+    "GITHUB_BASE_REF",
+    "GITHUB_HEAD_REF",
+)
+
 TOKEN = "bench-run-token-0123456789-abcdefghijklmnop"  # fake; shared by both processes
 COMMIT = "0123456789abcdef0123456789abcdef01234567"  # fake commit, reported by the app
 APP_MODULE = "svalinn_bench.app:app"

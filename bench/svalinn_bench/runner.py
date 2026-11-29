@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from svalinn_bench.stack import TOKEN, BenchStack
+from svalinn_bench.stack import RUNNER_EVENT_VARIABLES, TOKEN, BenchStack
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "bench"
@@ -89,6 +89,8 @@ def run_config(config: str, work: Path, tag: str) -> tuple[dict[str, Any], dict[
         env = dict(os.environ, SVALINN_RUN_TOKEN=TOKEN)
         env.pop("HTTPS_PROXY", None)
         env.pop("HTTP_PROXY", None)
+        for name in RUNNER_EVENT_VARIABLES:  # why: stack.py
+            env.pop(name, None)
         done = subprocess.run(
             [
                 sys.executable,
