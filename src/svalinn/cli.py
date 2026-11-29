@@ -210,6 +210,7 @@ def probe(
         import asyncio
         import os
 
+        from svalinn.core import ci_guard
         from svalinn.core.errors import UsageError
         from svalinn.core.failclosed import err
         from svalinn.prober import terminal as prober_terminal
@@ -217,6 +218,8 @@ def probe(
         from svalinn.prober.run import recompute as recompute_run
         from svalinn.prober.target import load_target
 
+        # T17: first thing, before any path, target or token is read (same rule as the Action).
+        ci_guard.ensure_probe_allowed(os.environ)
         _check_out_dir(out)
         out.mkdir(parents=True, exist_ok=True)
         # A failed or INCOMPLETE run must never leave an earlier evidence file looking current.

@@ -1,9 +1,9 @@
 """H4 / T17: probes are never run on a pull request.
 
 A pull request controls the probe target file and the app under test, and the probe step holds
-the run token and the app's variables. The action refuses before it reads anything. (The CLI
-part of H4 needs a change under ``src/``, which the M4 freeze covers; see
-``test_cli_refuses_probe_on_pull_request_events`` and PROGRESS "Blockers".)
+the run token and the app's variables. The action refuses before it reads anything, and (M5-B)
+so does ``svalinn probe`` itself (``svalinn.core.ci_guard``; tests below and in
+``tests/cli/test_probe_guard.py``).
 """
 
 from __future__ import annotations
@@ -182,14 +182,6 @@ def test_the_event_payload_is_the_only_pull_request_data_read(tmp_path: Path) ->
     assert "pwn" not in repr(ctx)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "needs a change in src/svalinn/cli.py, which the M4 freeze (engine_diff) covers; "
-        "waiting for Suchit's decision, see PROGRESS 'Blockers' and docs/peakskill/RELEASE.md. "
-        "strict: when the CLI guard lands this XPASSes and the marker must go."
-    ),
-)
 def test_cli_refuses_probe_on_pull_request_events(tmp_path: Path) -> None:
     env = {"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "pull_request", "PATH": "/usr/bin:/bin"}
     done = subprocess.run(

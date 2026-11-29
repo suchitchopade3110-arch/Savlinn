@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M4 done (model-labelled, preliminary; no graduation)**, PR pending. Next builder assignment: **M5-B** (goal to be written).
+- Current milestone: **M5-B in progress** (branch `peakskill/m5b-release-finish`, draft PR; goal `goals/M5B-release-finish.md`). M4 done and merged (PR #12). Step 1 (CLI probe guard) done; Step 2 next. See "M5-B acceptance" at the end of this file.
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
@@ -229,3 +229,21 @@ Single builder: sequential. M4.1 pre-registration can start during M3. Owned pat
 | H11 meta and CI | Verified | local `SVALINN_REQUIRE_TOOLS=1 make check`: 1685 passed, 11 skipped, 1 xfailed; `make meta`: 515 passed (every control red when disabled, none stayed green); `make bench` BENCH OK; CI (`image-test`, `bench-static`, `bench`, `meta`, py3.11–3.13, probe jobs): see the PR checks. No new runtime dependency (`twine`, `build`, `hatchling` are in `release/requirements.lock`; `actionlint` is a checksum-pinned binary) |
 | H12 independent reviews | **Partially verified** | Design and security reviews done by fresh-context agents, each re-checked after the fixes (`4a7ffcf`, `bfe413c`); 1 High, 5 majors, 3 Mediums found and fixed or documented; no open blocker, major, Critical or unaccepted High. The final follow-up commit `3f5a3d3` was tested by the implementer only. PR stays draft: the CLI-guard question and the first real GitHub push run are open |
 
+
+## M5-B acceptance (2026-11-29; evidence in the M5-B PR)
+
+Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing check. State per step is committed and pushed so a "continue" resumes here.
+
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| J1 | Step 0 met: CI runs, PR #12 merged, freeze lift recorded | Verified | PR #12 merged (`c4afeaf`); repo public (Suchit, DECISIONS 2026-11-29); CI runs; DECISIONS 2026-11-29 "M4 freeze lifted" |
+| J2 | INCOMPLETE rate ≤ 10% on the 90 held-out repos, skip categories proven rule-irrelevant | Not started (Step 3) | |
+| J3 | CLI probe guard: refuses every `pull_request*` event; strict xfail now passes; meta-test red with guard removed | Verified (local) | `svalinn.core.ci_guard`, `tests/cli/test_probe_guard.py` (13 control tests go red with the guard off), `tests/action/test_probe_gating.py::test_cli_refuses_probe_on_pull_request_events` passes without the xfail marker |
+| J4 | Dependabot #11 merged, pins in group/image/NOTICE, bench/bench-static/image-test green, held-out diff | Not started (Step 2) | |
+| J5 | Register-lite (option c) implemented; `svalinn register validate` 0/1 | Not started (Step 4) | |
+| J6 | NOTICE complete; licence check | Not started (Step 4) | |
+| J7 | Release notes generated from `metrics.json`; every limit present | Not started (Step 6) | |
+| J8 | `R1-DECISION.md` written; Suchit's answer recorded | Not started (Step 5) | |
+| J9 | Final independent design + security review with re-checks | Not started (Step 7) | |
+| J10 | `RELEASE.md` shows only Suchit's rows open | Not started (Step 8) | |
+| J11 | Everything green incl. CI on the PR | Not started | |
