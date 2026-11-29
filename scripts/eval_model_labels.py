@@ -301,6 +301,30 @@ def build_report() -> tuple[str, dict[str, Any]]:
         f"{present} → rate {rate:.3f} (Wilson upper {hi:.3f}; bar ≤ 0.05). Model-vs-model "
         f"agreement on the 30% detector sample: {dagree:.3f} over {len(dpairs)} cells.",
     ]
+    lines += [
+        "",
+        "### Detector verdict vs label, per capability (all labelled cells)",
+        "",
+        "| Capability | detector present & label present | not detected & absent | "
+        "not detected but labelled present (miss) | present but labelled absent |",
+        "|---|---|---|---|---|",
+    ]
+    cross: dict[str, dict[str, int]] = {}
+    for r in det:
+        verdict = str(ev.get(r["item_id"], {}).get("detector_verdict", ""))
+        key = {
+            ("present", "present"): "tp",
+            ("not_detected", "absent"): "tn",
+            ("not_detected", "present"): "miss",
+            ("present", "absent"): "fp",
+        }.get((verdict, r["answer"]), "other")
+        cross.setdefault(r["capability"], {}).setdefault(key, 0)
+        cross[r["capability"]][key] += 1
+    for cap, c in sorted(cross.items()):
+        lines.append(
+            f"| {cap} | {c.get('tp', 0)} | {c.get('tn', 0)} | {c.get('miss', 0)} | {c.get('fp', 0)} |"
+        )
+    metrics["detector_cross"] = cross
     summary = json.loads(SCAN_SUMMARY.read_text(encoding="utf-8")) if SCAN_SUMMARY.is_file() else {}
     noise = summary.get("noise") or summary.get("noise_median")
     lines += [

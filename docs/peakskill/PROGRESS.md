@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-10 (M5-A merged; waiting for Suchit's M4 labels).
+Last updated: 2026-11-29 (M4 done as a model-labelled, preliminary evaluation).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -124,3 +124,8 @@ S1a stays experimental and its 19 items are labelled; detector round = 20 repos 
 - Waiting on Suchit: M4 round 1 (79 items, ~2 h) and the detector round (120 cells, ~45 min), then push `eval/labels/`. Not started yet.
 - Held: Dependabot PR #10 (LangChain/OpenAI test pins) until after M4 Phase 3; merge in M5-B with a `make bench` re-run.
 - M5-B list: INCOMPLETE-rate fix (incl. `a:b.py` paths and sub-directory `--commit`), CLI probe guard (flip the strict xfail), PR #10 + bench re-run, register (M0.3) or clean-room fallback (M0.5) and NOTICE (M0.2), fork-PR and SARIF-UI checks, final independent and security reviews, Suchit's publishing setup and R1 decision.
+
+## Status 2026-11-29
+- **M4 done as a model-labelled evaluation** (Suchit's choice, 2026-11-28): Claude Opus 5.5 labelled all 79 items and 120 detector cells, a separate Opus session labelled a seeded 30% for agreement. Report: `eval/model-labels/REPORT.md`, headed "model-labelled, not human-verified", preliminary. **Every rule stays experimental.**
+- What the labels say (preliminary): S2 is the strongest rule (strict 0.833) but most of its findings are not worth a warning to a maintainer (lenient 0.833 < 0.95). S4 flags many fixed-command or allow-listed tools (strict 0.433). Detectors miss memory and multi-agent capabilities often.
+- Next: **M5-B** (INCOMPLETE-rate fix, CLI probe guard, Dependabot #11 incl. Semgrep bump + bench re-run, register/NOTICE, final reviews), then release. Rule-quality fixes suggested by the labels (S4 fixed-command tools, S2 noise, memory/multi-agent detectors) are v0.1.1 candidates.
