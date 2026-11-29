@@ -230,20 +230,20 @@ Single builder: sequential. M4.1 pre-registration can start during M3. Owned pat
 | H12 independent reviews | **Partially verified** | Design and security reviews done by fresh-context agents, each re-checked after the fixes (`4a7ffcf`, `bfe413c`); 1 High, 5 majors, 3 Mediums found and fixed or documented; no open blocker, major, Critical or unaccepted High. The final follow-up commit `3f5a3d3` was tested by the implementer only. PR stays draft: the CLI-guard question and the first real GitHub push run are open |
 
 
-## M5-B acceptance (2026-11-29; evidence in the M5-B PR)
+## M5-B acceptance (2026-11-29; evidence in the M5-B PR #14)
 
-Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing check. State per step is committed and pushed so a "continue" resumes here.
+Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing check. State per step is committed and pushed so a "continue" resumes here. "Verified (local)" = run in the builder's environment (Docker available, no real LLM); CI results are on the PR.
 
 | # | Criterion | State | Evidence |
 |---|---|---|---|
-| J1 | Step 0 met: CI runs, PR #12 merged, freeze lift recorded | Verified | PR #12 merged (`c4afeaf`); repo public (Suchit, DECISIONS 2026-11-29); CI runs; DECISIONS 2026-11-29 "M4 freeze lifted" |
-| J2 | INCOMPLETE rate ≤ 10% on the 90 held-out repos, skip categories proven rule-irrelevant | Not started (Step 3) | |
-| J3 | CLI probe guard: refuses every `pull_request*` event; strict xfail now passes; meta-test red with guard removed | Verified (local) | `svalinn.core.ci_guard`, `tests/cli/test_probe_guard.py` (13 control tests go red with the guard off), `tests/action/test_probe_gating.py::test_cli_refuses_probe_on_pull_request_events` passes without the xfail marker |
-| J4 | Dependabot #11 merged, pins in group/image/NOTICE, bench/bench-static/image-test green, held-out diff | Not started (Step 2) | |
-| J5 | Register-lite (option c) implemented; `svalinn register validate` 0/1 | Not started (Step 4) | |
-| J6 | NOTICE complete; licence check | Not started (Step 4) | |
-| J7 | Release notes generated from `metrics.json`; every limit present | Not started (Step 6) | |
-| J8 | `R1-DECISION.md` written; Suchit's answer recorded | Not started (Step 5) | |
-| J9 | Final independent design + security review with re-checks | Not started (Step 7) | |
-| J10 | `RELEASE.md` shows only Suchit's rows open | Not started (Step 8) | |
-| J11 | Everything green incl. CI on the PR | Not started | |
+| J1 | Step 0 met: CI runs, PR #12 merged, freeze lift recorded | Verified | PR #12 merged (`c4afeaf`); repo public (Suchit, DECISIONS 2026-11-29); CI runs on PR #14; DECISIONS "M4 engine freeze lifted" and "mechanics" |
+| J2 | INCOMPLETE: cause breakdown before/after on the 90 held-out repos; rate ≤ 10% (or the reached rate plus causes, handed back); every skip category proven rule-irrelevant by a test; skipped files listed in coverage and report; fail-closed meta-tests still go red | **Partially verified: target NOT met.** 25.6% → 14.4% (23 → 13 of 90), 0 findings changed; remaining causes recorded and handed back | `make eval-incomplete`; `docs/peakskill/facts/M5B-incomplete.md`; `eval/incomplete/final/report.json`; `tests/rules/test_relevance.py`, `tests/security/test_skip_relevance.py` (48 cases, meta: all go red with the checks removed), `tests/core/test_skip_scope.py`, `tests/core/test_skipped_report.py` |
+| J3 | CLI probe guard: refuses every `pull_request*` event; strict xfail now passes; meta-test red with the guard removed | Verified | `svalinn.core.ci_guard`; `tests/cli/test_probe_guard.py` (13 control cases red with the guard off); `tests/action/test_probe_gating.py::test_cli_refuses_probe_on_pull_request_events` passes with the marker removed; CI found that `make bench` and the test suite run on a pull-request event: fixed in `conftest.py` and the bench scripts |
+| J4 | Dependabot #11 merged, pins in group/image/NOTICE, bench/bench-static/image-test green, held-out diff | Verified (local; CI on the PR) | merge `c2c689b`; `make bench` OK; `make image-test` 126 passed; `make bench-static` OK; `facts/M5B-semgrep-diff.md` (0 findings changed) |
+| J5 | Register-lite (option c) implemented; `svalinn register validate` 0/1; no workbook wording | Verified | `tests/core/test_register_lite.py` (23 tests, 15 broken fixtures exit 1); `svalinn register validate` exit 0 |
+| J6 | NOTICE complete; licence check passes | Verified | `tests/test_notice.py`; `make license-check policy-check` OK |
+| J7 | Release notes: numbers generated from `metrics.json`; every limit present; "model-labelled, not human-verified, preliminary" | Verified | `scripts/release_notes.py`; `tests/release/test_release_notes.py` (13) |
+| J8 | `R1-DECISION.md` written; Suchit's answer recorded in DECISIONS and reflected in notes and SECURITY-REVIEW | **Written; the decision is Suchit's and is pending** | `docs/peakskill/R1-DECISION.md`; `release/inputs.json` (`r1.status: pending`) |
+| J9 | Final independent design and security reviews with re-checks | Not started (Step 7) | |
+| J10 | `RELEASE.md`: only Suchit's rows open | Not started (Step 8) | |
+| J11 | Everything green incl. CI on the PR | Not yet (CI re-running) | |
