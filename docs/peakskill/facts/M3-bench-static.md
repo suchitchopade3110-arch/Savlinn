@@ -4,13 +4,13 @@ Written by `make bench-static` (`scripts/bench_static.py`). Repositories are fet
 
 ## Machine
 
-- date: 2026-11-05 07:03 UTC
-- cpu: Intel(R) Xeon(R) Processor @ 2.80GHz
+- date: 2026-11-29 13:24 UTC
+- cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
 - cores: 4
-- memory: 16086 MiB
-- kernel: 6.18.44-fc-v236
-- docker: 29.9.2 (linux/amd64)
-- image: sha256:dfdf4c166354308ea9f326470b6e067e0eb3a285f94e4e1ae27a5684b849a9f8
+- memory: 16087 MiB
+- kernel: 6.18.44-fc-v880
+- docker: 29.9.3 (linux/amd64)
+- image: sha256:5dd7598c207b9808b8cbdc9da96f67e61c6ce0f60ac99e98a74394c1ff24452f
 - python (host): 3.13.18
 - container limits: memory = memory-swap = 4352 MiB (tmpfs 256 MiB + working set 4096 MiB), pids 512, timeout 2100 s; engine budgets: Python 16 MiB, `RLIMIT_AS` 10 GiB
 
@@ -18,17 +18,17 @@ Written by `make bench-static` (`scripts/bench_static.py`). Repositories are fet
 
 | Repo | Commit | Role | Python LOC | Python MiB | Wall time | Gate | Findings | Peak memory (engine / sampled) | Budget verdict |
 |---|---|---|---|---|---|---|---|---|---|
-| [scrapy](https://github.com/scrapy/scrapy) | `596523da9120` | speed | 109,922 | 3.7 | 29 s | complete | 17 | engine 183 MiB, largest tool 183 MiB / 247 MiB | within (3.7 of 16 MiB Python budget) |
-| [langchain](https://github.com/langchain-ai/langchain) | `aa2528fb980a` | budget | 425,696 | 14.1 | 115 s | complete | 16 | engine 581 MiB, largest tool 581 MiB / 772 MiB | within (14.1 of 16 MiB Python budget) |
-| [llama_index](https://github.com/run-llama/llama_index) | `444fdf068470` | budget | 355,388 | 12.1 | 751 s | INCOMPLETE | 83 | engine 1848 MiB, largest tool 1786 MiB / 2409 MiB | HIT: svalinn-walker: docs/examples/discover_llamaindex/document_management/discord_dumps/help_channel_dump_05_25_23.json: 5751512 b; svalinn-walker: docs/examples/discover_llamaindex/document_management/discord_dumps/help_channel_dump_06_02_23.json: 5962964 b; svalinn-walker: docs/examples/evaluation/UpTrain.ipynb: 3072959 bytes > 2097152; svalinn-walker: docs/examples/index_structs/knowledge_graph/index_kg_embeddings.json: 3825325 bytes > 2097152; svalinn-walker: docs/examples/llm/google_genai.ipynb: 4873037 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/image_to_image_retrieval.ipynb: 2130555 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/multi_modal_rag_nomic.ipynb: 6296499 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/multi_modal_retrieval.ipynb: 5617675 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/structured_image_retrieval.ipynb: 3584677 bytes > 2097152; svalinn-walker: docs/examples/node_postprocessor/index_recency_test.json: 8254066 bytes > 2097152; svalinn-walker: llama-index-integrations/tools/llama-index-tools-openai/examples/multimodal_openai_image.ipynb: more than 5368 |
-| [transformers](https://github.com/huggingface/transformers) | `4abc4e580a22` | budget-probe | 1,811,685 | 76.1 | 259 s | INCOMPLETE | 6000 | engine 761 MiB, largest tool 672 MiB / 852 MiB | HIT: svalinn-parsers: more than 16777216 bytes of Python source: the rest was not parsed |
+| [scrapy](https://github.com/scrapy/scrapy) | `596523da9120` | speed | 109,922 | 3.7 | 22 s | complete | 17 | engine 184 MiB, largest tool 184 MiB / 334 MiB | within (3.7 of 16 MiB Python budget) |
+| [langchain](https://github.com/langchain-ai/langchain) | `aa2528fb980a` | budget | 425,696 | 14.1 | 82 s | complete | 16 | engine 581 MiB, largest tool 581 MiB / 757 MiB | within (14.1 of 16 MiB Python budget) |
+| [llama_index](https://github.com/run-llama/llama_index) | `444fdf068470` | budget | 355,388 | 12.1 | 488 s | INCOMPLETE | 83 | engine 1849 MiB, largest tool 1786 MiB / 2000 MiB | HIT: svalinn-walker: docs/examples/discover_llamaindex/document_management/discord_dumps/help_channel_dump_05_25_23.json: 5751512 b; svalinn-walker: docs/examples/discover_llamaindex/document_management/discord_dumps/help_channel_dump_06_02_23.json: 5962964 b; svalinn-walker: docs/examples/evaluation/UpTrain.ipynb: 3072959 bytes > 2097152; svalinn-walker: docs/examples/index_structs/knowledge_graph/index_kg_embeddings.json: 3825325 bytes > 2097152; svalinn-walker: docs/examples/llm/google_genai.ipynb: 4873037 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/image_to_image_retrieval.ipynb: 2130555 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/multi_modal_rag_nomic.ipynb: 6296499 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/multi_modal_retrieval.ipynb: 5617675 bytes > 2097152; svalinn-walker: docs/examples/multi_modal/structured_image_retrieval.ipynb: 3584677 bytes > 2097152; svalinn-walker: docs/examples/node_postprocessor/index_recency_test.json: 8254066 bytes > 2097152; svalinn-walker: llama-index-integrations/tools/llama-index-tools-openai/examples/multimodal_openai_image.ipynb: more than 5368 |
+| [transformers](https://github.com/huggingface/transformers) | `4abc4e580a22` | budget-probe | 1,811,685 | 76.1 | 187 s | INCOMPLETE | 6000 | engine 762 MiB, largest tool 672 MiB / 852 MiB | HIT: svalinn-parsers: more than 16777216 bytes of Python source: the rest was not parsed |
 
 ## Targets
 
-- N5 speed: scrapy (109,922 LOC) in 29 s on 4 cores: **MET** (limit 300 s)
-- M3.9 budgets: langchain: under the 16 MiB Python budget and the 10 GiB `RLIMIT_AS` (no cap marker, no memory failure)
-- M3.9 budgets: llama_index: under the 16 MiB Python budget (notebooks now count only their code cells) and the 10 GiB `RLIMIT_AS` (no memory failure; 1.8 GiB peak engine memory, 751 s); the per-file cap markers (files over the walker's 2 MiB size cap) are listed under Markers
-- M3.9 budgets: transformers: **the 16 MiB Python budget was hit, by design (76 MiB of Python); the marker names the cap and its value**
+- N5 speed: scrapy (109,922 LOC) in 22 s on 4 cores: **MET** (limit 300 s)
+- M3.9 budgets: langchain: under the 16 MiB Python budget and the 10 GiB `RLIMIT_AS` (no memory failure)
+- M3.9 budgets: llama_index: under the 16 MiB Python budget and the 10 GiB `RLIMIT_AS` (no memory failure); 11 per-file cap marker(s) (files over the walker's size cap) are listed under Markers
+- M3.9 budgets: transformers: **the 16 MiB Python budget was hit; recorded as a question for Suchit** (see Markers)
 
 ## Markers (every cap-hit INCOMPLETE marker names its cap and value)
 
@@ -66,7 +66,7 @@ Written by `make bench-static` (`scripts/bench_static.py`). Repositories are fet
 
 ## Engine summary lines
 
-- scrapy: `scanned 578 files; 11 findings; 0 incomplete markers; pinned tools {'semgrep': '1.183.0', 'bandit': '1.9.4'}; python source 3891645 of 16777216 bytes; peak memory engine 183 MiB, largest tool 183 MiB`
-- langchain: `scanned 3067 files; 10 findings; 0 incomplete markers; pinned tools {'semgrep': '1.183.0', 'bandit': '1.9.4'}; python source 14762171 of 16777216 bytes; peak memory engine 581 MiB, largest tool 581 MiB`
-- llama_index: `scanned 8227 files; 77 findings; 30 incomplete markers; pinned tools {'semgrep': '1.183.0', 'bandit': '1.9.4'}; python source 15419953 of 16777216 bytes; peak memory engine 1848 MiB, largest tool 1786 MiB`
-- transformers: `scanned 6657 files; 5994 findings; 1 incomplete markers; pinned tools {'semgrep': '1.183.0', 'bandit': '1.9.4'}; python source 79826245 of 16777216 bytes; peak memory engine 761 MiB, largest tool 672 MiB`
+- scrapy: `scanned 578 files; 11 findings; 0 incomplete markers; pinned tools {'semgrep': '1.185.0', 'bandit': '1.9.4'}; python source 3891645 of 16777216 bytes; peak memory engine 184 MiB, largest tool 184 MiB`
+- langchain: `scanned 3067 files; 10 findings; 0 incomplete markers; pinned tools {'semgrep': '1.185.0', 'bandit': '1.9.4'}; python source 14762171 of 16777216 bytes; peak memory engine 581 MiB, largest tool 581 MiB`
+- llama_index: `scanned 8227 files; 77 findings; 30 incomplete markers; pinned tools {'semgrep': '1.185.0', 'bandit': '1.9.4'}; python source 15419953 of 16777216 bytes; peak memory engine 1849 MiB, largest tool 1786 MiB`
+- transformers: `scanned 6657 files; 5994 findings; 1 incomplete markers; pinned tools {'semgrep': '1.185.0', 'bandit': '1.9.4'}; python source 79826245 of 16777216 bytes; peak memory engine 762 MiB, largest tool 672 MiB`

@@ -22,7 +22,7 @@ FIXTURES = ROOT / "scripts" / "facts" / "fixtures"
 HAVE_SEMGREP = (TOOLS_BIN / "semgrep").exists()
 
 
-def fake_semgrep(tmp: Path, body: str, version: str = "1.183.0") -> str:
+def fake_semgrep(tmp: Path, body: str, version: str = "1.185.0") -> str:
     script = tmp / "semgrep"
     script.write_text(
         f'#!/bin/sh\nif [ "$1" = "--version" ]; then echo {version}; exit 0; fi\n{body}\n'

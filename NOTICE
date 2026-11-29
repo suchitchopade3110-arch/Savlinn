@@ -29,12 +29,12 @@ Software distributed in the scanner image
 -----------------------------------------
 The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-2.0):
 
-- Semgrep Community Edition 1.183.0, licensed under the GNU Lesser General Public License,
+- Semgrep Community Edition 1.185.0, licensed under the GNU Lesser General Public License,
   version 2.1 (LGPL-2.1). It is included unmodified (the wheel published on PyPI, with its
   semgrep-core binary) and run as a separate program; Svalinn uses only its own rules, never
   rules from the Semgrep registry. The licence text is in the image at
   /usr/share/doc/svalinn/licences/LGPL-2.1.txt (and docker/licences/LGPL-2.1.txt in the
-  source tree). Source code: https://github.com/semgrep/semgrep (tag v1.183.0). A pointer is also
+  source tree). Source code: https://github.com/semgrep/semgrep (tag v1.185.0). A pointer is also
   in the image at /usr/share/doc/svalinn/licences/SEMGREP-SOURCE.txt.
 - Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI.
 - The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
