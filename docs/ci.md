@@ -1,7 +1,7 @@
 # CI: the GitHub Action
 
-**What the gate can do in v0.1.** Every static rule is still `experimental`, and an experimental
-finding (`LIKELY_FAILURE`) never fails the gate. Until the M4 evaluation graduates a rule, the gate
+**What the gate can do in v0.1.** Every static rule is `experimental`, and an experimental
+finding (`LIKELY_FAILURE`) never fails the gate. Until a rule graduates (none has), the gate
 fails on `INCOMPLETE`, on a contradicted "not applicable" claim and on probe results
 (`FAILURE_OBSERVED` from a canary leak or a forbidden tool call); a static finding shows up in the
 summary but does not block a pull request. The baseline machinery below is already in place for

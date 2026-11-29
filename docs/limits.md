@@ -37,9 +37,10 @@ of a gate is reported as uncertain, never as a finding.
 ## Experimental rules
 
 Every static rule (S1a, S1b, S2, S3, S4, SX), the capability detectors and Bandit ingestion are
-`experimental` until the M4 evaluation. They report `LIKELY_FAILURE` at most, never fail the gate,
-and have not been measured for precision or recall. S1b, S3, SX, R1 and Bandit ingestion stay
-experimental after M4 whatever the numbers say.
+`experimental`. They report `LIKELY_FAILURE` at most and never fail the gate. The M4 evaluation
+measured S1a, S2 and S4 and the detectors, but it was **model-labelled, not human-verified, and
+preliminary**: no rule graduated, and the numbers are in the [release notes](RELEASE-NOTES-v0.1.md).
+S1b, S3, SX, R1 and Bandit ingestion were not evaluated for graduation at all.
 
 ## Other untested surfaces
 

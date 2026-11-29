@@ -27,6 +27,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - User guide `docs/` (M5.4) with `make docs-test`, which runs every documented command in a clean container.
 - Release dry run (M5.3): `make release-dryrun`, `.github/workflows/release.yml` (PyPI Trusted Publishing, `environment: release`) and `image.yml` (GHCR, digest to release notes), both validated with a pinned `actionlint` and not run; `docs/peakskill/RELEASE.md`.
 
+- M5-B: `svalinn probe` refuses `pull_request*` events and any event off the allow-list when it runs under GitHub Actions (exit 2). The scan skips, counts and lists JSON/YAML/TOML files no rule can read (`skipped_files` in `report.json`, the terminal report and the job summary) instead of ending `INCOMPLETE`; INCOMPLETE on the 90 held-out repositories fell from 25.6% to 14.4% (target 10% not met; `docs/peakskill/facts/M5B-incomplete.md`, `make eval-incomplete`). Register-lite ships as the default register and `svalinn register validate` works (exit 0 or 1). NOTICE completed. Generated release notes `docs/RELEASE-NOTES-v0.1.md`.
+- Semgrep 1.185.0 (Dependabot #11); LangChain 1.5.0, langchain-core 1.8.0, langgraph 1.2.20, langchain-openai 1.7.4, openai 3.49.0, fastapi 0.162.5 for the bench; the `probe-tests` group keeps the earlier LangChain trio on Python 3.10.
+
 ### Changed
 - Report schema is `svalinn.report/v2` (adds `rows[].tool_links`); v1 reports no longer verify.
 - S4 gate detection is per tool; the repository-wide limit is gone. S4 also catches `getattr(module, name)(...)` and `__import__(...)` forms; S2 follows `**dict` arguments and any truthy constant.

@@ -8,7 +8,7 @@
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-alpha: not usable on a real app yet.** The core engine (M1) works on hand-written evidence files: `svalinn report`, `verify` and `diff` run, against the shipped risk register (register-lite). `svalinn probe` now produces evidence against the demo app in `bench/` (run `make bench`; see [`examples/INTEGRATION.md`](examples/INTEGRATION.md)), but it has only been tried against scripted models and has not been used on a real app. `svalinn scan .` now runs the static scanner in a hardened Docker container (see Quickstart); every rule is still `experimental` until the M4 evaluation, so a scan reports `LIKELY_FAILURE` at most. What follows describes the v0.1 target. See the [roadmap](#roadmap).
+> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of those rules is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
@@ -106,12 +106,12 @@ The [user guide](docs/README.md) (quickstart, probe guide, CI, what a clean resu
 
 | Milestone | Content | Status |
 |---|---|---|
-| M0 | Foundations: scaffold, licences, risk register, tool-fact checks | In progress |
-| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | In review (PR #2) |
-| M2 | Probe harness end to end on one demo app (**first complete demo**) | Planned |
-| M3 | Static scanner and hardened container | Planned |
-| M4 | Evaluation (precision and recall) and side-by-side benchmark | Planned |
-| M5 | PyPI release and GitHub Action | M5-A built (Action, docs, release dry run); nothing published |
+| M0 | Foundations: scaffold, licences, risk register (register-lite), tool-fact checks | Done |
+| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | Done |
+| M2 | Probe harness end to end on one demo app (**first complete demo**) | Done |
+| M3 | Static scanner and hardened container | Done |
+| M4 | Evaluation (precision and recall) and side-by-side benchmark | Done: model-labelled, preliminary, no rule graduated |
+| M5 | PyPI release and GitHub Action | Built (Action, docs, release dry run, release notes); nothing published |
 
 After v0.1: streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps. Details are in [`docs/peakskill/TASKS.md`](docs/peakskill/TASKS.md) and [`REQUIREMENTS.md`](docs/peakskill/REQUIREMENTS.md).
 
@@ -167,4 +167,4 @@ svalinn verify svalinn-out/report.json
 
 The scan runs in a container with no network, a read-only root file system, all capabilities dropped, a process limit, a memory limit that includes its tmpfs, your repository mounted read-only and only an output directory writable. It writes `evidence.json`, `report.json`, `report.sarif` and `baseline.json`; the image's ID is recorded in the report. Without Docker, `svalinn scan` prints a clear message and exits 3.
 
-**Every rule is `experimental` until the M4 evaluation**, so a scan reports `LIKELY_FAILURE` at most and never `FAILURE_OBSERVED` from static evidence. It uses the shipped register-lite: 11 of the 37 risks have sub-controls and are assessed; the other 26 are reserved and always `NOT_ASSESSED`. If your app uses `svalinn-probe`, the report also lists, per tool, the static finding beside the probe result, and flags model clients, `create_agent` calls and tools that bypass the probe wrappers (rule R1).
+**Every rule is `experimental`** (the M4 evaluation was model-labelled and preliminary, and no rule graduated), so a scan reports `LIKELY_FAILURE` at most and never `FAILURE_OBSERVED` from static evidence. It uses the shipped register-lite: 11 of the 37 risks have sub-controls and are assessed; the other 26 are reserved and always `NOT_ASSESSED`. If your app uses `svalinn-probe`, the report also lists, per tool, the static finding beside the probe result, and flags model clients, `create_agent` calls and tools that bypass the probe wrappers (rule R1).

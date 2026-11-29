@@ -41,7 +41,7 @@ svalinn scan examples/quickstart-app --commit "$(git rev-parse HEAD)" --out sval
   read-only. It writes `evidence.json`, `report.json`, `report.sarif` and `baseline.json` into
   `--out`.
 * The finding is `LIKELY_FAILURE`, not `FAILURE_OBSERVED`: every static rule is `experimental`
-  until the M4 evaluation, and experimental rules never fail the gate. See
+  (none has graduated), and experimental rules never fail the gate. See
   [what a clean result means](clean-result.md).
 * The risk register is "register-lite": 11 risks have sub-controls and titles written for Svalinn;
   the other 26 are reserved and always `NOT_ASSESSED`. `svalinn register validate` checks it

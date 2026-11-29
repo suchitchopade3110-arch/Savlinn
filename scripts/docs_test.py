@@ -42,6 +42,7 @@ DOC_ORDER = (
     "limits.md",
     "privacy.md",
     "not-a-certification.md",
+    "RELEASE-NOTES-v0.1.md",
 )
 FENCE = re.compile(r"^```(?P<info>[^\n`]*)$")
 EXIT_RE = re.compile(r"^(?P<cmd>.*?)\s{2,}#\s*exit\s+(?P<code>\d+)\s*$")

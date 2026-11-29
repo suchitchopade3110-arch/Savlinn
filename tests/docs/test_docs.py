@@ -156,7 +156,7 @@ def test_the_numbers_in_the_docs_match_the_code() -> None:
 def test_the_limits_page_has_its_specific_sentences() -> None:
     text = (DOCS / "limits.md").read_text(encoding="utf-8")
     assert "Tool names are matched\nby text" in text
-    assert "`experimental` until the M4 evaluation" in text
+    assert "model-labelled, not human-verified, and\npreliminary" in text
     assert "`svalinn probe` refuses pull-request events itself" in text
     assert "does not refuse pull-request events yet" not in text
     assert "Files skipped because no rule can read them" in text
