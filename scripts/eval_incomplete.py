@@ -295,7 +295,8 @@ def report(label: str) -> int:
         "target_met": after["rate"] is not None and after["rate"] <= TARGET,
     }
     (OUT / label / "report.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
-    FACTS.write_text(facts_markdown(result, remaining(label)), encoding="utf-8")
+    if label == "final":  # the Semgrep-only run must not overwrite the J2 facts
+        FACTS.write_text(facts_markdown(result, remaining(label)), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "target_met")}))
     print("before:", before["incomplete_repositories"], "/", before["repositories"], before["rate"])
     print("after: ", after["incomplete_repositories"], "/", after["repositories"], after["rate"])

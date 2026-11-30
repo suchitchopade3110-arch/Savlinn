@@ -156,6 +156,7 @@ def _cases(tmp_path: Path) -> dict[str, Path]:
             "made-up-owasp-id": _with_crosswalk("OWASP LLM 2025", "LLM99"),
             "made-up-asi-id": _with_crosswalk("OWASP Agentic 2026", "ASI11"),
             "made-up-eu-article": _with_crosswalk("EU AI Act", "Section 5"),
+            "article-beyond-the-act": _with_crosswalk("EU AI Act", "Art. 999"),
             "made-up-nist-category": _with_crosswalk("NIST AI 600-1", "Vibes"),
             "duplicate": dup,
             "missing": missing,

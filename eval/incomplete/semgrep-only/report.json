@@ -3,13 +3,12 @@
   "incomplete_repositories": 23,
   "markers_by_cause": {
    "Python source over the 16 MiB total budget": 3,
-   "Python that does not parse (3.12+ syntax, a template, or a syntax error)": 5,
-   "Python the scanner image's Python 3.11 cannot parse (Bandit)": 18,
+   "Python that does not parse (3.12+ syntax, a template or a syntax error)": 23,
    "Semgrep reported errors": 1,
-   "YAML over the alias/anchor cap and holds an MCP key": 2,
-   "configuration file that does not parse and holds an MCP key (a file a rule could read)": 33,
-   "configuration files over the total budget (one holds an MCP key)": 1,
-   "file over the 2 MiB size cap (a file a rule could read)": 24,
+   "YAML over the alias/anchor cap": 2,
+   "configuration file that does not parse": 33,
+   "configuration files over the total budget": 1,
+   "file over the 2 MiB size cap": 24,
    "notebook cell that is not Python": 3,
    "requirements include that cannot be read": 1
   },
@@ -18,29 +17,30 @@
   "repositories": 90,
   "repositories_by_cause": {
    "Python source over the 16 MiB total budget": 3,
-   "Python that does not parse (3.12+ syntax, a template, or a syntax error)": 5,
-   "Python the scanner image's Python 3.11 cannot parse (Bandit)": 6,
+   "Python that does not parse (3.12+ syntax, a template or a syntax error)": 6,
    "Semgrep reported errors": 1,
-   "YAML over the alias/anchor cap and holds an MCP key": 1,
-   "configuration file that does not parse and holds an MCP key (a file a rule could read)": 9,
-   "configuration files over the total budget (one holds an MCP key)": 1,
-   "file over the 2 MiB size cap (a file a rule could read)": 7,
+   "YAML over the alias/anchor cap": 1,
+   "configuration file that does not parse": 9,
+   "configuration files over the total budget": 1,
+   "file over the 2 MiB size cap": 7,
    "notebook cell that is not Python": 3,
    "requirements include that cannot be read": 1
   },
+  "ruleset_sha": [
+   "9544ca801553f1d258c0091a78037dfcd6ac6236d09fa5a6be0138e29649beb8"
+  ],
   "skipped_files_by_category": {}
  },
  "before_m4": {
   "incomplete_repositories": 23,
   "markers_by_cause": {
    "Python source over the 16 MiB total budget": 3,
-   "Python that does not parse (3.12+ syntax, a template, or a syntax error)": 5,
-   "Python the scanner image's Python 3.11 cannot parse (Bandit)": 18,
+   "Python that does not parse (3.12+ syntax, a template or a syntax error)": 23,
    "Semgrep reported errors": 1,
-   "YAML over the alias/anchor cap and holds an MCP key": 2,
-   "configuration file that does not parse and holds an MCP key (a file a rule could read)": 33,
-   "configuration files over the total budget (one holds an MCP key)": 1,
-   "file over the 2 MiB size cap (a file a rule could read)": 24,
+   "YAML over the alias/anchor cap": 2,
+   "configuration file that does not parse": 33,
+   "configuration files over the total budget": 1,
+   "file over the 2 MiB size cap": 24,
    "notebook cell that is not Python": 3,
    "requirements include that cannot be read": 1
   },
@@ -49,16 +49,18 @@
   "repositories": 90,
   "repositories_by_cause": {
    "Python source over the 16 MiB total budget": 3,
-   "Python that does not parse (3.12+ syntax, a template, or a syntax error)": 5,
-   "Python the scanner image's Python 3.11 cannot parse (Bandit)": 6,
+   "Python that does not parse (3.12+ syntax, a template or a syntax error)": 6,
    "Semgrep reported errors": 1,
-   "YAML over the alias/anchor cap and holds an MCP key": 1,
-   "configuration file that does not parse and holds an MCP key (a file a rule could read)": 9,
-   "configuration files over the total budget (one holds an MCP key)": 1,
-   "file over the 2 MiB size cap (a file a rule could read)": 7,
+   "YAML over the alias/anchor cap": 1,
+   "configuration file that does not parse": 9,
+   "configuration files over the total budget": 1,
+   "file over the 2 MiB size cap": 7,
    "notebook cell that is not Python": 3,
    "requirements include that cannot be read": 1
   },
+  "ruleset_sha": [
+   "48c1d7740d4997be70be476b80bc1a7644de32ce17d983123d8e9df621389873"
+  ],
   "skipped_files_by_category": {}
  },
  "findings_changed_vs_m4": {

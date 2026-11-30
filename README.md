@@ -8,7 +8,7 @@
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of those rules is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
+> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of the rules it measured (S1a, S2, S4 and the detectors) is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 

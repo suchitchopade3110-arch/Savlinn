@@ -46,7 +46,8 @@ dev = [
 ]
 
 # Test-only libraries for the svalinn-probe adapter tests (M2-A goal item 5), pinned to the
-# versions M0.4 verified. They are never runtime dependencies of either package.
+# versions M0.4 verified (Dependabot #11 moved the Python 3.11+ ones; see the markers below).
+# They are never runtime dependencies of either package.
 # langchain 1.5 and langchain-core 1.8 dropped Python 3.10 (and langchain-openai 1.7.4 needs the new
 # core); svalinn-probe still supports 3.10, so that interpreter keeps the older trio (the
 # `svalinn-probe + pinned LangChain/OpenAI (py3.10)` CI job).

@@ -43,17 +43,19 @@ class SubControl(_Frozen):
 NIST_AI_600_1_CATEGORIES = frozenset(
     {
         "CBRN Information or Capabilities", "Confabulation",
-        "Dangerous, Violent or Hateful Content", "Data Privacy", "Environmental Impacts",
-        "Harmful Bias and Homogenization",
+        "Dangerous, Violent, or Hateful Content", "Dangerous, Violent or Hateful Content",
+        "Data Privacy", "Environmental Impacts",
+        "Harmful Bias and Homogenization", "Harmful Bias or Homogenization",
         "Human-AI Configuration", "Information Integrity", "Information Security",
-        "Intellectual Property", "Obscene, Degrading and/or Abusive Content",
+        "Intellectual Property", "Obscene, Degrading, and/or Abusive Content",
+        "Obscene, Degrading and/or Abusive Content",
         "Value Chain and Component Integration",
     }
 )  # fmt: skip
 _CROSSWALK_FORMS: dict[str, re.Pattern[str]] = {
     "OWASP LLM 2025": re.compile(r"^LLM(0[1-9]|10)$"),
     "OWASP Agentic 2026": re.compile(r"^ASI(0[1-9]|10)$"),
-    "EU AI Act": re.compile(r"^Art\. [1-9][0-9]{0,2}$"),
+    "EU AI Act": re.compile(r"^Art\. ([1-9][0-9]?|10[0-9]|11[0-3])$"),  # the Act has 113 articles
 }
 
 
@@ -63,7 +65,7 @@ class CrosswalkRef(_Frozen):
     not pass a made-up one)."""
 
     framework: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$")]
-    ref: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._:()/-]{0,63}$")]
+    ref: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ,._:()/-]{0,63}$")]
 
     @model_validator(mode="after")
     def _known(self) -> Self:

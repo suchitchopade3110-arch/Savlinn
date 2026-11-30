@@ -33,6 +33,8 @@ jobs:
       - run: make check
         env:
           SVALINN_REQUIRE_TOOLS: "1"
+      # the recorded INCOMPLETE re-scan must match its evidence and the engine in this tree (no Docker)
+      - run: make eval-incomplete
 
   probe-min-python:
     name: svalinn-probe (py3.10)

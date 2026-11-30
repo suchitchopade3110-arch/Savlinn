@@ -44,7 +44,8 @@ The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-
   source tree). Source code: https://github.com/semgrep/semgrep (tag v1.185.0). A pointer is also
   in the image at /usr/share/doc/svalinn/licences/SEMGREP-SOURCE.txt.
 - Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI. https://pypi.org/project/bandit/
-  (source: the PyCQA/bandit repository on GitHub, tag 1.9.4; documentation: https://bandit.readthedocs.io/). Svalinn runs it as a separate program with its own
+  (source: the bandit-1.9.4 source distribution on that PyPI page, which is also tagged 1.9.4 in the
+  PyCQA/bandit repository on GitHub; documentation: https://bandit.readthedocs.io/). Svalinn runs it as a separate program with its own
   configuration file and ingests its output.
 - The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
   is collected under /usr/share/doc/svalinn/licences/<package>/.

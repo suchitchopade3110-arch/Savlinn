@@ -69,8 +69,8 @@ A run is `INCOMPLETE`, never a pass, when:
 * Docker is missing or its daemon is unreachable, or the scanner container fails, is killed
   (exit 137, out of memory) or exceeds its time limit;
 * a cap is hit: file size or count, bytes read, parser depth or alias count, the memory budget, the
-  output size, a line longer than 4,000 characters (the line rules skipped it). The marker names the
-  cap and its value;
+  output size, a line longer than 4,000 characters in a file that mentions `SVALINN_TEST_MODE` (the
+  line rules skipped it). The marker names the cap and its value;
 * a Python file does not parse (including syntax newer than the scanner image's Python 3.11, and a
   template with `{% %}` in a `.py` file), or a notebook cell is not Python, or a requirements file
   includes a file that is not in the repository;
@@ -81,7 +81,8 @@ A run is `INCOMPLETE`, never a pass, when:
 * the scanned directory is not a git checkout and no `--commit` was given (a sub-directory of a
   repository counts: pass `--commit`);
 * a file name the evidence model cannot represent (for example a first path component with a colon
-  as its second character, such as `a:b.py`) makes the engine refuse the tree;
+  as its second character, such as `a:b.py`) makes the scan fail with "invalid evidence" as soon as a
+  finding or a marker names that path (a pull request can add one; planned for v0.1.1);
 * a probe: a tool ran outside the adapter, a requested tool call never reached the stub boundary,
   an iteration had no model call, a model-request count does not match, a pending interrupt
   needs a resume, a response or event was malformed, or the call budget was exceeded without `--yes`;
