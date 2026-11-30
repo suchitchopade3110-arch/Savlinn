@@ -66,7 +66,7 @@ jobs:
       - run: python -m pytest probe/tests
 
   probe-integration:
-    # M2-A step 9: the adapter tests that need the real libraries, pinned to the M0.4 versions
+    # M2-A step 9: the adapter tests that need the real libraries, pinned in the `probe-tests` group (the M0.4 versions, or the newer Dependabot pins on Python 3.11+)
     # (dependency group `probe-tests`). SVALINN_REQUIRE_INTEGRATION=1 turns "library missing"
     # from a skip into a failure, so these tests cannot silently vanish.
     name: svalinn-probe + pinned LangChain/OpenAI (py3.10)
