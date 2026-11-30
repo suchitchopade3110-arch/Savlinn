@@ -96,7 +96,7 @@ def test_the_shipped_register_travels_with_the_cc_by_sa_text() -> None:
 def test_register_lite_names_what_it_is_in_its_header() -> None:
     head = BUNDLED_REGISTER.read_text(encoding="utf-8").split("schema:")[0]
     assert "register-lite" in head
-    assert "no text" in head
+    assert "no titles, descriptions" in head
     assert "reserved" in head.lower()
 
 
@@ -126,6 +126,12 @@ def _data() -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(BUNDLED_REGISTER.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
+def _with_crosswalk(framework: str, ref: str) -> dict:  # type: ignore[type-arg]
+    data = _data()
+    data["risks"][0]["crosswalk"].append({"framework": framework, "ref": ref})
+    return data
+
+
 def _cases(tmp_path: Path) -> dict[str, Path]:
     dup = _data()
     dup["risks"].insert(1, dict(dup["risks"][0]))
@@ -146,6 +152,11 @@ def _cases(tmp_path: Path) -> dict[str, Path]:
     out = {
         name: _broken(tmp_path, f"{name}.yaml", yaml.safe_dump(doc))
         for name, doc in {
+            "made-up-framework": _with_crosswalk("Made Up", "X1"),
+            "made-up-owasp-id": _with_crosswalk("OWASP LLM 2025", "LLM99"),
+            "made-up-asi-id": _with_crosswalk("OWASP Agentic 2026", "ASI11"),
+            "made-up-eu-article": _with_crosswalk("EU AI Act", "Section 5"),
+            "made-up-nist-category": _with_crosswalk("NIST AI 600-1", "Vibes"),
             "duplicate": dup,
             "missing": missing,
             "extra": extra,

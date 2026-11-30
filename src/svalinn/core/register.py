@@ -2,9 +2,8 @@
 
 The Svalinn Risk Register has exactly 37 risks, ``R01``-``R37``. Assessable risks have 1-4
 sub-controls; the others have none and always resolve to NOT_ASSESSED (or
-FEATURE_NOT_DETECTED). In M1 only a stub register exists
-(``tests/fixtures/register/stub.yaml``); the real data arrives with M0.3, which is why
-``svalinn register validate`` still exits 3.
+FEATURE_NOT_DETECTED). The register that ships is register-lite (``svalinn/data/register.yaml``,
+M5-B); ``tests/fixtures/register/stub.yaml`` is a neutral fixture for the tests only.
 
 The loader uses ``yaml.safe_load`` semantics with a size cap and rejects YAML aliases
 outright (no alias bombs; the register never needs them).
@@ -12,6 +11,7 @@ outright (no alias bombs; the register never needs them).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
@@ -39,9 +39,43 @@ class SubControl(_Frozen):
     title: Title
 
 
+#: NIST AI 600-1 (Generative AI Profile) names its twelve risk categories; it has no numeric IDs.
+NIST_AI_600_1_CATEGORIES = frozenset(
+    {
+        "CBRN Information or Capabilities", "Confabulation",
+        "Dangerous, Violent or Hateful Content", "Data Privacy", "Environmental Impacts",
+        "Harmful Bias and Homogenization",
+        "Human-AI Configuration", "Information Integrity", "Information Security",
+        "Intellectual Property", "Obscene, Degrading and/or Abusive Content",
+        "Value Chain and Component Integration",
+    }
+)  # fmt: skip
+_CROSSWALK_FORMS: dict[str, re.Pattern[str]] = {
+    "OWASP LLM 2025": re.compile(r"^LLM(0[1-9]|10)$"),
+    "OWASP Agentic 2026": re.compile(r"^ASI(0[1-9]|10)$"),
+    "EU AI Act": re.compile(r"^Art\. [1-9][0-9]{0,2}$"),
+}
+
+
 class CrosswalkRef(_Frozen):
+    """A pointer to a public framework by its public identifier. Only the frameworks Svalinn cites
+    are accepted, each with the shape of its real identifiers (``svalinn register validate`` must
+    not pass a made-up one)."""
+
     framework: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$")]
     ref: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._:()/-]{0,63}$")]
+
+    @model_validator(mode="after")
+    def _known(self) -> Self:
+        if self.framework == "NIST AI 600-1":
+            if self.ref not in NIST_AI_600_1_CATEGORIES:
+                raise ValueError(f"{self.ref!r} is not a NIST AI 600-1 risk category")
+        elif self.framework in _CROSSWALK_FORMS:
+            if not _CROSSWALK_FORMS[self.framework].match(self.ref):
+                raise ValueError(f"{self.ref!r} is not a {self.framework} identifier")
+        else:
+            raise ValueError(f"unknown framework {self.framework!r}")
+        return self
 
 
 class Risk(_Frozen):

@@ -239,18 +239,21 @@ def generated_at(env: Mapping[str, str] | None = None) -> str:
 
 
 def _merge_skipped(files: Sequence[EvidenceFile]) -> list[SkippedFiles]:
-    """One group per category: the union of the listed paths, counted at least as high as the
-    largest producer count (so a capped path list never lowers the count)."""
-    paths: dict[str, set[str]] = {}
-    counts: dict[str, int] = {}
+    """One group per category. Identical groups (the same evidence file given twice) count once;
+    different groups add up their counts; the listed paths are the union (at most 1000)."""
+    distinct: dict[str, SkippedFiles] = {}
     for f in files:
         for group in f.skipped:
-            paths.setdefault(group.category, set()).update(group.paths)
-            counts[group.category] = max(counts.get(group.category, 0), group.count)
+            distinct[digest(group.model_dump(mode="json"))] = group
+    paths: dict[str, set[str]] = {}
+    counts: dict[str, int] = {}
+    for group in distinct.values():
+        paths.setdefault(group.category, set()).update(group.paths)
+        counts[group.category] = counts.get(group.category, 0) + group.count
     return [
         SkippedFiles(
             category=category,
-            count=max(counts[category], len(paths[category])),
+            count=counts[category],
             paths=tuple(sorted(paths[category]))[:1000],
         )
         for category in sorted(paths)

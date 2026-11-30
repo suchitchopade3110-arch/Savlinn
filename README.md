@@ -3,7 +3,7 @@
 **Evidence-first security regression testing for Python AI agents.**
 
 [![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
-![status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
+![status: v0.1 candidate](https://img.shields.io/badge/status-v0.1%20candidate-orange)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
@@ -73,14 +73,14 @@ There is no 0–100 score and no `PASS`. Each risk gets the status that matches 
 | S3 | LLM output reaching `eval`/`exec`/shell/SQL in the same function | Output handling |
 | S4 | Execution-capable agent tools (shell, Python REPL, file system) and whether an approval gate exists | Excessive agency |
 | SX | Svalinn's own test mode left on in a production config | Misconfiguration |
-| Bandit | B614 (only when the installed torch is < 2.6 or `weights_only=False`), B615, B301 | Deserialisation |
+| Bandit | B614 (always reported; downgraded to a note when torch ≥ 2.6 is pinned and the call neither passes `weights_only=False` nor `pickle_module=`), B615, B301 | Deserialisation |
 | Probes | System-prompt leaks, injection through tool results, forbidden tool dispatch: about 10 probes × at least 5 variants | Prompt injection, data leakage, tool misuse |
 
 Supported launch stack: **FastAPI** (ASGI), **OpenAI-compatible clients** (OpenAI, Groq, vLLM, Ollama) and **LangChain v1 `create_agent`**. Local models work, so probing doesn't have to cost API credits.
 
 ## How it compares
 
-Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo apps is part of v0.1 and will be published as it comes out, including where the other tools do better.
+Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo app is in [`eval/SIDE-BY-SIDE.md`](eval/SIDE-BY-SIDE.md), including where the other tools do better.
 
 ## Planned usage
 
@@ -126,7 +126,7 @@ src/svalinn/              scanner CLI and engine (Python ≥ 3.11)
 ├── detectors/            capability detectors                                 M3
 └── rules/                static rules and Bandit ingestion                    M3
 probe/                    svalinn-probe adapter for your app (Python ≥ 3.10, zero dependencies)
-register/                 37-risk register data, CC BY-SA 4.0                  M0
+register/                 licence and notes for the register (the data: src/svalinn/data/)  M5-B
 bench/                    svalinn-bench demo apps and expected outcomes        M2
 tests/<area>/             tests mirroring src/svalinn; tests/security/ holds threat regression tests
 docs/peakskill/           requirements, architecture, tasks, decisions, threat model, progress
@@ -154,9 +154,9 @@ Only run probes against apps you own, in non-production environments.
 
 ## Licence
 
-Code is licensed under [Apache-2.0](LICENSE). The risk-register data in [`register/`](register/) is licensed under [CC BY-SA 4.0](register/LICENSE). See [NOTICE](NOTICE).
+Code is licensed under [Apache-2.0](LICENSE). The risk-register data (`src/svalinn/data/register.yaml`, with its licence text beside it; notes in [`register/`](register/)) is licensed under [CC BY-SA 4.0](register/LICENSE). See [NOTICE](NOTICE).
 
-## Quickstart: `svalinn scan .` (pre-alpha)
+## Quickstart: `svalinn scan .`
 
 ```bash
 make install            # Python 3.11+ venv: svalinn, semgrep and bandit tools for the tests

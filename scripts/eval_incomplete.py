@@ -109,32 +109,36 @@ def scan(label: str, only: list[str] | None = None) -> int:
 # ---- the numbers ---------------------------------------------------------------------------------
 
 
+#: Bandit and Svalinn's own parser both report a Python file the scanner image's Python 3.11 cannot
+#: parse: newer syntax (3.12+), a template with `{% %}` in a `.py` file, or a real syntax error. The
+#: marker does not say which; the split is in docs/peakskill/PROGRESS.md (checked by hand).
+PYTHON_CAUSE = "Python that does not parse (3.12+ syntax, a template or a syntax error)"
+
+
 def cause(marker: dict[str, Any]) -> str:
     """A short, path-free cause for one INCOMPLETE marker."""
     tool, reason, detail = marker["tool"], marker["reason"], marker["detail"]
     text = detail.split(": ", 1)[-1]
     if tool == "bandit":
-        return "Python the scanner image's Python 3.11 cannot parse (Bandit)"
+        return PYTHON_CAUSE
     if tool == "semgrep":
         return "Semgrep reported errors"
     if "Python source does not parse" in text:
-        return "Python that does not parse (3.12+ syntax, a template, or a syntax error)"
+        return PYTHON_CAUSE
     if "syntax error" in text.lower() or "is not valid JSON" in text or "not valid TOML" in text:
-        return (
-            "configuration file that does not parse and holds an MCP key (a file a rule could read)"
-        )
+        return "configuration file that does not parse"
     if "aliases or" in text:
-        return "YAML over the alias/anchor cap and holds an MCP key"
+        return "YAML over the alias/anchor cap"
     if "bytes of Python source" in detail:
         return "Python source over the 16 MiB total budget"
     if "bytes of configuration files" in detail:
-        return "configuration files over the total budget (one holds an MCP key)"
+        return "configuration files over the total budget"
     if "bytes of notebook files" in detail:
         return "notebooks over the total budget"
     if "are not Python and were not scanned" in text:
         return "notebook cell that is not Python"
     if reason == "CAP_EXCEEDED" and " bytes > " in text:
-        return "file over the 2 MiB size cap (a file a rule could read)"
+        return "file over the 2 MiB size cap"
     if "requirements include" in text:
         return "requirements include that cannot be read"
     return f"other ({tool}/{reason})"
@@ -146,6 +150,7 @@ def breakdown(directory: Path) -> dict[str, Any]:
     by_cause: Counter[str] = Counter()
     repos_by_cause: dict[str, set[str]] = {}
     skipped: Counter[str] = Counter()
+    ruleset: set[str] = set()
     missing = []
     for repo in repos:
         path = directory / f"{safe(repo['name'])}.json.gz"
@@ -153,6 +158,7 @@ def breakdown(directory: Path) -> dict[str, Any]:
             missing.append(repo["name"])
             continue
         doc = load(path)
+        ruleset.update(r["tool"]["ruleset_sha"] for r in doc["records"])
         if doc["incomplete"]:
             incomplete += 1
         for marker in doc["incomplete"]:
@@ -170,6 +176,7 @@ def breakdown(directory: Path) -> dict[str, Any]:
         "markers_by_cause": dict(by_cause.most_common()),
         "repositories_by_cause": {k: len(v) for k, v in sorted(repos_by_cause.items())},
         "skipped_files_by_category": dict(skipped),
+        "ruleset_sha": sorted(ruleset),
     }
 
 
@@ -311,6 +318,19 @@ def check() -> int:
         fresh = breakdown(path.parent)
         if fresh != recorded["after"]:
             problems.append(f"{path.parent.name}: the report does not match the evidence")
+        if len(fresh["ruleset_sha"]) != 1:
+            problems.append(
+                f"{path.parent.name}: the evidence comes from {len(fresh['ruleset_sha'])} engines"
+            )
+        elif path.parent.name == "final":
+            sys.path.insert(0, str(ROOT / "src"))
+            from svalinn.rules.pack import rule_pack_digest
+
+            if fresh["ruleset_sha"] != [rule_pack_digest()]:
+                problems.append(
+                    "final: the evidence was made by another engine than this tree "
+                    "(re-run `scripts/eval_incomplete.py scan --label final`)"
+                )
         if fresh["missing"]:
             problems.append(f"{path.parent.name}: {len(fresh['missing'])} repositories missing")
         print(

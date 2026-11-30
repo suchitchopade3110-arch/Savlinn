@@ -10,14 +10,15 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tomllib
+from typing import Any
 
 import pytest
-import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from svalinn.engine import TS_SUFFIXES
+from svalinn.parsers import load_json, load_toml, load_yaml_all
+from svalinn.parsers.safe import ParseLimit
 from svalinn.rules import relevance
 from svalinn.rules.config_rules import MCP_KEYS, _walk_specs, rule_sx
 from svalinn.rules.corpus import CONFIG_SUFFIXES, Corpus, TextFile
@@ -41,8 +42,6 @@ def test_every_rule_input_that_reads_every_file_of_its_type_is_never_config_data
         samples = sorted(rule.names) or [f"x{s}" for s in sorted(rule.suffixes)]
         for name in samples:
             assert not is_config_data(name), f"{rule.rule} reads {name} but it may be skipped"
-        for name in samples:
-            assert not is_config_data(f"requirements{name}")
 
 
 def test_only_keyword_gated_rules_read_the_config_suffixes() -> None:
@@ -56,8 +55,9 @@ def test_config_data_is_exactly_the_configuration_suffixes_minus_what_is_read_by
     for suffix in CONFIG_SUFFIXES:
         assert is_config_data(f"data{suffix}")
         assert is_config_data(f"DATA{suffix.upper()}")
-    for name in (*LOCK_NAMES, "Pipfile.lock", "requirements.txt", "requirements-dev.yaml"):
+    for name in (*LOCK_NAMES, "Pipfile.lock", "requirements.txt"):
         assert not is_config_data(name)
+    assert is_config_data("requirements-x.json"), "S1 parses it: it must not be dropped silently"
     for name in ("a.py", "a.ipynb", "a.txt", "a.md", "Makefile", "a.sh", "a.lock", "a"):
         assert not is_config_data(name)
 
@@ -87,99 +87,170 @@ def test_nothing_the_walker_never_reads_is_config_data() -> None:
         assert not is_config_data(f"x{suffix}")
 
 
-# ---- S1: whatever the file looks like, an MCP key in key position is a keyword -----------------------
+# ---- S1: whatever the file looks like, the loaders are the oracle -----------------------------------
 
 NAMES = st.sampled_from(sorted(MCP_KEYS))
 CASES = st.sampled_from([str.lower, str.upper, str.title, str.swapcase])
-SPEC = st.fixed_dictionaries(
-    {"command": st.just("npx"), "args": st.just(["x"])}
-) | st.fixed_dictionaries({"url": st.just("http://example.invalid/mcp")})
+SPEC = {"command": "npx", "args": ["x"]}
+SPEC_JSON = json.dumps(SPEC)
 
 
-def _toml_renderings(key: str, spec: dict) -> list[str]:  # type: ignore[type-arg]
-    first = "command" if "command" in spec else "url"
-    inline = ", ".join(f"{k} = {json.dumps(v)}" for k, v in spec.items())
+def _json_variants(k: str, pad: str) -> list[str]:
+    body = f'{{"server": {SPEC_JSON}}}'
     return [
-        f"[{key}.server]\n" + "\n".join(f"{k} = {json.dumps(v)}" for k, v in spec.items()) + "\n",
-        f"{key} = {{ server = {{ {inline} }} }}\n",
-        f"[tool]\n[tool.{key}.server]\n"
-        + "\n".join(f"{k} = {json.dumps(v)}" for k, v in spec.items()),
-        f'"{key}".server = {{ {inline} }}\n',
-        f"{key}.server.{first} = {json.dumps(spec[first])}\n",
+        f'{{"{k}": {body}}}',
+        f'{{"{k}":{body}}}',
+        f'{{\n  "{k}"\n  :\n  {body}\n}}',
+        f'{{"{k}" // launch list\n : {body}}}',
+        f'{{"{k}" /** doc */ : {body}}}',
+        f'{{"{k}" /* {pad} */ : {body}}}',
+        f'// c\n{{"{k}": {body}}} // end',
+        f'{{"pad{pad}": 1, "{k}": {body}}}',
     ]
 
 
-@settings(max_examples=150, deadline=None)
-@given(
-    key=NAMES,
-    case=CASES,
-    spec=SPEC,
-    depth=st.integers(0, 3),
-    indent=st.sampled_from([None, 1, 2, 4]),
-)
-def test_any_document_s1_can_read_holds_a_keyword_in_every_rendering(
+def _yaml_variants(k: str, pad: str) -> list[str]:
+    body = f"{{server: {SPEC_JSON}}}"
+    block = f"\n  server: {SPEC_JSON}\n"
+    return [
+        f"{k}:{block}",
+        f"{k} :{block}",
+        f"'{k}':{block}",
+        f'"{k}":{block}',
+        f"{{{k}: {body}}}",
+        f"? {k}\n:{block}",
+        f"? {k} # c\n:{block}",
+        f"? {k}\n# c\n:{block}",
+        f"? {k}\u2028:{block}",
+        f"? {k}\u0085:{block}",
+        f"name: &a {k}\n*a :{block}",
+        f"name: &a '{k}'\n*a :{block}",
+        f'? "{k[:2]}\\\n  {k[2:5]}\\\n  {k[5:]}"\n:{block}' if len(k) > 5 else f"{k}:{block}",
+        f'? "{k[:2]}\\\n{" " * 40}{k[2:]}"\n:{block}',
+        f'"\\x{ord(k[0]):02x}{k[1:]}":{block}',
+        f"!!str {k}:{block}",
+        f"top: 1\n{pad}: 2\n{k}:{block}",
+    ]
+
+
+def _toml_variants(k: str, pad: str) -> list[str]:
+    cmd = 'command = "npx"\nargs = ["x"]\n'
+    return [
+        f"[{k}.server]\n{cmd}",
+        f'{k} = {{ server = {{ command = "npx" }} }}\n',
+        f"[tool]\n[tool.{k}.server]\n{cmd}",
+        f'"{k}".server = {{ command = "npx" }}\n',
+        f"{k}.server.command = 'npx'\n",
+        f"[ {k} . server ]\n{cmd}",
+        f'["{k}".server]\n{cmd}',
+        f'["\\u{ord(k[0]):04x}{k[1:]}".server]\n{cmd}',
+        f"# {pad}\n[{k}.server]\n{cmd}",
+    ]
+
+
+def _loaded(text: str, suffix: str) -> Any:
+    data = text.encode()
+    try:
+        if suffix == ".toml":
+            return load_toml(data, what="t")
+        if suffix in (".yaml", ".yml"):
+            docs = load_yaml_all(data, what="t")
+            return docs if len(docs) != 1 else docs[0]
+        try:
+            return load_json(data, what="t")
+        except ParseLimit:
+            return load_json(data, what="t", jsonc=True)
+    except (ParseLimit, ValueError, RecursionError):
+        return None
+
+
+@settings(max_examples=120, deadline=None)
+@given(key=NAMES, case=CASES, pad=st.text(alphabet="abc xyz.", min_size=0, max_size=300))
+def test_every_document_s1_can_read_matches_in_every_spelling(
     key: str,
     case,  # type: ignore[no-untyped-def]
-    spec: dict,  # type: ignore[type-arg]
-    depth: int,
-    indent: int | None,
+    pad: str,
 ) -> None:
+    """The oracle is Svalinn's own loaders: whatever they parse into something S1 reads, the text
+    check must call relevant (``_walk_specs`` is S1's reader). Includes every spelling the
+    independent security review found beating the first design."""
     spelled = case(key)
-    doc: object = {spelled: {"server": spec}}
-    for level in range(depth):
-        doc = {f"level{level}": doc}
-    assert _walk_specs(doc), "the document is not an MCP config: the strategy is broken"
-    renderings = {
-        ".json": [
-            json.dumps(doc, indent=indent),
-            json.dumps(doc, indent=indent, ensure_ascii=False),
-            json.dumps(doc, indent=indent, separators=(",", ":")),
-            json.dumps(doc, indent=indent).replace('": ', '" : ').replace('":{', '"\n:{'),
-        ],
-        ".jsonc": [
-            "// c\n" + json.dumps(doc, indent=indent) + "\n/* x */",
-            json.dumps(doc, indent=indent).replace('": ', '" /* c */ : '),
-        ],
-        ".yaml": [
-            yaml.safe_dump(doc),
-            yaml.safe_dump(doc, default_flow_style=True),
-            yaml.safe_dump(doc).replace(f"{spelled}:", f"{spelled} :"),
-            yaml.safe_dump(doc).replace(f"{spelled}:", f"'{spelled}':"),
-            f"? {spelled}\n: {json.dumps(doc[spelled] if depth == 0 else doc)}\n"
-            if depth == 0
-            else yaml.safe_dump(doc),
-        ],
-    }
-    for suffix, texts in renderings.items():
+    read = 0
+    for suffix, texts in (
+        (".json", _json_variants(spelled, pad)),
+        (".jsonc", _json_variants(spelled, pad)),
+        (".yaml", _yaml_variants(spelled, pad)),
+        (".yml", _yaml_variants(spelled, pad)),
+        (".toml", _toml_variants(spelled, pad)),
+    ):
         for text in texts:
+            parsed = _loaded(text, suffix)
+            if parsed is None or not _walk_specs(parsed):
+                continue
+            read += 1
             assert config_text_matters(text, suffix), (suffix, text)
             assert config_text_matters(text.encode(), suffix)
-            assert config_text_matters(text), "an unknown suffix must be at least as wide"
             assert stream_matters([text.encode()], suffix)
-    if not depth:
-        for text in _toml_renderings(spelled, spec):
-            assert _walk_specs(tomllib.loads(text)), f"not an MCP config: {text!r}"
-            assert config_text_matters(text, ".toml"), text
-            assert config_text_matters(text), text
+            assert stream_matters([text.encode()[:7], text.encode()[7:]], suffix)
+    assert read >= 20, "too few spellings were readable: the oracle is not exercising the check"
 
 
-def test_every_mcp_key_is_a_keyword_in_key_position_and_only_there() -> None:
+def test_the_spellings_the_security_review_found_are_all_readable_by_the_loaders() -> None:
+    """Guard for the test above: each of these really is something S1 reads (so the property is not
+    vacuous for the cases that mattered)."""
+    cases = [
+        (".json", f'{{"mcpServers" // c\n : {{"s": {SPEC_JSON}}}}}'),
+        (".json", f'{{"mcpServers" /** x */ : {{"s": {SPEC_JSON}}}}}'),
+        (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
+        (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
+        (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
+        (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
+    ]
+    for suffix, text in cases:
+        parsed = _loaded(text, suffix)
+        assert parsed is not None, (suffix, text)
+        assert _walk_specs(parsed), (suffix, text)
+        assert config_text_matters(text, suffix), (suffix, text)
+
+
+def test_whole_words_count_and_longer_names_do_not() -> None:
     for key in MCP_KEYS:
         assert config_text_matters(f"{key}:", ".yaml")
-        assert config_text_matters(f'"{key.upper()}" :', ".json")
+        assert config_text_matters(key.upper(), ".yaml")
         assert config_text_matters(f"[{key}]", ".toml")
-        assert not config_text_matters(key, ".yaml"), "a bare word is not a key"
-        assert not config_text_matters(f"x-{key}:", ".yaml"), "a longer name is not the key"
+        assert config_text_matters(f'"{key.upper()}"', ".json")
+        assert config_text_matters(f"'{key}'", ".jsonc")
+        assert not config_text_matters(f"x-{key}:", ".yaml"), "a longer name is a different key"
         assert not config_text_matters(f"{key}x:", ".yaml")
-        assert not config_text_matters(f"{key}.name", ".yaml"), "a dot is a TOML separator only"
-        assert not config_text_matters(f"{key}=", ".json"), "= is a TOML separator only"
-    # the key set is what the relevance check is built on: a new key must not slip past
+        assert not config_text_matters(f"{key}_x", ".toml")
+        assert not config_text_matters(f"{key}", ".json"), "a bare word is not a JSON key"
+        assert not config_text_matters(f'"{key}x"', ".json")
     assert set(relevance.MCP_KEYWORDS) == set(MCP_KEYS)
 
 
+def test_the_other_readers_of_text_are_keywords_too() -> None:
+    for token in ("SVALINN_TEST_MODE", "svalinn_test_mode", "TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"):
+        for suffix in ("", ".json", ".yaml", ".toml"):
+            assert config_text_matters(f"x {token} y", suffix), (token, suffix)
+
+
+def test_a_file_the_search_cannot_vouch_for_is_relevant() -> None:
+    plain = b'{"name": "nothing here"}'
+    assert not config_text_matters(plain, ".json")
+    assert config_text_matters(plain.decode().encode("utf-16"), ".json")  # BOM + NULs
+    assert config_text_matters(plain.decode().encode("utf-16-le"), ".json")  # NULs
+    assert config_text_matters(plain + b"\xff\xfe", ".json")  # not UTF-8
+    assert config_text_matters(b"\xef\xbb\xbf" + plain + b"\xc3\x28", ".json")
+    assert not config_text_matters(b"\xef\xbb\xbf" + plain, ".json"), "a UTF-8 BOM is fine"
+    assert stream_matters([plain, b"\xff"], ".json")
+    assert stream_matters([plain.decode().encode("utf-16")], ".json")
+    assert stream_matters([plain, plain.decode().encode("utf-16-le")], ".json")
+    assert stream_matters([b'{"a": "\xc3', b'"}'], ".json"), "a UTF-8 sequence cut open at the end"
+    assert not stream_matters([b'{"a": "caf\xc3', b'\xa9 nothing"}'], ".json"), "a valid cut"
+
+
 def test_the_toml_rendering_of_an_mcp_config_matters() -> None:
-    text = '[mcp_servers.fs]\ncommand = "npx"\nargs = ["x"]\n'
-    assert config_text_matters(text, ".toml")
+    assert config_text_matters('[mcp_servers.fs]\ncommand = "npx"\n', ".toml")
     assert config_text_matters('[mcp.servers.fs]\nurl = "http://a"\n', ".toml")
 
 

@@ -1,6 +1,6 @@
 # Svalinn user guide
 
-Svalinn is **pre-alpha**. This guide describes what works today and says plainly where it does not.
+Svalinn is a **v0.1 candidate** (nothing is published yet). This guide describes what works today and says plainly where it does not.
 
 | Page | What it covers |
 |---|---|

@@ -36,7 +36,7 @@ of a gate is reported as uncertain, never as a finding.
 
 ## Experimental rules
 
-Every static rule (S1a, S1b, S2, S3, S4, SX), the capability detectors and Bandit ingestion are
+Every static rule (S1a, S1b, S2, S3, S4, SX, R1), the capability detectors and Bandit ingestion are
 `experimental`. They report `LIKELY_FAILURE` at most and never fail the gate. The M4 evaluation
 measured S1a, S2 and S4 and the detectors, but it was **model-labelled, not human-verified, and
 preliminary**: no rule graduated, and the numbers are in the [release notes](RELEASE-NOTES-v0.1.md).
@@ -69,7 +69,13 @@ A run is `INCOMPLETE`, never a pass, when:
 * Docker is missing or its daemon is unreachable, or the scanner container fails, is killed
   (exit 137, out of memory) or exceeds its time limit;
 * a cap is hit: file size or count, bytes read, parser depth or alias count, the memory budget, the
-  output size. The marker names the cap and its value;
+  output size, a line longer than 4,000 characters (the line rules skipped it). The marker names the
+  cap and its value;
+* a Python file does not parse (including syntax newer than the scanner image's Python 3.11, and a
+  template with `{% %}` in a `.py` file), or a notebook cell is not Python, or a requirements file
+  includes a file that is not in the repository;
+* a rule fails on a hostile file (recursion or memory limit): its findings are missing and the marker
+  says so;
 * Semgrep or Bandit errors, times out, or reports an error entry in its output;
 * the scan produced no evidence at all ("nothing was assessed");
 * the scanned directory is not a git checkout and no `--commit` was given (a sub-directory of a
@@ -91,18 +97,30 @@ tuning problem to report, not something to switch off.
 
 A file a rule could read stays a reason for `INCOMPLETE` (an unparseable `.py` file or notebook, a
 lock file, a requirements file or `pyproject.toml` over the size cap, a JSON/YAML/TOML file that
-holds an MCP key and does not parse, any cap or tool error). Only two kinds of file are skipped
-instead, and every one is listed:
+might hold an MCP key and does not parse, any cap or tool error). Only two kinds of file are skipped
+instead, and every one is counted:
 
 | Category (in `report.json`, `skipped_files`) | What it is |
 |---|---|
-| `config_not_parsed_no_rule_keyword` | A JSON, YAML or TOML file that did not parse (a Helm template, a templated config), hit a parser cap, or came after the 32 MiB total budget, and whose text holds none of the key words the rules that read configuration need |
-| `oversize_data_no_rule_keyword` | A JSON, YAML or TOML data file over the 2 MiB per-file cap, read in full in pieces (up to 256 MiB), that holds none of those key words |
+| `config_not_parsed_no_rule_keyword` | A JSON, YAML or TOML file that did not parse (a Helm template, a templated config), hit a parser cap, or came after the 32 MiB total budget, and that the check below calls irrelevant |
+| `oversize_data_no_rule_keyword` | A JSON, YAML or TOML data file over the 2 MiB per-file cap, read in full in pieces (up to 256 MiB), that the check below calls irrelevant |
 
-The key words are the MCP server keys (`mcp`, `servers`, in any letter case), `SVALINN_TEST_MODE`
-and any escaped ASCII letter (a key spelled `\u006dcpServers`). Without one of them neither the MCP
-server rules nor the test-mode rule has anything to find in the file. The terminal report, the job
-summary and `report.json` name the category, the number of files and (up to 200 per category) their
-paths. **Limit:** the key-word test is on the text, so a key spelled in a way that is neither
-plain nor escaped as above (an encoding no JSON, YAML or TOML parser decodes) would be missed; no
-such spelling is known.
+**The check is one-sided on purpose.** A file is irrelevant only if its text holds *none* of:
+
+* an MCP key word (`mcpServers`, `mcp_servers`, `servers`, `mcp`, any letter case) as a whole word
+  (`workspace-mcp` and `observers` are different words); in a JSON or JSONC file, as a whole quoted
+  string (JSON keys are quoted strings);
+* `SVALINN_TEST_MODE` or `NO_WEIGHTS_ONLY_LOAD` (the test-mode rule, and the torch override that
+  downgrades a B614 finding);
+* an escape of an ASCII letter (`\u006d`, `\x6d`, `\U0000006d`) or a backslash at a line end (a
+  folded quoted key; this also keeps a YAML file with a shell line continuation in a block scalar
+  `INCOMPLETE`, which is the conservative side);
+* a NUL byte, a UTF-16/32 byte-order mark or bytes that are not UTF-8.
+
+It does not model syntax, so comments, YAML anchors, explicit keys and folding cannot hide a key from
+it. **Limit:** JSON keys are assumed to be quoted, as in every JSON loader Svalinn and the common MCP
+clients use; a JSON5-style file with unquoted keys would not be seen as relevant.
+
+The terminal report and the job summary show the category and the number of files; `report.json`
+(`skipped_files`) holds the exact count and the paths of the first 1,000 files per category. A name
+the report cannot carry (not valid UTF-8) is counted but not listed.

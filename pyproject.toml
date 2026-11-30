@@ -8,12 +8,12 @@ version = "0.0.0"
 description = "Evidence-first security regression testing for Python AI agents. Deterministic: no generative AI decides anything."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license = "Apache-2.0 AND CC-BY-SA-4.0"
+license-files = ["LICENSE", "NOTICE", "src/svalinn/data/register-LICENSE"]
 authors = [{ name = "Suchit Chopade" }]
 keywords = ["security", "ai", "llm", "agents", "sast", "prompt-injection"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",

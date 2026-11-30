@@ -1,8 +1,10 @@
 # Svalinn Risk Register, "register-lite" for v0.1.
 #
-# Written for Svalinn from what its own rules and probes test. It contains no text, weights or
-# numbering rationale from any third-party register or workbook; risk IDs R01-R37 are Svalinn's own
-# identifiers. Cross-references cite public frameworks by their public identifiers only:
+# Copyright 2026 Suchit Chopade and the Svalinn contributors. Licence: CC BY-SA 4.0 (register-LICENSE).
+#
+# Written for Svalinn from what its own rules and probes test. It contains no titles, descriptions,
+# weights or scoring from any third-party register or workbook; the identifiers R01-R37 are kept
+# only as Svalinn's own stable IDs. Cross-references cite public frameworks by their public identifiers only:
 # OWASP Top 10 for LLM Applications 2025 (LLMnn), OWASP Top 10 for Agentic Applications 2026
 # (ASInn), NIST AI 600-1 (risk category names) and the EU AI Act (article numbers).
 #
@@ -48,7 +50,7 @@ risks:
       - {framework: "EU AI Act", ref: "Art. 15"}
     subcontrols:
       - id: R04.sc1
-        title: "Persisted agent state is not loaded with pickle (v0.1 also detects whether the app has memory)"
+        title: "Python code does not unpickle data, agent state and caches included (v0.1 also detects whether the app has memory)"
   - id: R05
     title: "Model output reaches a code, command or SQL sink"
     assessable: true
@@ -139,8 +141,6 @@ risks:
     assessable: true
     crosswalk:
       - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
-      - {framework: "EU AI Act", ref: "Art. 51"}
-      - {framework: "EU AI Act", ref: "Art. 55"}
     subcontrols:
       - id: R15.sc1
         title: "Use of a frontier model is declared (v0.1 only detects whether the app uses one; nothing tests this control)"

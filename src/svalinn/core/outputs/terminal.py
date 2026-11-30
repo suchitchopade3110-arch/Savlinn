@@ -104,16 +104,18 @@ def render(report: Report, *, show_all: bool = False, width: int = 120, color: b
             )
         console.print(tools)
     for group in report.skipped_files:
+        listed = len(group.paths)
+        where = (
+            "all listed in report.json"
+            if listed == group.count
+            else f"the first {listed} are listed in report.json"
+        )
         console.print(
             cell(
-                f"Skipped, no rule can read it: {group.count} file(s), category {group.category}: "
-                f"{skipped.describe(group.category)}."
+                f"Skipped, no rule can read it: {group.count} file(s), category {group.category} "
+                f"({where}): {skipped.describe(group.category)}."
             )
         )
-        for path in group.paths[:5]:
-            console.print(cell(f"  - {path}"))
-        if group.count > 5:
-            console.print(Text(f"  ... {group.count - 5} more (all listed in report.json)"))
     gate_style = {"ok": "green", "failed": "bold red", "incomplete": "bold magenta"}
     console.print(Text(f"Gate: {report.gate.result.value}", style=gate_style[report.gate.result]))
     for reason in report.gate.reasons:

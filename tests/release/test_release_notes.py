@@ -45,7 +45,7 @@ def test_every_per_rule_number_comes_from_metrics_json() -> None:
     for name, row in METRICS["rules"].items():
         cells = (
             f"| {name} | {row['n']} | {row['strict_precision']:.3f} | "
-            f"{row['wilson'][0]:.3f} to {row['wilson'][1]:.3f} | {row['lenient_precision']:.3f} |"
+            f"{row['wilson'][0]:.3f} to {row['wilson'][1]:.3f} | {row['lenient_precision']:.3f} | "
         )
         assert cells in body, name
     err = METRICS["detector_error"]
@@ -83,7 +83,10 @@ def test_no_precision_like_number_is_typed_by_hand() -> None:
             allowed.add(f"{node:.3f}")
 
     collect(METRICS)
-    allowed.add(f"{rn.BAR_DETECTOR:.3f}")
+    allowed.update(
+        f"{bar:.3f}"
+        for bar in (rn.BAR_DETECTOR, rn.BAR_STRICT, rn.BAR_WILSON_LOWER, rn.BAR_LENIENT)
+    )
     for number in re.findall(r"(?<![\d.])\d\.\d{3}(?![\d.])", body):
         assert number in allowed, f"{number} is not from metrics.json"
 
@@ -112,12 +115,60 @@ def test_it_lists_every_known_limit() -> None:
         "Streaming responses are not covered",
         "Scans that end `INCOMPLETE`",
         "the detector bar is not met",
+        "The probe guard reads the runner's environment",
+        "Leak detection has limits",
+        "Some file names make every scan `INCOMPLETE`",
+        "a:b.py",
+        "Only some rules were evaluated",
+        "Skipped files",
+        "Python 3.11",
+        "register-lite",
+        "has not been recorded yet",
+        "never produce",
     ):
         assert needle in body, needle
-    memory = METRICS["detector_cross"]["memory"]["miss"]
-    multi = METRICS["detector_cross"]["multi_agent"]["miss"]
-    assert f"in {memory} cells" in body
-    assert f"in {multi}." in body
+    cross = METRICS["detector_cross"]
+    memory, multi = cross["memory"], cross["multi_agent"]
+    assert (
+        f"present in {memory['tp'] + memory['miss']} cells, and the detector missed it in {memory['miss']}"
+        in body
+    )
+    assert (
+        f"present in {multi.get('tp', 0) + multi['miss']} cells, missed in {multi['miss']}" in body
+    )
+
+
+def test_the_detector_cells_are_counted_from_the_data() -> None:
+    cross = METRICS["detector_cross"]
+    total = sum(sum(c.get(k, 0) for k in ("tp", "tn", "miss", "fp")) for c in cross.values())
+    not_detected = sum(c.get("miss", 0) + c.get("tn", 0) for c in cross.values())
+    missed = sum(c.get("miss", 0) for c in cross.values())
+    body = text()
+    assert f"covered {total} (repository, capability) cells" in body
+    assert f'said "not detected" in {not_detected} of them' in body
+    assert f"present in {missed} of those" in body
+    assert (
+        f"| memory | {cross['memory']['tp'] + cross['memory']['miss']} | {cross['memory']['miss']} |"
+        in body
+    )
+
+
+def test_the_verdicts_are_computed_not_typed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    changed = copy.deepcopy(METRICS)
+    changed["detector_error"]["rate"] = 0.01
+    for row in changed["rules"].values():
+        row.update(n=40, strict_precision=0.99, lenient_precision=0.99, wilson=[0.9, 1.0])
+    path = tmp_path / "metrics.json"
+    path.write_text(json.dumps(changed), encoding="utf-8")
+    monkeypatch.setattr(rn, "METRICS", path)
+    body = rn.build()
+    assert "the detector bar is met" in body
+    assert "| met |" in body
+    assert "At least one rule meets the precision bars" in body
+    assert "No rule meets the pre-registered precision bars" not in body
+    assert "below the minimum" not in body
 
 
 @pytest.mark.parametrize("status", ["pending", "accepted", "blocking"])

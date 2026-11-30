@@ -21,7 +21,7 @@ public frameworks by their public identifiers only, as cross-references:
 - NIST AI 600-1, Artificial Intelligence Risk Management Framework: Generative AI Profile
   (U.S. Government work): its twelve risk category names, e.g. "Information Security".
   https://doi.org/10.6028/NIST.AI.600-1
-- EU AI Act, Regulation (EU) 2024/1689: article numbers (Art. 14, 15, 51, 55).
+- EU AI Act, Regulation (EU) 2024/1689: article numbers (Art. 14 and 15).
   https://eur-lex.europa.eu/eli/reg/2024/1689/oj
 
 Changes made: none to those works; an identifier is only a pointer. The titles and sub-control
@@ -37,14 +37,14 @@ Software distributed in the scanner image
 The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-2.0):
 
 - Semgrep Community Edition 1.185.0, licensed under the GNU Lesser General Public License,
-  version 2.1 (LGPL-2.1). It is included unmodified (the wheel published on PyPI, with its
+  version 2.1 or later (LGPL-2.1-or-later; the text shipped is version 2.1). It is included unmodified (the wheel published on PyPI, with its
   semgrep-core binary) and run as a separate program; Svalinn uses only its own rules, never
   rules from the Semgrep registry. The licence text is in the image at
   /usr/share/doc/svalinn/licences/LGPL-2.1.txt (and docker/licences/LGPL-2.1.txt in the
   source tree). Source code: https://github.com/semgrep/semgrep (tag v1.185.0). A pointer is also
   in the image at /usr/share/doc/svalinn/licences/SEMGREP-SOURCE.txt.
 - Bandit 1.9.4 (Apache-2.0), unmodified, from PyPI. https://pypi.org/project/bandit/
-  (source: https://bandit.readthedocs.io/). Svalinn runs it as a separate program with its own
+  (source: the PyCQA/bandit repository on GitHub, tag 1.9.4; documentation: https://bandit.readthedocs.io/). Svalinn runs it as a separate program with its own
   configuration file and ingests its output.
 - The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
   is collected under /usr/share/doc/svalinn/licences/<package>/.

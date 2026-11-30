@@ -1,7 +1,7 @@
 Semgrep Community Edition 1.185.0 is included in this image unmodified, as the wheel published
 on PyPI (semgrep==1.185.0), with its semgrep-core binary.
 
-  Licence:  GNU Lesser General Public License v2.1 (LGPL-2.1)
+  Licence:  GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)
             Full text: semgrep-1.185.0.dist-info/ files in this directory (LICENSE).
   Source:   https://github.com/semgrep/semgrep  (tag v1.185.0)
   Package:  https://pypi.org/project/semgrep/1.185.0/

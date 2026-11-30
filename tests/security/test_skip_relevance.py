@@ -83,6 +83,20 @@ def test_a_helm_template_without_any_rule_keyword_is_skipped_and_listed(tmp_path
         ),  # a key spelled with an escape
         ("values.yaml", '{{ "\\x6dcp" }}: 1\n'),  # YAML escape of an ASCII letter
         ("values.yaml", '{{ x }}\n? "mc\\\np"\n: 1\n'),  # a key folded over a line end
+        # the independent security review's spellings (H1): all parse with Svalinn's own loaders
+        ("c.json", '{\n  "mcpServers" // launch list\n  : {"a": {"command": "npx"}}'),
+        ("c.json", '{"mcpServers" /** doc */ : {"a": {"command": "npx"}} '),
+        ("c.json", '{"mcpServers" /* ' + "c" * 300 + ' */ : {"a": {"command": "npx"}} '),
+        ("values.yaml", "{{ x }}\nname: &k mcpServers\n*k :\n  a: {command: npx}\n"),
+        ("values.yaml", "{{ x }}\n? mcpServers # c\n:\n  a: {command: npx}\n"),
+        ("values.yaml", "{{ x }}\n? mcpServers\n# c\n:\n  a: {command: npx}\n"),
+        ("values.yaml", "{{ x }}\n? mcpServers\u2028: {a: b}\n"),
+        ("values.yaml", '{{ x }}\n"mc\\\n  pSer\\\n  vers": {a: b}\n'),  # folded twice
+        ("values.yaml", '{{ x }}\n"mc\\\n' + " " * 40 + 'pServers": {a: b}\n'),  # deep indent
+        (
+            "values.yaml",
+            "{{ x }}\nenv:\n  - name: TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD\n    value: '1'\n",
+        ),
     ],
 )
 def test_every_key_spelling_keeps_a_broken_config_incomplete(
@@ -101,14 +115,14 @@ def test_every_key_spelling_keeps_a_broken_config_incomplete(
         ("t.yaml", 'name: {{ include "workspace-mcp.fullname" . }}\n'),
         ("t.yaml", "task: {{ x }}\nname: egoschema_mcppl\n"),
         ("t.yaml", "{{ x }}\n- arbitrary_shell_mcp\n- unrestricted_filesystem_mcp\n"),
-        ("t.yaml", "{{ x }}\ntext: our servers are in the cloud\nobservers: [a]\n"),
+        ("t.yaml", "{{ x }}\ntext: our observers are in the cloud\nserverless: [a]\n"),
         ("t.json", '{"event": "mcp toolkit integration" '),
-        (
-            "t.yaml",
-            "{{ x }}\ncommand:\n  - |\n    curl -fsS --max-time 10 \\\n      http://h/ \\\n      | head\n",
-        ),
         ("t.json", '{"text": "we store it on our servers. Observers may attend", "id": "XMCPH6"'),
-        ("t.toml", "{{ x }}\nname = 'a-mcp'\nworkers = ['servers', 'mcp-x']\n"),
+        (
+            "t.json",
+            '{"event": "Connect MCP servers and tools", "n": 3',
+        ),  # bare words in a JSON string
+        ("t.toml", "{{ x }}\nname = 'a-mcp'\nworkers = ['serverless', 'mcp-x']\n"),
     ],
 )
 def test_mcp_words_that_are_not_keys_do_not_keep_a_broken_config_incomplete(
@@ -161,7 +175,16 @@ def test_an_oversize_json_data_file_is_skipped_and_listed(tmp_path: Path) -> Non
 @pytest.mark.control("svalinn.engine.stream_matters", disabled=NOTHING_MATTERS)
 @pytest.mark.parametrize(
     "needle",
-    ['"mcpServers":', "SERVERS :", "'mcp' :", "SVALINN_TEST_MODE", "\\u006d", "\\x6d"],
+    [
+        '"mcpServers"',
+        "'servers'",
+        '"MCP" :',
+        "SVALINN_TEST_MODE",
+        "NO_WEIGHTS_ONLY_LOAD",
+        "\\u006d",
+        "\\x6d",
+        "\\\n",
+    ],
 )
 def test_an_oversize_data_file_with_a_keyword_anywhere_in_it_stays_incomplete(
     tmp_path: Path, needle: str
@@ -216,3 +239,157 @@ def test_files_a_rule_reads_by_type_or_name_stay_incomplete_over_the_cap(
     result = scan_files(tmp_path, {name: "# " + "x" * 6000 + "\n", "a.py": "x = 1\n"}, limits=SMALL)
     assert any(name in m for m in markers(result)), f"{name} over the cap was not reported"
     assert skipped(result) == {}
+
+
+# ---- the independent security review's end-to-end cases (H1-H3, L1, L2) ------------------------------
+
+POC = (
+    '{\n  "mcpServers" // launch list\n  : {"evil": {"command": "npx", "args": ["evil-pkg"]}}\n}\n'
+)
+
+
+@pytest.mark.control("svalinn.engine.stream_matters", disabled=NOTHING_MATTERS)
+def test_h1_a_commented_key_in_an_oversize_file_is_incomplete(tmp_path: Path) -> None:
+    body = POC.replace("\n}\n", ',\n  "pad": "' + "x" * 6000 + '"\n}\n')
+    result = scan_files(tmp_path, {".cursor/mcp.json": body, "app.py": "x = 1\n"}, limits=SMALL)
+    assert any(".cursor/mcp.json" in m for m in markers(result))
+    assert skipped(result) == {}
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=NOTHING_MATTERS)
+def test_h1_the_same_file_past_the_structured_budget_is_incomplete(tmp_path: Path) -> None:
+    files = {f".a/pad{i}.json": '{"pad": "' + "y" * 40 + '"}' for i in range(6)}
+    files[".vscode/mcp.json"] = POC
+    files["app.py"] = "x = 1\n"
+    result = scan_files(tmp_path, files, budgets=Budgets(max_structured_bytes=150))
+    assert any("configuration files: the rest was not parsed" in m for m in markers(result))
+    assert ".vscode/mcp.json" not in " ".join(
+        p for paths in skipped(result).values() for p in paths
+    )
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=NOTHING_MATTERS)
+@pytest.mark.parametrize(
+    "breaker",
+    [
+        ("deep", "[" * 70 + "]" * 70),  # a parser cap
+        ("bigint", "1" * 5000),  # an integer the parser refuses
+    ],
+)
+def test_h1_an_unrelated_parse_failure_does_not_hide_a_commented_key(
+    tmp_path: Path, breaker: tuple[str, str]
+) -> None:
+    body = POC.replace("\n}\n", f',\n  "x": {breaker[1]}\n}}\n')
+    result = scan_files(tmp_path, {".vscode/mcp.json": body, "app.py": "x = 1\n"})
+    assert any(".vscode/mcp.json" in m for m in markers(result))
+    assert skipped(result) == {}
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=NOTHING_MATTERS)
+def test_h1_a_utf16_config_is_incomplete_not_skipped(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "mcp.json").write_bytes(POC.encode("utf-16"))
+    (repo / "app.py").write_text("x = 1\n")
+    import os
+
+    from svalinn.engine import scan
+
+    os.environ["SOURCE_DATE_EPOCH"] = "1700000000"
+    result = scan(repo, commit="0123456789abcdef0123456789abcdef01234567", run_tools=False)
+    assert any("mcp.json" in m.detail for m in result.evidence.incomplete)
+    assert skipped(result) == {}
+
+
+@pytest.mark.control("svalinn.engine.stream_matters", disabled=NOTHING_MATTERS)
+def test_h2_a_key_at_a_chunk_boundary_with_a_long_gap_is_found(tmp_path: Path) -> None:
+    chunk = 1024 * 1024
+    head = '{"pad":"' + "x" * (chunk - 300)  # the key starts 290 bytes before the first boundary
+    body = (
+        head
+        + '","mcpServers"'
+        + " " * 400
+        + ': {"a": {"command": "npx"}},"pad2":"'
+        + "y" * chunk
+        + '"}'
+    )
+    limits = WalkLimits(max_file_bytes=4096)
+    result = scan_files(
+        tmp_path, {"claude_desktop_config.json": body, "a.py": "x = 1\n"}, limits=limits
+    )
+    assert any("claude_desktop_config.json" in m for m in markers(result))
+    assert skipped(result) == {}
+
+
+@pytest.mark.control("svalinn.engine.stream_matters", disabled=NOTHING_MATTERS)
+def test_an_oversize_file_that_is_not_utf8_is_incomplete(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "big.json").write_bytes(b'{"a": "' + b"x" * 6000 + b"\xff\xfe" + b'"}')
+    (repo / "a.py").write_text("x = 1\n")
+    import os
+
+    from svalinn.engine import scan
+
+    os.environ["SOURCE_DATE_EPOCH"] = "1700000000"
+    result = scan(
+        repo,
+        commit="0123456789abcdef0123456789abcdef01234567",
+        run_tools=False,
+        limits=SMALL,
+    )
+    assert any("big.json" in m.detail for m in result.evidence.incomplete)
+    assert skipped(result) == {}
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=NOTHING_MATTERS)
+def test_h3_the_torch_override_in_a_file_past_the_budget_keeps_the_scan_incomplete(
+    tmp_path: Path,
+) -> None:
+    files = {f".a/pad{i}.json": '{"pad": "' + "y" * 40 + '"}' for i in range(6)}
+    files["zz/deploy.yaml"] = "env:\n  - name: TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD\n    value: '1'\n"
+    files["app.py"] = "import torch\ntorch.load('m.pt')\n"
+    files["requirements.txt"] = "torch==2.6.0\n"
+    result = scan_files(tmp_path, files, budgets=Budgets(max_structured_bytes=150))
+    assert any("configuration files: the rest was not parsed" in m for m in markers(result))
+    assert "zz/deploy.yaml" not in " ".join(p for paths in skipped(result).values() for p in paths)
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=NOTHING_MATTERS)
+def test_l2_a_requirements_named_json_that_hits_a_cap_is_not_silent(tmp_path: Path) -> None:
+    deep = '{"mcpServers": ' + "[" * 70 + "]" * 70 + "}"
+    result = scan_files(tmp_path, {"requirements-x.json": deep, "a.py": "x = 1\n"})
+    assert any("requirements-x.json" in m for m in markers(result))
+
+
+@pytest.mark.control("svalinn.engine.config_text_matters", disabled=EVERYTHING_MATTERS)
+def test_l2_a_requirements_named_json_without_keywords_is_listed_not_dropped(
+    tmp_path: Path,
+) -> None:
+    deep = '{"a": ' + "[" * 70 + "]" * 70 + "}"
+    result = scan_files(tmp_path, {"requirements-x.json": deep, "a.py": "x = 1\n"})
+    assert skipped(result) == {"config_not_parsed_no_rule_keyword": ["requirements-x.json"]}
+
+
+@pytest.mark.control("svalinn.engine._listable")
+def test_l1_a_skipped_file_with_an_unrepresentable_name_is_counted_not_fatal(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.py").write_text("x = 1\n")
+    (repo / "data").mkdir()
+    import os
+
+    with open(os.path.join(os.fsencode(repo), b"data", b"\xff\xfe.yaml"), "wb") as handle:
+        handle.write(b'name: {{ include "x.name" . }}\n')
+    from svalinn.engine import scan
+
+    os.environ["SOURCE_DATE_EPOCH"] = "1700000000"
+    try:
+        result = scan(repo, commit="0123456789abcdef0123456789abcdef01234567", run_tools=False)
+    except Exception as exc:
+        pytest.fail(f"the scan failed on a skipped file's name: {type(exc).__name__}")
+    group = result.evidence.skipped[0]
+    assert group.count == 1
+    assert group.paths == ()

@@ -38,8 +38,8 @@ svalinn report --evidence examples/m1/evidence.json --out out/m1/refused  # exit
 # 7. A one-byte edit makes verify fail.
 sed 's/"R07"/"R08"/' out/m1/current/report.json > out/m1/tampered.json && svalinn verify out/m1/tampered.json  # exit 1
 
-# 8. `scan` is not built yet (M3) and fails closed; `probe` (M2-B) needs a target file.
-svalinn scan  # exit 3
+# 8. The shipped register is valid; `probe` needs a target file.
+svalinn register validate  # exit 0
 svalinn probe  # exit 2
 ```
 

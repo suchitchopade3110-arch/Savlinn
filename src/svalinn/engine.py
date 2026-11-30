@@ -27,9 +27,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import TypeAdapter
+
 from svalinn import __version__
 from svalinn.core.errors import IncompleteError, UsageError
-from svalinn.core.evidence import EvidenceFile
+from svalinn.core.evidence import EvidenceFile, RepoPath
 from svalinn.detectors.capabilities import CapabilityResult, detect
 from svalinn.parsers import (
     ParseLimit,
@@ -84,7 +86,7 @@ from svalinn.walker.walk import (
 TS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 LOCK_NAMES = ("uv.lock", "poetry.lock", "pipfile.lock")
 TOOL_NAME = "svalinn-static"
-SKIPPED_PATHS = 200  # paths listed per skip category in the evidence (the count is exact)
+SKIPPED_PATHS = 1000  # paths listed per skip category in the evidence (the count is exact)
 
 
 @dataclass
@@ -122,6 +124,23 @@ def _observed_at() -> datetime:
 
 def _decode(data: bytes) -> str:
     return data.decode("utf-8-sig", errors="replace")
+
+
+_PATH = TypeAdapter(RepoPath)
+
+
+def _listable(paths: list[str]) -> list[str]:
+    """The first ``SKIPPED_PATHS`` skipped paths the evidence model can carry. A name it cannot
+    represent (not UTF-8, a backslash) is still counted but not listed: it must not fail the scan."""
+    out: list[str] = []
+    for path in sorted(paths):
+        try:
+            out.append(_PATH.validate_python(path))
+        except ValueError:
+            continue
+        if len(out) >= SKIPPED_PATHS:
+            break
+    return out
 
 
 def _skip(corpus: Corpus, category: SkipCategory, path: str) -> None:
@@ -657,7 +676,7 @@ def scan(
             for m in sorted(markers, key=lambda m: (m.tool, m.detail))
         ],
         "skipped": [
-            {"category": category, "count": len(paths), "paths": sorted(paths)[:SKIPPED_PATHS]}
+            {"category": category, "count": len(paths), "paths": _listable(paths)}
             for category, paths in sorted(corpus.skipped.items())
         ],
     }
