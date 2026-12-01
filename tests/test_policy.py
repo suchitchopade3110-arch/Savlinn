@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ALLOWED_RUNTIME_DEPS: dict[str, frozenset[str]] = {
     # M1 (goal item 11): pydantic, rfc8785, pyyaml, rich. M2-B (goal item 10): httpx, prober only.
-    "svalinn": frozenset({"typer", "pydantic", "rfc8785", "pyyaml", "rich", "httpx"}),
+    "svalinn-scan": frozenset({"typer", "pydantic", "rfc8785", "pyyaml", "rich", "httpx"}),
     "svalinn-probe": frozenset(),  # installed inside user apps: stays dependency-free
 }
 
 PYPROJECTS = {
-    "svalinn": ROOT / "pyproject.toml",
+    "svalinn-scan": ROOT / "pyproject.toml",
     "svalinn-probe": ROOT / "probe" / "pyproject.toml",
 }
 
@@ -56,7 +56,7 @@ def test_probe_has_no_optional_dependencies() -> None:
 def test_meta_check_catches_a_disallowed_dependency() -> None:
     """The check must be able to fail: a generative-AI client is flagged."""
     reqs = ["typer>=0.15", "OpenAI[datalib]>=1.0", "Lang_Chain ; python_version>'3'"]
-    assert disallowed(reqs, ALLOWED_RUNTIME_DEPS["svalinn"]) == {"openai", "lang-chain"}
+    assert disallowed(reqs, ALLOWED_RUNTIME_DEPS["svalinn-scan"]) == {"openai", "lang-chain"}
 
 
 def test_engine_tools_are_pinned_in_a_group_and_are_not_runtime_dependencies() -> None:
@@ -64,7 +64,7 @@ def test_engine_tools_are_pinned_in_a_group_and_are_not_runtime_dependencies() -
     versions equal the ones the engine insists on (svalinn.rules.tools.PINNED)."""
     from svalinn.rules.tools import PINNED
 
-    data = tomllib.loads(PYPROJECTS["svalinn"].read_text(encoding="utf-8"))
+    data = tomllib.loads(PYPROJECTS["svalinn-scan"].read_text(encoding="utf-8"))
     group = data["dependency-groups"]["engine-tools"]
     assert sorted(group) == sorted(f"{name}=={version}" for name, version in PINNED.items())
     runtime = dependency_names(data["project"]["dependencies"])

@@ -9,7 +9,7 @@ it exits 3 and never scans in-process.
 ```bash notest
 # notest: installing from PyPI is not possible before the first release; the docs-test harness
 # clones the commit under test instead of running the next two lines.
-pipx install svalinn
+pipx install svalinn-scan
 git clone https://github.com/suchitchopade3110-arch/savlinn.git && cd savlinn
 ```
 

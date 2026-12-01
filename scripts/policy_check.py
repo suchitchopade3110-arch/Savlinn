@@ -319,7 +319,7 @@ def check_image(data: dict, notice: Path) -> list[str]:  # type: ignore[type-arg
     if not dists:
         problems.append("closure: the image lists no Python packages (cannot be checked)")
     names = {normalise(d.name) for d in dists}
-    for required in ("semgrep", "bandit", "svalinn"):
+    for required in ("semgrep", "bandit", "svalinn-scan"):
         if required not in names:
             problems.append(f"closure: {required} is not installed in the image")
     for pkg in data["os"]:
@@ -394,7 +394,7 @@ def run(
     image: str | None,
     rules: Path,
     notice: Path,
-    roots: tuple[str, ...] = ("svalinn", "svalinn-probe"),
+    roots: tuple[str, ...] = ("svalinn-scan", "svalinn-probe"),
     extra_sites: tuple[Path, ...] = (),
 ) -> Result:
     result = Result()

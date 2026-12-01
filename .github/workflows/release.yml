@@ -72,7 +72,7 @@ jobs:
         with:
           name: distributions
           path: dist/
-      - name: Publish svalinn to PyPI
+      - name: Publish svalinn-scan to PyPI
         if: ${{ github.event_name == 'push' }}
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
@@ -82,7 +82,7 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/svalinn-probe/
-      - name: Publish svalinn to TestPyPI (manual run)
+      - name: Publish svalinn-scan to TestPyPI (manual run)
         if: ${{ github.event_name == 'workflow_dispatch' }}
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:

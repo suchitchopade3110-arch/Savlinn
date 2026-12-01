@@ -12,6 +12,10 @@ human-verified, and preliminary. Known limits, including R1 (the adapter only se
 clients and tools; accepted 2026-12-01) and an INCOMPLETE rate of 17.8% on the held-out corpus,
 are in `docs/RELEASE-NOTES-v0.1.md`.
 
+The scanner is published on PyPI as `svalinn-scan` (`pipx install svalinn-scan`), because the name
+`svalinn` was already taken; the command and the import package are `svalinn`. The adapter is
+`svalinn-probe`.
+
 ### Added
 - Repository scaffold (M0.1): `svalinn` scanner package and `svalinn-probe` adapter package, CLI with stub commands that exit 3 (INCOMPLETE), ruff, mypy strict and pytest, CI workflow.
 - Licences (M0.2, partial): Apache-2.0 for code, CC BY-SA 4.0 for `register/`, NOTICE skeleton.
