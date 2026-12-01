@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-29 (M5-B in progress: Steps 1-6 built, reviews pending).
+Last updated: 2026-12-01 (M5-B merged as PR #14; Suchit's M5-B answers recorded; v0.1.0 release cut on branch `peakskill/m5c-release-cut`).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -16,12 +16,13 @@ Last updated: 2026-11-29 (M5-B in progress: Steps 1-6 built, reviews pending).
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
-- **M5-B** (draft PR #14, branch `peakskill/m5b-release-finish`): see "Status 2026-11-29 (M5-B)" at the end of this file. Everything earlier (M0 to M5-A, and M4 as a model-labelled evaluation) is done and merged.
+- **M5-C release cut** (lead, branch `peakskill/m5c-release-cut`): Suchit's M5-B answers recorded (DECISIONS 2026-12-01), R1 set to accepted in `release/inputs.json`, release notes regenerated, version 0.1.0 in both packages, CHANGELOG `[0.1.0]`. Nothing tagged or published. M5-B is merged (PR #14, `81cee0b`).
 
 ## Next
-1. Suchit: decisions listed under "Questions for Suchit (M5-B)", then the publishing steps in `RELEASE.md` §3 and the go-ahead (§4). Nothing is published.
-2. Suchit (optional): `make probe-real` on a machine with Ollama and commit the recording (M2-B D11).
-3. v0.1.1: S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, the `a:b.py` path and sub-directory `--commit` causes of INCOMPLETE, a fresh pre-registered evaluation with human labels.
+1. Suchit: merge the M5-C PR once CI is green.
+2. Suchit: the publishing steps in `RELEASE.md` §3 (environment `release` with a required reviewer, tag ruleset, PyPI and TestPyPI pending publishers, branch protection, TestPyPI rehearsal), rows 11 and 12 (fork pull request, SARIF in the GitHub UI), then §4 release day (tag `v0.1.0` on `main`, approve, copy the image digest, pin the tagged SHA in the docs).
+3. Suchit, just after the release: `make probe-real` with Ollama and commit the recording (M2-B D11).
+4. v0.1.1 (next builder goal, written after the release): S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, a larger lock-file cap, the `a:b.py` path and sub-directory `--commit` causes of INCOMPLETE, a fresh pre-registered evaluation with human labels if graduation is wanted.
 
 ## Questions for Suchit (from M2-B) — answered 2026-11-04
 1. **Answered: merged 2026-11-04.** **Merge PR #5?** *Recommendation: yes, after CI is green.*
@@ -127,7 +128,9 @@ S1a stays experimental and its 19 items are labelled; detector round = 20 repos 
 - **INCOMPLETE rate: 25.6% → 17.8% (23 → 16 of 90); the ≤ 10% target is NOT met** (`facts/M5B-incomplete.md`, generated). The first version of the skip check reached 14.4%, but the independent security review found it unsound (three confirmed Highs: a hostile pull request could hide an MCP config behind a comment, a YAML alias, a folded key or an encoding, and turn exit 3 into exit 0). It was replaced by a one-sided check that does not model syntax, and the rate went up. 0 findings changed against the M4 scans. Remaining causes: Python that does not parse in the scanner's Python 3.11 (6 repositories: by hand, four files use 3.12+ syntax and parse on 3.13; the others are one repository's cookiecutter `.py` templates with `{% %}` and one real syntax error), Python over the 16 MiB budget (3), notebook cells that are not Python (3: an indented `!wget` leaves an empty `if`, a `<placeholder>`, a `cd` automagic), configuration files that hold a key word or a backslash and do not parse (3), a lock file or `.py` over the 2 MiB cap (2), a requirements include that points at a path missing from the checkout (1), configuration files past the 32 MiB budget that hold a key word (1).
 - 0 High accepted. Nothing published, tagged or uploaded; the repository was made public by Suchit (2026-11-29, for CI minutes).
 
-## Questions for Suchit (M5-B), each with a recommendation
+## Questions for Suchit (M5-B), each with a recommendation — answered 2026-12-01
+Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit; (2) 17.8% accepted for v0.1, (b) and (c) in v0.1.1; (3) R01-R37 numbering kept; (4) the `skipped` field and the 1,000-path list accepted; (5) CC BY-SA 4.0 kept; (7) D11 just after the release. Item 6 (fork pull request, SARIF in the UI) stays his, before the tag. See DECISIONS 2026-12-01.
+
 1. **R1** (`R1-DECISION.md`): accept as a documented v0.1 limit, or keep blocking? *Recommendation: accept (A).* After you decide: set `release/inputs.json` `r1.status` to `accepted` (or `blocking`) with the date, run `python scripts/release_notes.py`, record your answer in DECISIONS.
 2. **The INCOMPLETE rate is 17.8%, not ≤ 10%.** Every remaining case is a file a rule could read. Options, none done: (a) accept it for v0.1 (the release notes already say so); (b) a scanner image on Python 3.12 or later would parse four more repositories' files, giving 12 of 90 = 13.3%, still above 10% (it also replaces the digest-pinned distroless base image, the reviewed base-OS list and every image test); (c) a larger per-file cap for lock files (one repository); (d) accept the unsound first version's 14.4%: **not recommended** (it let a hostile file through). *Recommendation: (a) now; (b) and (c) in v0.1.1.*
 3. **Register numbering:** the register keeps the workbook's numbers R01-R37 as Svalinn identifiers and nothing else from it (decided item 4c). Confirm that is fine. *Recommendation: yes.*

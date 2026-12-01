@@ -1,5 +1,7 @@
 # R1 decision memo (for Suchit)
 
+**Decided 2026-12-01: Suchit accepted option A (a documented v0.1 limit).** Recorded in DECISIONS; `release/inputs.json` and the release notes follow it.
+
 Written by the M5-B builder, 2026-11-29. **This is a recommendation. Only Suchit decides.** Nothing
 in the release notes or SECURITY-REVIEW treats R1 as closed or accepted until his answer is recorded
 in DECISIONS.

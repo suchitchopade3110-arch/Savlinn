@@ -10,6 +10,6 @@ OpenAI are never imported at module level.
 from svalinn_probe._sig import PROTOCOL
 from svalinn_probe.probe import GateError, Probe
 
-__version__ = "0.0.0"
+__version__ = "0.1.0"
 
 __all__ = ["PROTOCOL", "GateError", "Probe", "__version__"]

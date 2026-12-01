@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
+First public release. Pre-alpha: every static rule and capability detector is `experimental`
+(it can report `LIKELY_FAILURE` at most), and the M4 evaluation is model-labelled, not
+human-verified, and preliminary. Known limits, including R1 (the adapter only sees wrapped
+clients and tools; accepted 2026-12-01) and an INCOMPLETE rate of 17.8% on the held-out corpus,
+are in `docs/RELEASE-NOTES-v0.1.md`.
+
 ### Added
 - Repository scaffold (M0.1): `svalinn` scanner package and `svalinn-probe` adapter package, CLI with stub commands that exit 3 (INCOMPLETE), ruff, mypy strict and pytest, CI workflow.
 - Licences (M0.2, partial): Apache-2.0 for code, CC BY-SA 4.0 for `register/`, NOTICE skeleton.

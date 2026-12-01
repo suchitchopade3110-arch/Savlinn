@@ -17,7 +17,7 @@ git clone https://github.com/suchitchopade3110-arch/savlinn.git && cd savlinn
 python3 -m venv .venv && . .venv/bin/activate
 make install
 svalinn --version   # exit 0
-# > svalinn 0.0.0
+# > svalinn 0.1.0
 make image   # exit 0
 ```
 
