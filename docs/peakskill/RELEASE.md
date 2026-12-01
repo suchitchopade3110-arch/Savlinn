@@ -23,11 +23,11 @@ evidence; the open rows are Suchit's own decisions and publishing steps.**
 | 6 | **M0.3 register** or **M0.5 clean-room fallback** | **Closed** with option (c), register-lite (Suchit, 2026-11-29): 11 assessed risks with Svalinn-written titles, 26 reserved; `svalinn register validate` works; the stub is gone from the package. R01-R37 numbering and CC BY-SA 4.0 confirmed (Suchit, 2026-12-01) | `tests/core/test_register_lite.py`; DECISIONS 2026-11-29 | — | — |
 | 7 | **D11** one recorded Ollama run (`make probe-real`) | Open, **Suchit's**: just after the release (decided 2026-12-01). The release notes list "no recording against a real model" as a limit until then | `bench/README.md` | **Suchit** | Recording committed (optional for v0.1; the notes say so) |
 | 8 | **NOTICE sources** (M0.2) | **Closed** | `NOTICE`, `tests/test_notice.py`, `make license-check policy-check` | — | — |
-| 9 | **Publishing setup** | Not started. Written down in §3 | `.github/workflows/release.yml`, `image.yml` (validated, not run) | **Suchit** | §3 steps done and the TestPyPI rehearsal green |
+| 9 | **Publishing setup** | **Done except the PyPI bootstrap** (Suchit, 2026-12-01): environment `release` (the publish job waited for him), tag ruleset `release-tags` and branch ruleset `main-protection` (12 required checks; both checked through the API), TestPyPI rehearsal green (run #2 of `release.yml`: both packages 0.1.0 on TestPyPI). On pypi.org only the `svalinn-probe` pending publisher exists; `svalinn-scan` is added during release day (§4 step 2) | `.github/workflows/release.yml`, `image.yml` (validated, not run) | **Suchit** | §3 steps done and the TestPyPI rehearsal green |
 | 10 | **Final independent review and security review** | **Closed** (M5-B): three Highs were found and fixed, none accepted, both re-checks done; one pre-existing Medium (YAML self-reference) is recorded for v0.1.1; see SECURITY-REVIEW "M5-B" | SECURITY-REVIEW "M5-B" section | — | — |
 | 11 | **Fork pull request** run (the token is read-only for `pull_request` from a fork) | Open, **Suchit's** (needs a second GitHub account: one fork PR with `examples/ci/svalinn.yml`, result recorded) | — | **Suchit** | One fork PR run recorded |
 | 12 | **SARIF in the GitHub UI** (code scanning rendering of escaped text) | Open, **Suchit's** after merge: a push to `main` with `security-events: write` on this public repository, then a screenshot or note | — | **Suchit** | Note in the gate log |
-| 13 | **Claim the PyPI names** `svalinn-scan` and `svalinn-probe` (typosquat T23; `svalinn` was already taken, an empty project, so the scanner ships as `svalinn-scan`, DECISIONS 2026-12-01) | Open, **Suchit's** | — | **Suchit** | Pending publishers created (§3.2) |
+| 13 | **Claim the PyPI names** `svalinn-scan` and `svalinn-probe` (typosquat T23; `svalinn` was already taken, an empty project, so the scanner ships as `svalinn-scan`, DECISIONS 2026-12-01) | **TestPyPI: claimed** (both projects exist). **PyPI: pending** (`svalinn-probe` publisher registered; `svalinn-scan` added on release day, §4 step 2) | — | **Suchit** | Pending publishers created (§3.2) |
 | 14 | **Repository visibility** | Public since 2026-11-29 (Suchit, to get CI minutes). Confirm it stays public for the release | DECISIONS 2026-11-29 | **Suchit** | Confirmed |
 | 15 | **Go-ahead to release** | Not given | — | **Suchit** | §4 release day |
 
@@ -77,7 +77,15 @@ evidence; the open rows are Suchit's own decisions and publishing steps.**
 
 1. `make check`, `make meta`, `make bench`, `make image-test`, `make docs-test`, `make release-dryrun`
    all green on the commit to release; CI green on `main`.
-2. Tag the commit on `main`: `git tag -s v0.1.0 && git push origin v0.1.0`. Both workflows start and
+2. Tag the commit on `main`: `git tag -s v0.1.0 && git push origin v0.1.0`.
+   **First publish needs two passes** (learned in the TestPyPI rehearsal, 2026-12-01): PyPI refuses
+   two pending publishers with the same repository, workflow and environment, so only
+   `svalinn-probe` is registered before the tag. The first approved `publish` run fails at
+   "Publish svalinn-scan to PyPI" with "Non-user identities cannot create new projects"; nothing is
+   uploaded, and the `svalinn-probe` project and its publisher are created. Then add the pending
+   publisher for `svalinn-scan` on pypi.org (same fields), open the run, **Re-run failed jobs** and
+   approve again: both packages upload. Do not register `svalinn-scan` first: its upload would
+   succeed, `svalinn-probe` would fail, and the re-run would stop on the already-uploaded files. Both workflows start and
    wait for approval. In `release.yml` the build job runs first without approval, so read its log
    before approving `publish`. `image.yml` has one job, gated before it builds, so its build runs
    only after you approve; its hardening is covered by `make image-test` in CI on the tagged commit
