@@ -234,3 +234,36 @@ Attacks tried and **blocked**: planted/edited/deleted baseline and config in the
 
 **Not checked (both reviews):** a real GitHub run (stop-commands semantics, `GITHUB_EVENT_PATH` overwrite by an earlier step, YAML duplicate keys, `setup-python` outputs, OIDC, environment policies, fork-PR token), third-party action SHAs against the network (the builder resolved them with `git ls-remote`, using the peeled commit for annotated tags), a real `svalinn scan` in Docker through the Action's log path (the builder ran it once by hand and CI `action-selftest` ran it), submodule recursion, Python 3.11 locally. The CLI-side probe refusal does not exist (strict xfail; DECISIONS 2026-11-06).
 
+
+## M5-B: probe guard, skip logic, register-lite, release prep (draft PR #14, 2026-11-29 to 2026-12-01)
+
+Scope: T17 (CLI probe guard, `src/svalinn/core/ci_guard.py`), the new skip logic (`src/svalinn/rules/relevance.py`, `engine.py`, `walker/walk.py` `stream_file`, evidence `skipped`, report `skipped_files`; release blocker 3, T7 to T9), `svalinn register validate` and the shipped register, the dependency bump (Semgrep 1.185.0, LangChain/OpenAI pins), the eval and release-notes scripts, and the release blockers 1 to 6 as they stand on this branch. Methods: static reading, differential fuzzing with Svalinn's own loaders as the oracle (about 8M inputs, about 39k loader-readable MCP documents), proof-of-concept repositories scanned through `engine.scan` and through the container entry point plus `svalinn report`, mutation of the controls under test, `--meta` runs. Penetration testing against live systems: not performed.
+
+Reviewers: Fable 5.1 had no credits (Suchit's crew rule), so two **fresh Opus 5.5 sessions at max effort**, read-only, independent of the writer (a Sonnet 5.5 session): one design / release-readiness, one security. Both stopped twice at the usage limit and were resumed; their reports were checked against the code before acting.
+
+| Review | Code | Result |
+|---|---|---|
+| Security, pass 1 | `d8f7596` | **3 confirmed Highs, 1 Medium, 4 Lows** |
+| Design, pass 1 | `d8f7596` | 1 blocker, 6 majors, minors |
+| Fix commits | `07c8685`, `39e7abc`, `37a6035` | see below |
+| Security re-check | `37a6035` (src unchanged since `07c8685` except `core/register.py`) | **H1, H2, H3, M1, L1 to L4 Fixed**; 0 confirmed Critical or High left; N1 (Medium, pre-existing) open |
+| Design re-check | `07c8685` plus working tree | B1, M1, M3, M4, M5 Fixed; M2 and M6 fixed after (state files, labels); N1 to N5 and minors fixed after |
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| H1 | High | The first relevance check looked for an MCP key followed by a separator; a comment between key and colon, a YAML alias or explicit key, a folded key, U+0085/U+2028, a UTF-16 file, or an unrelated parse failure made it miss a key Svalinn's own loaders read, so a hostile pull request could turn INCOMPLETE (exit 3) into `Gate: ok` | **Fixed `07c8685`**: no syntax model; a file is irrelevant only if it holds no MCP word (whole word, whole quoted string in JSON), no escape, no line-end backslash, nothing that is not plain UTF-8, no SX or torch keyword. Re-check: 18 earlier inputs INCOMPLETE; fuzzer found 0 counterexamples. Cost: INCOMPLETE 14.4% → 17.8% |
+| H2 | High | A key plus a long whitespace gap straddling a stream chunk was missed (overlap 277 bytes, gap unbounded) | **Fixed** (no gap logic; 64-byte overlap covers the longest pattern) |
+| H3 | High | The B614 downgrade searches every text file for `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`; a config past the structured budget was skipped before it entered the corpus, so B614 could be downgraded wrongly | **Fixed**: `NO_WEIGHTS_ONLY_LOAD` is a relevance keyword with a `RULE_INPUTS` row; every content reader checked against the table |
+| M1 | Medium | A skipped file with a random-looking name made `svalinn report` exit 3 (N3 backstop) | **Fixed**: `paths` is a path key; the terminal prints no paths |
+| L1 | Low | A skipped file with a non-UTF-8 name made the whole scan INCOMPLETE | **Fixed** (`_listable`: counted, not listed) |
+| L2 | Low | A `requirements-*.json` that hit a cap was silent | **Fixed** |
+| L3 | Low | Merged skip counts took the maximum | **Fixed** (de-duplicate identical groups, sum the rest); test strengthened after the re-check (N2) |
+| L4 | Low | `limits.md` wording | **Fixed** |
+| N1 | **Medium** | **Pre-existing, not in this diff:** `parsers/safe.py` `_expanded_size` never finishes on a YAML node that refers to itself (`a: &a [*a]`, 11 bytes): about 19 s and the whole memory cap, then `MemoryError`. Fails closed (exit 3, also on `main`), but any pull request can make the scanner spend its memory limit | **Open, recorded.** Medium never blocks. Owner: v0.1.1 (track nodes on the current path, raise `ParseLimit`; regression and meta test). Not fixed here because it changes `parsers/` and so the engine digest of the recorded re-scan |
+| — | Info | A JSON file with unquoted keys (JSON5) that Svalinn cannot parse would be skipped; no mainstream MCP client is known to read one; documented in `limits.md` and the release notes | Accepted limit (documented; not a High) |
+
+Attacks tried and **blocked**: every `pull_request*` event, unknown and empty events, `GITHUB_BASE_REF` / `GITHUB_HEAD_REF`, an event name without `GITHUB_ACTIONS`, and `--recompute` all refuse before anything is written (13 meta-tested cases); linear-time regexes (0.66 s per 2 MiB); `stream_file` against swapped, grown, hard-linked and FIFO files and exhausted budgets; `register validate` on 30 broken or hostile inputs (exit 0 or 1, never 3 for a bad file); Semgrep and structlog hashes against PyPI; the eval scripts fetch only pinned SHAs with hooks off and scan only inside the container. Clearing the runner variables bypasses the guard (the Svalinn bench does): documented in `limits.md`, the release notes and DECISIONS.
+
+**Not checked:** a real GitHub Actions fork pull request, whether a step can override `GITHUB_*` through `GITHUB_ENV`, real MCP clients, interpreters other than Python 3.13 for the fuzzing, the container build from the reviewers' sessions (CI covers it), the 90-repository numbers (the builder's own check, `make eval-incomplete`).
+
+Gate: **no known confirmed Critical or High finding in the reviewed scope.** No High was accepted. One pre-existing Medium (N1) is open with an owner.

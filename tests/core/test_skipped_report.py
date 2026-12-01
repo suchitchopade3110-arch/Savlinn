@@ -72,3 +72,24 @@ def test_skip_counts_from_different_runs_add_up_and_the_same_file_twice_counts_o
     ]
     twice = _report(one.evidence, one.evidence)
     assert [g.count for g in twice.skipped_files] == [2]
+
+
+def test_merged_counts_add_up_even_when_the_listed_paths_are_capped() -> None:
+    """Counts above the listed paths (the producer caps its list): 500 + 300 must be 800, not 500."""
+    from svalinn.core.evidence import EvidenceFile
+
+    def producer(prefix: str, count: int) -> EvidenceFile:
+        paths = [f"{prefix}/f{i:03d}.yaml" for i in range(200)]
+        return EvidenceFile.model_validate(
+            {
+                "schema": "svalinn.evidence-file/v1",
+                "records": [],
+                "incomplete": [],
+                "skipped": [
+                    {"category": "oversize_data_no_rule_keyword", "count": count, "paths": paths}
+                ],
+            }
+        )
+
+    merged = _report(producer("a", 500), producer("b", 300))
+    assert [(g.count, len(g.paths)) for g in merged.skipped_files] == [(800, 400)]

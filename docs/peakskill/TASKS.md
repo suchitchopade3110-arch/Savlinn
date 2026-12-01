@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M5-B in progress** (branch `peakskill/m5b-release-finish`, draft PR; goal `goals/M5B-release-finish.md`). M4 done and merged (PR #12). Steps 1-6 built; the independent design and security reviews found three Highs (fixed in the review-fix commit; re-check pending); Step 8 (RELEASE.md, report) follows. See "M5-B acceptance" at the end of this file.
+- Current milestone: **M5-B in progress** (branch `peakskill/m5b-release-finish`, draft PR; goal `goals/M5B-release-finish.md`). M4 done and merged (PR #12). Steps 1-6 built; the independent design and security reviews found three Highs, all fixed and re-checked; RELEASE.md and the report are done; the PR stays a draft for Suchit. See "M5-B acceptance" at the end of this file.
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
@@ -244,6 +244,6 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | J6 | NOTICE complete; licence check passes | Verified | `tests/test_notice.py`; `make license-check policy-check` OK |
 | J7 | Release notes: numbers generated from `metrics.json`; every limit present; "model-labelled, not human-verified, preliminary" | Verified | `scripts/release_notes.py`; `tests/release/test_release_notes.py` (13) |
 | J8 | `R1-DECISION.md` written; Suchit's answer recorded in DECISIONS and reflected in notes and SECURITY-REVIEW | **Written; the decision is Suchit's and is pending** | `docs/peakskill/R1-DECISION.md`; `release/inputs.json` (`r1.status: pending`) |
-| J9 | Final independent design and security reviews with re-checks | Not started (Step 7) | |
-| J10 | `RELEASE.md`: only Suchit's rows open | Not started (Step 8) | |
-| J11 | Everything green incl. CI on the PR | Not yet (CI re-running) | |
+| J9 | Final independent design and security reviews with re-checks; no open blocker, major, Critical or unaccepted High | **Verified** (reviewers: Opus 5.5 at max effort, fresh sessions; Fable had no credits). Security: 3 Highs found and fixed, re-check: none left; design: 1 blocker and 6 majors found and fixed, re-check done. One pre-existing Medium open (v0.1.1) | SECURITY-REVIEW "M5-B"; PR #14 description |
+| J10 | `RELEASE.md`: every blocker closed or accepted with evidence; only Suchit's rows open | **Verified** (`tests/release/test_release_md.py::test_only_the_maintainers_own_rows_are_open`) | `docs/peakskill/RELEASE.md` §1 |
+| J11 | Everything green incl. CI on the PR | See the PR description (CI on the last commit) | |

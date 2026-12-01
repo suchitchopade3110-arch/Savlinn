@@ -206,6 +206,14 @@ def test_the_spellings_the_security_review_found_are_all_readable_by_the_loaders
         (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
         (".yaml", f'? "mc\\\n  pSer\\\n  vers"\n:\n  s: {SPEC_JSON}\n'),
     ]
+    cases += [
+        (".yaml", f"name: &a mcpServers\n*a :\n  s: {SPEC_JSON}\n"),
+        (".yaml", f"? mcpServers # c\n:\n  s: {SPEC_JSON}\n"),
+        (".yaml", f"? mcpServers\n# c\n:\n  s: {SPEC_JSON}\n"),
+        (".yaml", f"? mcpServers\u0085:\n  s: {SPEC_JSON}\n"),
+        (".yaml", f'? "mc\\\n{" " * 40}pServers"\n:\n  s: {SPEC_JSON}\n'),
+        (".yaml", f"!!str mcpServers:\n  s: {SPEC_JSON}\n"),
+    ]
     for suffix, text in cases:
         parsed = _loaded(text, suffix)
         assert parsed is not None, (suffix, text)
