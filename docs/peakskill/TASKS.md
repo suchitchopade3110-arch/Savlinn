@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M5-B in progress** (branch `peakskill/m5b-release-finish`, draft PR; goal `goals/M5B-release-finish.md`). M4 done and merged (PR #12). Steps 1-6 built; the independent design and security reviews found three Highs, all fixed and re-checked; RELEASE.md and the report are done; the PR stays a draft for Suchit. See "M5-B acceptance" at the end of this file.
+- Current milestone: **M5-C release cut** (lead, branch `peakskill/m5c-release-cut`): version 0.1.0, CHANGELOG, release notes with R1 accepted. M5-B done and merged (PR #14, 2026-12-01); Suchit accepted all its recommendations (DECISIONS 2026-12-01). M4 done and merged (PR #12).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
@@ -11,7 +11,7 @@
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector is `experimental` (none graduated at M4).
 - M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **M4 closed 2026-11-29 as a model-labelled, preliminary evaluation (PR #12), no rule graduated.**
 - M5-A done: PR #9 merged 2026-11-07 (Verified 9 · Partially verified 3: H4, H7, H12). CLI-side probe refusal deferred to M5-B by Suchit (2026-11-10); the Action already refuses. Nothing published.
-- Next task: Suchit decides (see PROGRESS "Questions for Suchit (M5-B)": R1, the INCOMPLETE rate, register numbering), does his publishing steps (`RELEASE.md` §3) and marks the PR ready. v0.1.1 candidates: S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, a fresh pre-registered evaluation.
+- Next task: Suchit merges the M5-C PR, does the publishing steps (`RELEASE.md` §3, rows 11-12) and the release day (§4: tag `v0.1.0`). Then D11 (Ollama recording) just after the release, and v0.1.1: S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, a larger lock-file cap, the `a:b.py` and sub-directory `--commit` causes of INCOMPLETE, a fresh pre-registered evaluation with human labels.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)

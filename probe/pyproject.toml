@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "svalinn-probe"
-version = "0.0.0"
+version = "0.1.0"
 description = "Test-mode adapter for Svalinn grey-box probes. Inert unless every safety gate passes; never install in production."
 readme = "README.md"
 # Target apps may run Python 3.10 (REQUIREMENTS, Assumptions).

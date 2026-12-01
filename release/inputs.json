@@ -1,8 +1,8 @@
 {
   "_comment": "Suchit's decisions that the release notes reflect. Change a value here, run `python scripts/release_notes.py`, and commit both files.",
   "r1": {
-    "status": "pending",
-    "decided_on": null
+    "status": "accepted",
+    "decided_on": "2026-12-01"
   },
   "version": "0.1.0",
   "incomplete_run": "final"
