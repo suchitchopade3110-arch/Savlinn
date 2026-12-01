@@ -162,10 +162,10 @@ def test_notice_must_name_semgrep_lgpl_and_source(tmp_path: Path) -> None:
 
 
 def test_the_closure_of_both_packages_is_clean() -> None:
-    closure, problems = pc.installed_closure(("svalinn", "svalinn-probe"))
+    closure, problems = pc.installed_closure(("svalinn-scan", "svalinn-probe"))
     assert problems == []
     assert pc.check_dists(closure, "closure") == []
-    assert {d.name.lower() for d in closure} >= {"svalinn", "svalinn-probe", "pydantic"}
+    assert {d.name.lower() for d in closure} >= {"svalinn-scan", "svalinn-probe", "pydantic"}
 
 
 def test_the_lock_files_pass_without_an_image() -> None:

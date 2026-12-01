@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "svalinn"
+name = "svalinn-scan"
 version = "0.1.0"
 description = "Evidence-first security regression testing for Python AI agents. Deterministic: no generative AI decides anything."
 readme = "README.md"

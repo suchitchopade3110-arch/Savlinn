@@ -27,7 +27,7 @@ evidence; the open rows are Suchit's own decisions and publishing steps.**
 | 10 | **Final independent review and security review** | **Closed** (M5-B): three Highs were found and fixed, none accepted, both re-checks done; one pre-existing Medium (YAML self-reference) is recorded for v0.1.1; see SECURITY-REVIEW "M5-B" | SECURITY-REVIEW "M5-B" section | — | — |
 | 11 | **Fork pull request** run (the token is read-only for `pull_request` from a fork) | Open, **Suchit's** (needs a second GitHub account: one fork PR with `examples/ci/svalinn.yml`, result recorded) | — | **Suchit** | One fork PR run recorded |
 | 12 | **SARIF in the GitHub UI** (code scanning rendering of escaped text) | Open, **Suchit's** after merge: a push to `main` with `security-events: write` on this public repository, then a screenshot or note | — | **Suchit** | Note in the gate log |
-| 13 | **Claim the PyPI names** `svalinn` and `svalinn-probe` (typosquat T23) | Open, **Suchit's** | — | **Suchit** | Pending publishers created (§3.2) |
+| 13 | **Claim the PyPI names** `svalinn-scan` and `svalinn-probe` (typosquat T23; `svalinn` was already taken, an empty project, so the scanner ships as `svalinn-scan`, DECISIONS 2026-12-01) | Open, **Suchit's** | — | **Suchit** | Pending publishers created (§3.2) |
 | 14 | **Repository visibility** | Public since 2026-11-29 (Suchit, to get CI minutes). Confirm it stays public for the release | DECISIONS 2026-11-29 | **Suchit** | Confirmed |
 | 15 | **Go-ahead to release** | Not given | — | **Suchit** | §4 release day |
 
@@ -58,7 +58,7 @@ evidence; the open rows are Suchit's own decisions and publishing steps.**
    reviewers, and the gate silently disappears. Before the first tag, open the environment and
    confirm it shows the required reviewer; treat the rehearsal as passing only if it *paused* for
    your approval.
-2. **PyPI Trusted Publishers.** On pypi.org, create the projects `svalinn` and `svalinn-probe`
+2. **PyPI Trusted Publishers.** On pypi.org, create the projects `svalinn-scan` and `svalinn-probe`
    (a "pending publisher" works before the first upload) with: owner `suchitchopade3110-arch`,
    repository `Savlinn`, workflow `release.yml`, environment `release`. Repeat on test.pypi.org.
    No API token is created anywhere.

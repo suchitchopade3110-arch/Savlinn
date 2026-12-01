@@ -87,7 +87,7 @@ Deterministic assertions and tool-call checks are not unique to Svalinn: promptf
 Not available yet. This is the target interface:
 
 ```bash
-pipx install svalinn
+pipx install svalinn-scan
 svalinn scan .                      # static scan in a hardened Docker container (works from a source checkout)
 svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app (M2)
 svalinn report --evidence evidence.json --register register.yaml --out out/   # merge evidence, render outputs
