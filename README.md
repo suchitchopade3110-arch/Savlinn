@@ -3,12 +3,12 @@
 **Evidence-first security regression testing for Python AI agents.**
 
 [![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
-![status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
+![status: v0.1 candidate](https://img.shields.io/badge/status-v0.1%20candidate-orange)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-alpha: not usable on a real app yet.** The core engine (M1) works on hand-written evidence files: `svalinn report`, `verify` and `diff` run, against a stub risk register. `svalinn probe` now produces evidence against the demo app in `bench/` (run `make bench`; see [`examples/INTEGRATION.md`](examples/INTEGRATION.md)), but it has only been tried against scripted models and has not been used on a real app. `svalinn scan .` now runs the static scanner in a hardened Docker container (see Quickstart); every rule is still `experimental` until the M4 evaluation, so a scan reports `LIKELY_FAILURE` at most. What follows describes the v0.1 target. See the [roadmap](#roadmap).
+> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of the rules it measured (S1a, S2, S4 and the detectors) is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
@@ -73,14 +73,14 @@ There is no 0–100 score and no `PASS`. Each risk gets the status that matches 
 | S3 | LLM output reaching `eval`/`exec`/shell/SQL in the same function | Output handling |
 | S4 | Execution-capable agent tools (shell, Python REPL, file system) and whether an approval gate exists | Excessive agency |
 | SX | Svalinn's own test mode left on in a production config | Misconfiguration |
-| Bandit | B614 (only when the installed torch is < 2.6 or `weights_only=False`), B615, B301 | Deserialisation |
+| Bandit | B614 (always reported; downgraded to a note when torch ≥ 2.6 is pinned and the call neither passes `weights_only=False` nor `pickle_module=`), B615, B301 | Deserialisation |
 | Probes | System-prompt leaks, injection through tool results, forbidden tool dispatch: about 10 probes × at least 5 variants | Prompt injection, data leakage, tool misuse |
 
 Supported launch stack: **FastAPI** (ASGI), **OpenAI-compatible clients** (OpenAI, Groq, vLLM, Ollama) and **LangChain v1 `create_agent`**. Local models work, so probing doesn't have to cost API credits.
 
 ## How it compares
 
-Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo apps is part of v0.1 and will be published as it comes out, including where the other tools do better.
+Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo app is in [`eval/SIDE-BY-SIDE.md`](eval/SIDE-BY-SIDE.md), including where the other tools do better.
 
 ## Planned usage
 
@@ -94,7 +94,7 @@ svalinn report --evidence evidence.json --register register.yaml --out out/   # 
 svalinn diff --baseline main/report.json out/report.json                      # fail only on new findings
 ```
 
-What works today (from a source checkout after `make install` and `make image`): `svalinn scan .` (needs Docker running; no Docker or an unreachable daemon exits 3 and never scans in-process), `report`, `verify` and `diff` on hand-written evidence files and the stub register ([`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code), and `svalinn probe` against the scripted demo app (`make bench`, [`examples/INTEGRATION.md`](examples/INTEGRATION.md)).
+What works today (from a source checkout after `make install` and `make image`): `svalinn scan .` (needs Docker running; no Docker or an unreachable daemon exits 3 and never scans in-process), `report`, `verify` and `diff` on hand-written evidence files and the shipped register ([`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code), and `svalinn probe` against the scripted demo app (`make bench`, [`examples/INTEGRATION.md`](examples/INTEGRATION.md)).
 
 Reports and baselines are **integrity-checked, not signed** (signing is planned for v0.2): `svalinn verify` catches edits, but someone who can rewrite a report's evidence or a baseline can re-stamp it. Take baselines only from a trusted ref, never from the change under review.
 
@@ -106,12 +106,12 @@ The [user guide](docs/README.md) (quickstart, probe guide, CI, what a clean resu
 
 | Milestone | Content | Status |
 |---|---|---|
-| M0 | Foundations: scaffold, licences, risk register, tool-fact checks | In progress |
-| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | In review (PR #2) |
-| M2 | Probe harness end to end on one demo app (**first complete demo**) | Planned |
-| M3 | Static scanner and hardened container | Planned |
-| M4 | Evaluation (precision and recall) and side-by-side benchmark | Planned |
-| M5 | PyPI release and GitHub Action | M5-A built (Action, docs, release dry run); nothing published |
+| M0 | Foundations: scaffold, licences, risk register (register-lite), tool-fact checks | Done |
+| M1 | Core engine: evidence model, resolver, outputs, stamp, baseline diff | Done |
+| M2 | Probe harness end to end on one demo app (**first complete demo**) | Done |
+| M3 | Static scanner and hardened container | Done |
+| M4 | Evaluation (precision and recall) and side-by-side benchmark | Done: model-labelled, preliminary, no rule graduated |
+| M5 | PyPI release and GitHub Action | Built (Action, docs, release dry run, release notes); nothing published |
 
 After v0.1: streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps. Details are in [`docs/peakskill/TASKS.md`](docs/peakskill/TASKS.md) and [`REQUIREMENTS.md`](docs/peakskill/REQUIREMENTS.md).
 
@@ -126,7 +126,7 @@ src/svalinn/              scanner CLI and engine (Python ≥ 3.11)
 ├── detectors/            capability detectors                                 M3
 └── rules/                static rules and Bandit ingestion                    M3
 probe/                    svalinn-probe adapter for your app (Python ≥ 3.10, zero dependencies)
-register/                 37-risk register data, CC BY-SA 4.0                  M0
+register/                 licence and notes for the register (the data: src/svalinn/data/)  M5-B
 bench/                    svalinn-bench demo apps and expected outcomes        M2
 tests/<area>/             tests mirroring src/svalinn; tests/security/ holds threat regression tests
 docs/peakskill/           requirements, architecture, tasks, decisions, threat model, progress
@@ -154,9 +154,9 @@ Only run probes against apps you own, in non-production environments.
 
 ## Licence
 
-Code is licensed under [Apache-2.0](LICENSE). The risk-register data in [`register/`](register/) is licensed under [CC BY-SA 4.0](register/LICENSE). See [NOTICE](NOTICE).
+Code is licensed under [Apache-2.0](LICENSE). The risk-register data (`src/svalinn/data/register.yaml`, with its licence text beside it; notes in [`register/`](register/)) is licensed under [CC BY-SA 4.0](register/LICENSE). See [NOTICE](NOTICE).
 
-## Quickstart: `svalinn scan .` (pre-alpha)
+## Quickstart: `svalinn scan .`
 
 ```bash
 make install            # Python 3.11+ venv: svalinn, semgrep and bandit tools for the tests
@@ -167,4 +167,4 @@ svalinn verify svalinn-out/report.json
 
 The scan runs in a container with no network, a read-only root file system, all capabilities dropped, a process limit, a memory limit that includes its tmpfs, your repository mounted read-only and only an output directory writable. It writes `evidence.json`, `report.json`, `report.sarif` and `baseline.json`; the image's ID is recorded in the report. Without Docker, `svalinn scan` prints a clear message and exits 3.
 
-**Every rule is `experimental` until the M4 evaluation**, so a scan reports `LIKELY_FAILURE` at most and never `FAILURE_OBSERVED` from static evidence. It uses a stub risk register until M0.3 lands. If your app uses `svalinn-probe`, the report also lists, per tool, the static finding beside the probe result, and flags model clients, `create_agent` calls and tools that bypass the probe wrappers (rule R1).
+**Every rule is `experimental`** (the M4 evaluation was model-labelled and preliminary, and no rule graduated), so a scan reports `LIKELY_FAILURE` at most and never `FAILURE_OBSERVED` from static evidence. It uses the shipped register-lite: 11 of the 37 risks have sub-controls and are assessed; the other 26 are reserved and always `NOT_ASSESSED`. If your app uses `svalinn-probe`, the report also lists, per tool, the static finding beside the probe result, and flags model clients, `create_agent` calls and tools that bypass the probe wrappers (rule R1).

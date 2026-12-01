@@ -39,6 +39,7 @@ from svalinn.core.evidence import (
     RiskId,
     RuleId,
     Severity,
+    SkippedFiles,
     Status,
     SubcontrolId,
     describe_validation_error,
@@ -204,6 +205,8 @@ class Report(_Frozen):
     summary: Summary
     gate: Gate
     incomplete: tuple[IncompleteMarker, ...]
+    #: Files skipped on purpose because no rule could read them as found (M5-B); never silent.
+    skipped_files: tuple[SkippedFiles, ...] = ()
     evidence: tuple[Evidence, ...]
     stamp: Stamp
 
@@ -233,6 +236,28 @@ def generated_at(env: Mapping[str, str] | None = None) -> str:
     else:
         moment = datetime.now(tz=UTC)
     return moment.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _merge_skipped(files: Sequence[EvidenceFile]) -> list[SkippedFiles]:
+    """One group per category. Identical groups (the same evidence file given twice) count once;
+    different groups add up their counts; the listed paths are the union (at most 1000)."""
+    distinct: dict[str, SkippedFiles] = {}
+    for f in files:
+        for group in f.skipped:
+            distinct[digest(group.model_dump(mode="json"))] = group
+    paths: dict[str, set[str]] = {}
+    counts: dict[str, int] = {}
+    for group in distinct.values():
+        paths.setdefault(group.category, set()).update(group.paths)
+        counts[group.category] = counts.get(group.category, 0) + group.count
+    return [
+        SkippedFiles(
+            category=category,
+            count=counts[category],
+            paths=tuple(sorted(paths[category]))[:1000],
+        )
+        for category in sorted(paths)
+    ]
 
 
 def _merge(files: Sequence[EvidenceFile]) -> tuple[list[Evidence], list[IncompleteMarker]]:
@@ -494,6 +519,7 @@ def build_report(
         ),
         "gate": _gate_section(decision, _baseline_ref(baseline, findings)).model_dump(mode="json"),
         "incomplete": [m.model_dump(mode="json") for m in live_markers],
+        "skipped_files": [g.model_dump(mode="json") for g in _merge_skipped(files)],
         "evidence": [r.to_json_dict() for r in records],
     }
     body["stamp"] = _stamp.stamp_for(body)

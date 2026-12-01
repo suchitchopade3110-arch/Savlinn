@@ -41,9 +41,11 @@ svalinn scan examples/quickstart-app --commit "$(git rev-parse HEAD)" --out sval
   read-only. It writes `evidence.json`, `report.json`, `report.sarif` and `baseline.json` into
   `--out`.
 * The finding is `LIKELY_FAILURE`, not `FAILURE_OBSERVED`: every static rule is `experimental`
-  until the M4 evaluation, and experimental rules never fail the gate. See
+  (none has graduated), and experimental rules never fail the gate. See
   [what a clean result means](clean-result.md).
-* The risk register is still a stub (rows are titled "Risk R03"), until the real one lands.
+* The risk register is "register-lite": 11 risks have sub-controls and titles written for Svalinn;
+  the other 26 are reserved and always `NOT_ASSESSED`. `svalinn register validate` checks it
+  (exit 0 valid, 1 not).
 
 Check that the report was not edited, and compare it with a baseline:
 
@@ -61,12 +63,11 @@ Exit codes are the same everywhere: **0** nothing failed, **1** the gate failed,
 usage, **3** `INCOMPLETE`: something could not be completed, so nothing counts as a pass.
 
 ```bash
-svalinn register validate   # exit 3
-# > not implemented yet
+svalinn register validate   # exit 0
+# > valid.
 ```
 
-Commands that are not built yet exit 3 and never 0, so a CI job wired up early cannot pass by
-accident.
+A command that cannot finish exits 3 and never 0, so a CI job cannot pass by accident.
 
 ## 3. Run a first probe
 

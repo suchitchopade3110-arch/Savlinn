@@ -45,7 +45,7 @@ plugin loaders, every path parsed). It is never "verified absent".
 * Your app is secure. It means these checks, on this commit, found nothing they can see.
 * A real model behaves as the scripted bench model does. Probes against a real model depend on the
   model and its temperature.
-* Static rules are right. Until the M4 evaluation every rule is `experimental`; a finding is a
+* Static rules are right. Every static rule is `experimental` (the M4 evaluation was model-labelled and preliminary); a finding is a
   lead to read, with its `file:line`.
 
 See [limits](limits.md) for the known blind spots and [not a certification](not-a-certification.md).

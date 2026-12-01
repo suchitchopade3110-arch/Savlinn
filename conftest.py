@@ -24,6 +24,22 @@ from unittest import mock
 
 import pytest
 
+#: The runner variables ``svalinn probe`` reads (``svalinn.core.ci_guard``). CI runs the suite on a
+#: pull request event; no test may depend on that: the guard's own tests set them explicitly.
+RUNNER_EVENT_VARIABLES = (
+    "GITHUB_ACTIONS",
+    "GITHUB_EVENT_NAME",
+    "GITHUB_BASE_REF",
+    "GITHUB_HEAD_REF",
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_runner_event(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in RUNNER_EVENT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
 SECURITY_DIR = Path(__file__).resolve().parent / "tests" / "security"
 _STAYED_GREEN: list[str] = []
 _WENT_RED: list[str] = []

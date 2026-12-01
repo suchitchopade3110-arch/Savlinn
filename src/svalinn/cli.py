@@ -24,9 +24,9 @@ if TYPE_CHECKING:
     from svalinn.core.evidence import EvidenceFile
     from svalinn.core.register import Register
 
-#: The stub risk register shipped in the package (a byte-for-byte copy of the test fixture,
-#: checked by tests) until M0.3 delivers the real one.
-STUB_REGISTER = Path(__file__).resolve().parent / "data" / "stub-register.yaml"
+#: The risk register shipped in the package: register-lite (M5-B), written for Svalinn. Eleven
+#: risks have sub-controls; the other 26 are reserved and reported NOT_ASSESSED.
+BUNDLED_REGISTER = Path(__file__).resolve().parent / "data" / "register.yaml"
 
 app = typer.Typer(
     name="svalinn",
@@ -36,14 +36,6 @@ app = typer.Typer(
 )
 register_app = typer.Typer(help="Work with the 37-risk register.", no_args_is_help=True)
 app.add_typer(register_app, name="register")
-
-
-def _not_built(command: str, milestone: str) -> NoReturn:
-    typer.echo(
-        f"svalinn {command}: not implemented yet (planned in {milestone}). Exiting INCOMPLETE.",
-        err=True,
-    )
-    raise typer.Exit(code=ExitCode.INCOMPLETE)
 
 
 def _version_callback(value: bool) -> None:
@@ -86,7 +78,10 @@ def scan(
         ),
     ] = None,
     register: Annotated[
-        Path | None, typer.Option("--register", help="Risk register YAML (default: the stub).")
+        Path | None,
+        typer.Option(
+            "--register", help="Risk register YAML (default: the one shipped with Svalinn)."
+        ),
     ] = None,
     config: Annotated[
         Path | None, typer.Option("--config", help="svalinn.yaml (N/A claims).")
@@ -122,15 +117,13 @@ def scan(
         commit_sha = _commit_option(commit)
         _check_out_dir(out)
         try:
-            reg = load_register(register if register is not None else STUB_REGISTER)
+            reg = load_register(register if register is not None else BUNDLED_REGISTER)
             cfg = load_config(config) if config is not None else None
             base = _load_baseline(baseline) if baseline is not None else None
         finally:
             _clear_previous_outputs(out)
             if out.is_dir():
                 (out / "evidence.json").unlink(missing_ok=True)
-        if register is None:
-            err("svalinn scan: note: using the stub risk register (the real one lands with M0.3).")
         outcome = container.scan_in_container(path, image=image, commit=commit_sha)
         out.mkdir(parents=True, exist_ok=True)
         files = [outcome.evidence] if outcome.evidence is not None else []
@@ -210,6 +203,7 @@ def probe(
         import asyncio
         import os
 
+        from svalinn.core import ci_guard
         from svalinn.core.errors import UsageError
         from svalinn.core.failclosed import err
         from svalinn.prober import terminal as prober_terminal
@@ -217,6 +211,8 @@ def probe(
         from svalinn.prober.run import recompute as recompute_run
         from svalinn.prober.target import load_target
 
+        # T17: first thing, before any path, target or token is read (same rule as the Action).
+        ci_guard.ensure_probe_allowed(os.environ)
         _check_out_dir(out)
         out.mkdir(parents=True, exist_ok=True)
         # A failed or INCOMPLETE run must never leave an earlier evidence file looking current.
@@ -399,10 +395,13 @@ def report(
             help="Evidence file (svalinn.evidence-file/v1). Repeat the option for several files.",
         ),
     ],
-    register: Annotated[Path, typer.Option("--register", help="Risk register YAML.")],
     out: Annotated[
         Path, typer.Option("--out", help="Directory for report.json, .sarif, baseline.")
     ],
+    register: Annotated[
+        Path | None,
+        typer.Option("--register", help="Risk register YAML (default: the one shipped)."),
+    ] = None,
     config: Annotated[
         Path | None, typer.Option("--config", help="svalinn.yaml (N/A claims).")
     ] = None,
@@ -447,7 +446,7 @@ def report(
         # own previous outputs whatever happened, so no stale file survives (S8, N2).
         try:
             files = [load_evidence_file(p) for p in evidence]
-            reg = load_register(register)
+            reg = load_register(register if register is not None else BUNDLED_REGISTER)
             cfg = load_config(config) if config is not None else None
             base = _load_baseline(baseline) if baseline is not None else None
         finally:
@@ -584,9 +583,34 @@ def verify(
 
 
 @register_app.command("validate")
-def register_validate() -> None:
-    """Validate the risk register YAML."""
-    _not_built("register validate", "M0.3")
+def register_validate(
+    path: Annotated[
+        Path | None, typer.Argument(help="Register YAML (default: the one shipped with Svalinn).")
+    ] = None,
+) -> None:
+    """Validate a risk register file. Exit 0: valid. Exit 1: not valid (the message says why)."""
+
+    def body() -> ExitCode:
+        from svalinn.core.errors import IncompleteError
+        from svalinn.core.failclosed import err
+        from svalinn.core.register import load_register
+
+        target = path if path is not None else BUNDLED_REGISTER
+        try:
+            reg = load_register(target)
+        except IncompleteError as exc:
+            err(f"svalinn register validate: {exc}")
+            err("svalinn register validate: NOT valid (exit 1).")
+            return ExitCode.GATE_FAILED
+        assessed = sum(1 for r in reg.risks if r.assessable)
+        sys.stdout.write(
+            f"svalinn register validate: valid. {len(reg.risks)} risks, {assessed} with "
+            f"sub-controls (assessable in this version), {len(reg.risks) - assessed} reserved "
+            f"(NOT_ASSESSED).\nDigest: {reg.digest}\n"
+        )
+        return ExitCode.OK
+
+    _finish("register validate", body)
 
 
 def main() -> None:

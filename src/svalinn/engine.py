@@ -21,14 +21,17 @@ import re
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import TypeAdapter
+
 from svalinn import __version__
 from svalinn.core.errors import IncompleteError, UsageError
-from svalinn.core.evidence import EvidenceFile
+from svalinn.core.evidence import EvidenceFile, RepoPath
 from svalinn.detectors.capabilities import CapabilityResult, detect
 from svalinn.parsers import (
     ParseLimit,
@@ -58,6 +61,12 @@ from svalinn.rules.corpus import (
 from svalinn.rules.lockfiles import find_torch_versions, torch_at_least_2_6
 from svalinn.rules.maturity import load_maturity, maturity_of
 from svalinn.rules.pack import rule_pack_digest
+from svalinn.rules.relevance import (
+    SkipCategory,
+    config_text_matters,
+    is_config_data,
+    stream_matters,
+)
 from svalinn.rules.tools import PINNED, ToolFailure
 from svalinn.walker.gitinfo import head_commit
 from svalinn.walker.walk import (
@@ -70,12 +79,14 @@ from svalinn.walker.walk import (
     escape,
     is_scannable,
     read_file,
+    stream_file,
     walk,
 )
 
 TS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 LOCK_NAMES = ("uv.lock", "poetry.lock", "pipfile.lock")
 TOOL_NAME = "svalinn-static"
+SKIPPED_PATHS = 1000  # paths listed per skip category in the evidence (the count is exact)
 
 
 @dataclass
@@ -115,6 +126,28 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8-sig", errors="replace")
 
 
+_PATH = TypeAdapter(RepoPath)
+
+
+def _listable(paths: list[str]) -> list[str]:
+    """The first ``SKIPPED_PATHS`` skipped paths the evidence model can carry. A name it cannot
+    represent (not UTF-8, a backslash) is still counted but not listed: it must not fail the scan."""
+    out: list[str] = []
+    for path in sorted(paths):
+        try:
+            out.append(_PATH.validate_python(path))
+        except ValueError:
+            continue
+        if len(out) >= SKIPPED_PATHS:
+            break
+    return out
+
+
+def _skip(corpus: Corpus, category: SkipCategory, path: str) -> None:
+    """Record a file skipped because no rule can read it as it is (listed in the evidence)."""
+    corpus.skipped.setdefault(category.value, []).append(path)
+
+
 @dataclass(frozen=True)
 class Budgets:
     """Total budgets that bound memory and time however many files a repository has."""
@@ -124,6 +157,10 @@ class Budgets:
     #: Raw notebook JSON held in memory in total (only the code cells count against the Python
     #: budget; this bounds the rest so many large notebooks can't exhaust memory)
     max_notebook_bytes: int = 48 * 1024 * 1024
+    #: A data file over the per-file cap is searched for rule key words in pieces (never held
+    #: whole): at most this much per file and in total. Past either, the file stays INCOMPLETE.
+    max_peek_file_bytes: int = 256 * 1024 * 1024
+    max_peek_total_bytes: int = 1024 * 1024 * 1024
     deadline_s: float = 1800.0
 
 
@@ -221,10 +258,13 @@ def _build_corpus(
         elif suffix in CONFIG_SUFFIXES:
             structured_bytes += len(data)
             if structured_bytes > budgets.max_structured_bytes:
-                over(
-                    "structured",
-                    f"more than {budgets.max_structured_bytes} bytes of configuration files: the rest was not parsed",
-                )
+                if is_config_data(entry.name) and not config_text_matters(data, suffix):
+                    _skip(corpus, SkipCategory.CONFIG_NOT_PARSED, entry.path)
+                else:
+                    over(
+                        "structured",
+                        f"more than {budgets.max_structured_bytes} bytes of configuration files: the rest was not parsed",
+                    )
                 continue
         try:
             if is_python:
@@ -309,6 +349,52 @@ def _build_corpus(
     return corpus
 
 
+def _peek_config_data(root: str, entry: FileEntry, budgets: Budgets, used: int) -> tuple[str, int]:
+    """Search a data file that is over the per-file cap, in pieces, for anything a rule that reads
+    configuration could act on. Returns ``("clean" | "keyword" | "unsearched", bytes read)``."""
+    left = min(budgets.max_peek_file_bytes, budgets.max_peek_total_bytes - used)
+    read = 0
+
+    def pieces() -> Iterator[bytes]:
+        nonlocal read
+        for chunk in stream_file(root, entry, max_bytes=max(left, 0)):
+            read += len(chunk)
+            yield chunk
+
+    try:
+        found = stream_matters(pieces(), entry.suffix)
+    except ReadError:
+        return "unsearched", read
+    return ("keyword" if found else "clean"), read
+
+
+def _walker_markers(
+    root: str, walked: WalkResult, corpus: Corpus, markers: list[_Marker], budgets: Budgets
+) -> None:
+    """Turn the walker's INCOMPLETE entries into markers. The one exception: a JSON/YAML/TOML
+    data file over the per-file size cap that no rule can act on (it holds no key word any rule
+    that reads configuration needs) is skipped and listed instead. Source, notebooks, lock files,
+    requirements and ``pyproject.toml`` over the cap stay INCOMPLETE."""
+    entries = {e.path: e for e in walked.unread}
+    peeked = 0
+    for item in walked.incomplete:
+        reason = "CAP_EXCEEDED" if item.reason.startswith("cap_") else "OTHER"
+        detail = f"{escape(item.path)}: {item.detail}"
+        entry = entries.get(item.path) if item.reason == "cap_file_bytes" else None
+        if entry is not None and is_config_data(entry.name):
+            verdict, read = _peek_config_data(root, entry, budgets, peeked)
+            peeked += read
+            if verdict == "clean":
+                _skip(corpus, SkipCategory.OVERSIZE_DATA, item.path)
+                continue
+            detail += (
+                "; it holds a keyword a rule reads"
+                if verdict == "keyword"
+                else "; it could not be searched in full"
+            )
+        markers.append(_Marker("svalinn-walker", reason, detail[:300]))
+
+
 def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_Marker]) -> None:
     what = escape(entry.path)
     try:
@@ -325,15 +411,18 @@ def _parse_config(corpus: Corpus, entry: FileEntry, data: bytes, markers: list[_
                     raise
                 parsed = load_json(data, what=what, jsonc=True)  # editor-style comments
     except ParseLimit as exc:
-        text = corpus.texts[entry.path].text.lower()
-        looks_relevant = (
-            "mcp" in text or '"command"' in text or "command:" in text or "servers" in text
-        )
-        if exc.reason.startswith("cap_") or looks_relevant or "mcp" in entry.path.lower():
+        # Only S1 reads a parsed document, and only below an MCP key; SX reads the text, which
+        # is already in the corpus. A file that holds no such keyword has nothing to lose: it is
+        # skipped and listed (rules/relevance.py). One that might hold one stays INCOMPLETE.
+        if config_text_matters(data, entry.suffix):
             markers.append(
                 _Marker("svalinn-parsers", "CAP_EXCEEDED" if exc.reason.startswith("cap_") else "OTHER",
                         f"{escape(entry.path)}: {exc.detail}"[:300])
             )  # fmt: skip
+        elif is_config_data(entry.name):
+            _skip(corpus, SkipCategory.CONFIG_NOT_PARSED, entry.path)
+        # else a lock file or pyproject.toml: the torch filter reads those itself and reports
+        # its own failure (find_torch_versions), so nothing is skipped or hidden here
         return
     corpus.configs[entry.path] = Config(entry.path, parsed, corpus.texts[entry.path].lines)
 
@@ -486,16 +575,12 @@ def scan(
     if sha is None:
         raise UsageError("cannot tell which commit this is; pass --commit <40-hex>")
     markers: list[_Marker] = []
-    for item in walked.incomplete:
-        reason = "CAP_EXCEEDED" if item.reason.startswith("cap_") else "OTHER"
-        markers.append(
-            _Marker("svalinn-walker", reason, f"{escape(item.path)}: {item.detail}"[:300])
-        )
     if not walked.files:
         markers.append(
             _Marker("svalinn-walker", "OTHER", "nothing to scan: no scannable file was found")
         )
     corpus = _build_corpus(root_s, walked, markers, budgets, started)
+    _walker_markers(root_s, walked, corpus, markers, budgets)
     for path in corpus.long_lines:
         markers.append(
             _Marker("svalinn-parsers", "CAP_EXCEEDED",
@@ -590,6 +675,10 @@ def scan(
             {"reason": m.reason, "tool": m.tool, "detail": m.detail}
             for m in sorted(markers, key=lambda m: (m.tool, m.detail))
         ],
+        "skipped": [
+            {"category": category, "count": len(paths), "paths": _listable(paths)}
+            for category, paths in sorted(corpus.skipped.items())
+        ],
     }
     try:
         evidence = EvidenceFile.model_validate(file_dict)
@@ -602,6 +691,7 @@ def scan(
         "skipped": len(walked.skipped),
         "findings": len(findings),
         "markers": len(markers),
+        "skipped_irrelevant": sum(len(p) for p in corpus.skipped.values()),
         "symlinks": walked.skipped_count("symlink"),
         "archives": walked.skipped_count("archive"),
         "python_bytes": corpus.budget_use.get("python_bytes", 0),

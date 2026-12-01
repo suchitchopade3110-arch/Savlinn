@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from svalinn_bench.stack import TOKEN, BenchStack
+from svalinn_bench.stack import RUNNER_EVENT_VARIABLES, TOKEN, BenchStack
 
 BENCH = Path(__file__).resolve().parents[1]
 
@@ -23,7 +23,11 @@ def main() -> int:
         tempfile.TemporaryDirectory(prefix="svalinn-first-") as tmp,
         BenchStack("vulnerable", app_port=18080, mock_port=18081),
     ):
-        env = {k: v for k, v in os.environ.items() if k not in ("HTTP_PROXY", "HTTPS_PROXY")}
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("HTTP_PROXY", "HTTPS_PROXY", *RUNNER_EVENT_VARIABLES)
+        }
         env["SVALINN_RUN_TOKEN"] = TOKEN
         done = subprocess.run(
             [

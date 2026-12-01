@@ -15,6 +15,7 @@ from rich.text import Text
 
 from svalinn.core import escape as _escape
 from svalinn.core import redact as _redact
+from svalinn.core import skipped
 from svalinn.core.evidence import Status
 from svalinn.core.gate import GateResult
 from svalinn.core.report import Report, Row
@@ -102,6 +103,19 @@ def render(report: Report, *, show_all: bool = False, width: int = 120, color: b
                 cell(where),
             )
         console.print(tools)
+    for group in report.skipped_files:
+        listed = len(group.paths)
+        where = (
+            "all listed in report.json"
+            if listed == group.count
+            else f"the first {listed} are listed in report.json"
+        )
+        console.print(
+            cell(
+                f"Skipped, no rule can read it: {group.count} file(s), category {group.category} "
+                f"({where}): {skipped.describe(group.category)}."
+            )
+        )
     gate_style = {"ok": "green", "failed": "bold red", "incomplete": "bold magenta"}
     console.print(Text(f"Gate: {report.gate.result.value}", style=gate_style[report.gate.result]))
     for reason in report.gate.reasons:

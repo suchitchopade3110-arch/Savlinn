@@ -1,11 +1,12 @@
 # svalinn-bench dependencies (pinned). Never runtime dependencies of svalinn or svalinn-probe.
-# LangChain / OpenAI versions are the ones M0.4 verified (docs/peakskill/facts/M0.4-results.md).
+# LangChain / OpenAI versions: M0.4 verified 1.4.7 / 3.42.0 (docs/peakskill/facts/M0.4-results.md);
+# Dependabot #11 moved them to the pins below (M5-B re-ran `make bench` on them).
 # Install with:  pip install -r bench/requirements.txt -e ./probe -e .
-fastapi==0.162.0
+fastapi==0.162.5
 uvicorn==0.54.0
-langchain==1.4.7
-langchain-core==1.7.3
-langgraph==1.2.19
-langchain-openai==1.7.3
-openai==3.42.0
+langchain==1.5.0
+langchain-core==1.8.0
+langgraph==1.2.20
+langchain-openai==1.7.4
+openai==3.49.0
 httpx==0.28.1

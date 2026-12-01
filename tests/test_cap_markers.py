@@ -43,7 +43,7 @@ def test_engine_budgets_name_their_value(tmp_path: Path) -> None:
     )  # fmt: skip
     assert any("100" in d for d in caps(py))
     cfg = scan_files(
-        tmp_path / "b", {"a.yaml": "a: 1\n" * 20, "b.yaml": "b: 1\n" * 20},
+        tmp_path / "b", {"a.yaml": "servers: 1\n" + "a: 1\n" * 20, "b.yaml": "servers: 1\n" + "b: 1\n" * 20},
         budgets=Budgets(max_structured_bytes=50),
     )  # fmt: skip
     assert any("50" in d for d in caps(cfg))

@@ -11,6 +11,7 @@ import re
 
 from svalinn.core import escape as _escape
 from svalinn.core import redact as _redact
+from svalinn.core import skipped
 from svalinn.core.evidence import Status
 from svalinn.core.report import Report
 
@@ -71,6 +72,11 @@ def render(report: Report) -> str:
                 f"| {_md(risk_id)} | {_md(link.tool)} | {_md(link.static.label)} | "
                 f"{_md(link.probe.label)} |"
             )
+    if report.skipped_files:
+        lines += ["", "Skipped files (no rule can read them as found):", ""]
+        for group in report.skipped_files:
+            what = _md(skipped.describe(group.category))
+            lines.append(f"- {group.count} file(s), `{_md(group.category)}`: {what}")
     lines += ["", f"Stamp: `{report.stamp.digest}` (unsigned)", ""]
     out = "\n".join(lines)
     backstop(out)

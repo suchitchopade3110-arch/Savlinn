@@ -47,7 +47,6 @@ def problems(path: Path, package: str) -> list[str]:
 
 GOOD_WHEEL = {
     "svalinn/__init__.py": "",
-    "svalinn/data/stub-register.yaml": "schema: x\n",
     "svalinn-1.dist-info/licenses/LICENSE": "Apache",
     "svalinn-1.dist-info/licenses/NOTICE": "notice",
 }
@@ -247,3 +246,26 @@ def test_the_real_sdist_configuration_is_an_allow_list() -> None:
         ]["sdist"]
         assert "include" in sdist_cfg, where
         assert "exclude" not in sdist_cfg, where
+
+
+@pytest.mark.control("release_dryrun.artifact_problems", disabled=lambda *a, **k: [])
+def test_a_wheel_that_still_ships_the_retired_stub_register_is_reported(tmp_path: Path) -> None:
+    files = {
+        **GOOD_WHEEL,
+        "svalinn/data/stub-register.yaml": "schema: x\n",
+        "svalinn/data/register-LICENSE": CC,
+    }
+    found = problems(wheel(tmp_path, "svalinn-1-py3-none-any.whl", files), "svalinn")
+    assert any("retired stub register" in p for p in found), found
+
+
+def test_the_shipped_register_travels_with_its_licence(tmp_path: Path) -> None:
+    files = {
+        **GOOD_WHEEL,
+        "svalinn/data/register.yaml": "schema: x\n",
+        "svalinn/data/register-LICENSE": CC,
+    }
+    assert problems(wheel(tmp_path, "svalinn-1-py3-none-any.whl", files), "svalinn") == []
+    without = {k: v for k, v in files.items() if not k.endswith("register-LICENSE")}
+    found = problems(wheel(tmp_path, "svalinn-2-py3-none-any.whl", without), "svalinn")
+    assert any("without its CC BY-SA" in p for p in found), found

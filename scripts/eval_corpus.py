@@ -41,6 +41,11 @@ RESOLVER_HASH = "eb7855adb7d7ced5af900524b6043b4f09c8d1ed812ca826ca10361bac079ce
 #: The only engine file the evaluation may change after the freeze (Phase 3: a data change).
 ENGINE_MAY_CHANGE = {"src/svalinn/rules/maturity.yaml"}
 ENGINE_PATHS = ("src", "probe/src", "docker")
+#: The M4 evaluation is finished and merged (PR #12). This is the merge commit that lifted the
+#: engine freeze; from it on, engine changes are allowed (M5-B) and ``--check`` no longer fails on
+#: them. The held-out data (snapshot, manifest, pre-registration, scans) stays frozen; the frozen
+#: engine commit stays an ancestor of HEAD so the recorded scans remain reproducible.
+FREEZE_LIFTED_AT = "c4afeafa9ec1f57cac83d2281b6cd2ad823a6d20"
 PREREG = EVAL / "PREREGISTRATION.md"
 #: Pools are processed in this order; a repository joins only the first pool that accepts it.
 POOL_ORDER = ("S2", "S4", "S1a", "G")
@@ -442,6 +447,39 @@ def engine_diff() -> list[str]:
     return sorted(set(done.stdout.split()) - ENGINE_MAY_CHANGE)
 
 
+#: What M5-B promised not to change: rule and detector logic and data (goal item 1, "Rules. Rule
+#: logic is unchanged"). The digest of the whole pack cannot say so any more (it also covers the
+#: walker, parsers and engine, which M5-B changes on purpose).
+RULE_LOGIC_PATHS = (
+    "src/svalinn/rules/python_rules.py", "src/svalinn/rules/config_rules.py",
+    "src/svalinn/rules/r1_coverage.py", "src/svalinn/rules/bandit_runner.py",
+    "src/svalinn/rules/lockfiles.py", "src/svalinn/rules/suppress.py",
+    "src/svalinn/rules/common.py", "src/svalinn/rules/maturity.py",
+    "src/svalinn/rules/maturity.yaml", "src/svalinn/rules/semgrep",
+    "src/svalinn/rules/bandit", "src/svalinn/detectors",
+)  # fmt: skip
+
+
+def rule_logic_diff() -> list[str]:
+    """Rule and detector files that differ from the frozen M4 engine commit (working tree
+    included). ``maturity.yaml`` is the one file Phase 3 could change; it did not."""
+    done = subprocess.run(
+        ["git", "diff", "--name-only", ENGINE_COMMIT, "--", *RULE_LOGIC_PATHS],
+        cwd=ROOT, capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    if done.returncode != 0:
+        raise SystemExit(f"git diff against the engine commit failed: {done.stderr.strip()}")
+    return sorted(done.stdout.split())
+
+
+def git_is_ancestor(commit: str) -> bool:
+    done = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", commit, "HEAD"],
+        cwd=ROOT, capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    return done.returncode == 0
+
+
 def current_digest() -> str:
     sys.path.insert(0, str(ROOT / "src"))
     from svalinn.rules.pack import rule_pack_digest
@@ -482,7 +520,12 @@ def cmd_check(online: bool) -> int:
     image_id = manifest.get("engine", {}).get("image_id", "")
     if manifest != build_manifest(snapshot, image_id):
         problems.append("manifest is not what procedure + seed + snapshot give")
-    problems.extend(f"engine file changed since the freeze: {name}" for name in engine_diff())
+    # The engine freeze was lifted by the M4 merge (FREEZE_LIFTED_AT): engine drift is expected
+    # now, but the frozen commit the scans were made with must stay reachable.
+    if not git_is_ancestor(ENGINE_COMMIT):
+        problems.append("the frozen engine commit is not an ancestor of HEAD")
+    if not git_is_ancestor(FREEZE_LIFTED_AT):
+        problems.append("the commit that lifted the engine freeze is not an ancestor of HEAD")
     text = PREREG.read_text(encoding="utf-8")  # parse-ok: our own document
     for needle in (SEED, ENGINE_COMMIT, ENGINE_DIGEST, RESOLVER_HASH):
         if needle not in text:

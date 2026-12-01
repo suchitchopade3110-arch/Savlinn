@@ -52,3 +52,11 @@ def test_the_publishing_steps_name_who_does_them() -> None:
 
 def test_it_says_that_nothing_was_published() -> None:
     assert "Nothing has been published" in TEXT
+
+
+def test_only_the_maintainers_own_rows_are_open() -> None:
+    """M5-B J10: every row is closed (or obsolete by his decision) unless it is his to decide or do."""
+    for row in rows():
+        status, owner = row[2], row[4]
+        if not status.startswith(("**Closed", "**Obsolete")):
+            assert "Suchit" in owner, row

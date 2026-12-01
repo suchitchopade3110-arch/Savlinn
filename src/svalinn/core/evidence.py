@@ -454,6 +454,24 @@ class IncompleteMarker(_Frozen):
         return self
 
 
+class SkippedFiles(_Frozen):
+    """Files that were skipped on purpose because no rule or detector can read them in the state
+    they were found in (M5-B). Never silent: each group names its category, how many files it holds
+    and (up to a cap) which. ``count`` can exceed the number of listed paths."""
+
+    category: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+    count: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
+    paths: Annotated[tuple[RepoPath, ...], Field(max_length=MAX_LIST)] = ()
+
+    _sort = field_validator("paths", mode="before")(_sorted_unique)
+
+    @model_validator(mode="after")
+    def _counted(self) -> Self:
+        if self.count < len(self.paths):
+            raise ValueError("count is smaller than the listed paths")
+        return self
+
+
 class Producer(_Frozen):
     """Optional run metadata of the tool that wrote an evidence file."""
 
@@ -467,6 +485,7 @@ class EvidenceFile(_Frozen):
     producer: Producer | None = None
     records: Annotated[tuple[Evidence, ...], Field(max_length=MAX_RECORDS_PER_FILE)] = ()
     incomplete: Annotated[tuple[IncompleteMarker, ...], Field(max_length=MAX_LIST)] = ()
+    skipped: Annotated[tuple[SkippedFiles, ...], Field(max_length=64)] = ()
 
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
 

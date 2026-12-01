@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: release-dryrun docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: release-dryrun docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-incomplete eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -121,6 +121,12 @@ eval-items:
 
 eval-determinism:
 	$(PY) scripts/eval_scan.py --check
+
+# M5-B (J2, J4): the INCOMPLETE rate of the 90 held-out repositories with the current engine.
+# `scan --label X` needs Docker, `make image` and network (pinned checkouts, in .eval-cache);
+# `report --label X` writes eval/incomplete/X/report.json; this target verifies the recorded runs.
+eval-incomplete:
+	$(PY) scripts/eval_incomplete.py check
 
 # Mutation recall per rule (S3 cross-function separately); needs Docker and the scan checkouts.
 eval-mutation:

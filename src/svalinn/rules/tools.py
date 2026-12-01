@@ -16,7 +16,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-PINNED = {"semgrep": "1.183.0", "bandit": "1.9.4"}
+PINNED = {"semgrep": "1.185.0", "bandit": "1.9.4"}
 MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
 

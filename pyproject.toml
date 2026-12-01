@@ -8,12 +8,12 @@ version = "0.0.0"
 description = "Evidence-first security regression testing for Python AI agents. Deterministic: no generative AI decides anything."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license = "Apache-2.0 AND CC-BY-SA-4.0"
+license-files = ["LICENSE", "NOTICE", "src/svalinn/data/register-LICENSE"]
 authors = [{ name = "Suchit Chopade" }]
 keywords = ["security", "ai", "llm", "agents", "sast", "prompt-injection"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -46,25 +46,32 @@ dev = [
 ]
 
 # Test-only libraries for the svalinn-probe adapter tests (M2-A goal item 5), pinned to the
-# versions M0.4 verified. They are never runtime dependencies of either package.
+# versions M0.4 verified (Dependabot #11 moved the Python 3.11+ ones; see the markers below).
+# They are never runtime dependencies of either package.
+# langchain 1.5 and langchain-core 1.8 dropped Python 3.10 (and langchain-openai 1.7.4 needs the new
+# core); svalinn-probe still supports 3.10, so that interpreter keeps the older trio (the
+# `svalinn-probe + pinned LangChain/OpenAI (py3.10)` CI job).
 probe-tests = [
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.4.7; python_version < '3.11'",
+    "langchain==1.5.0; python_version >= '3.11'",
+    "langchain-core==1.7.3; python_version < '3.11'",
+    "langchain-core==1.8.0; python_version >= '3.11'",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.3; python_version < '3.11'",
+    "langchain-openai==1.7.4; python_version >= '3.11'",
+    "openai==3.49.0",
     "httpx==0.28.1",
 ]
 
 # The bench demo app (bench/, M2.9): pinned, never a runtime dependency of svalinn or svalinn-probe.
 bench = [
-    "fastapi==0.162.0",
+    "fastapi==0.162.5",
     "uvicorn==0.54.0",
-    "langchain==1.4.7",
-    "langchain-core==1.7.3",
-    "langgraph==1.2.19",
-    "langchain-openai==1.7.3",
-    "openai==3.42.0",
+    "langchain==1.5.0",
+    "langchain-core==1.8.0",
+    "langgraph==1.2.20",
+    "langchain-openai==1.7.4",
+    "openai==3.49.0",
     "httpx==0.28.1",
 ]
 
@@ -72,7 +79,7 @@ bench = [
 # installed into a separate virtual environment (`make install-tools` -> .tools/) because
 # Semgrep's pins conflict with the bench app's, and by the M3-B scanner image.
 engine-tools = [
-    "semgrep==1.183.0",
+    "semgrep==1.185.0",
     "bandit==1.9.4",
 ]
 

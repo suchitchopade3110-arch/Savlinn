@@ -1,6 +1,6 @@
 """Semgrep for S3 only (M0.4 F1, goal item 5).
 
-Pinned 1.183.0; ``--metrics=off --disable-version-check --disable-nosem``; local clean-room rule
+Pinned 1.185.0; ``--metrics=off --disable-version-check --disable-nosem``; local clean-room rule
 files only; an integer ``--timeout``; the files are an **explicit list in batches**, never a
 directory (so no ``.semgrepignore``, ``.gitignore`` or built-in ignore can hide a file). A JSON
 ``errors`` entry (Semgrep exits 0 on a Timeout!), a non-zero exit or unparseable output is a

@@ -2,16 +2,16 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M4 done (model-labelled, preliminary; no graduation)**, PR pending. Next builder assignment: **M5-B** (goal to be written).
+- Current milestone: **M5-B in progress** (branch `peakskill/m5b-release-finish`, draft PR; goal `goals/M5B-release-finish.md`). M4 done and merged (PR #12). Steps 1-6 built; the independent design and security reviews found three Highs, all fixed and re-checked; RELEASE.md and the report are done; the PR stays a draft for Suchit. See "M5-B acceptance" at the end of this file.
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
-- M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Partially verified (NOTICE sources pending M0.3/M0.5) · M0.6 done (planning) · M0.3, M0.5 not started
-- M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 Not started (blocked on M0.5).
+- M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
+- M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
 - M2-A progress: M2.1–M2.4 done (C1–C14 Verified; C14 with R1 accepted for M2-A and kept as a v0.1 release blocker).
 - M2-B progress: M2.5–M2.10 done, PR #5 merged 2026-11-04 (D1–D10, D12–D14 Verified; D3 Verified for the controlled mock only; D11 Untested: needs Suchit's Ollama run). M2 complete: first safe demo works (`make bench`).
-- M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector `experimental` until M4.
-- M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **Phase 2 not started: no labels yet (2026-11-10).**
+- M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector is `experimental` (none graduated at M4).
+- M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **M4 closed 2026-11-29 as a model-labelled, preliminary evaluation (PR #12), no rule graduated.**
 - M5-A done: PR #9 merged 2026-11-07 (Verified 9 · Partially verified 3: H4, H7, H12). CLI-side probe refusal deferred to M5-B by Suchit (2026-11-10); the Action already refuses. Nothing published.
-- Next task: merge the M4 model-labels PR; then **M5-B** (INCOMPLETE-rate fix, CLI probe guard, Dependabot #11 incl. Semgrep + bench re-run, register (M0.3) or clean-room fallback (M0.5), NOTICE, final independent and security reviews, Suchit's publishing setup and R1 decision).
+- Next task: Suchit decides (see PROGRESS "Questions for Suchit (M5-B)": R1, the INCOMPLETE rate, register numbering), does his publishing steps (`RELEASE.md` §3) and marks the PR ready. v0.1.1 candidates: S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, a fresh pre-registered evaluation.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
 - Pace: 12–15 h/week → ~22–26 weeks (M0 1.5 · M1 2.5 · M2 6 · M3 4 · M4 3.5 · M5 2 = 19.5, plus 3–6 buffer)
@@ -229,3 +229,21 @@ Single builder: sequential. M4.1 pre-registration can start during M3. Owned pat
 | H11 meta and CI | Verified | local `SVALINN_REQUIRE_TOOLS=1 make check`: 1685 passed, 11 skipped, 1 xfailed; `make meta`: 515 passed (every control red when disabled, none stayed green); `make bench` BENCH OK; CI (`image-test`, `bench-static`, `bench`, `meta`, py3.11–3.13, probe jobs): see the PR checks. No new runtime dependency (`twine`, `build`, `hatchling` are in `release/requirements.lock`; `actionlint` is a checksum-pinned binary) |
 | H12 independent reviews | **Partially verified** | Design and security reviews done by fresh-context agents, each re-checked after the fixes (`4a7ffcf`, `bfe413c`); 1 High, 5 majors, 3 Mediums found and fixed or documented; no open blocker, major, Critical or unaccepted High. The final follow-up commit `3f5a3d3` was tested by the implementer only. PR stays draft: the CLI-guard question and the first real GitHub push run are open |
 
+
+## M5-B acceptance (2026-11-29; evidence in the M5-B PR #14)
+
+Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing check. State per step is committed and pushed so a "continue" resumes here. "Verified (local)" = run in the builder's environment (Docker available, no real LLM); CI results are on the PR.
+
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| J1 | Step 0 met: CI runs, PR #12 merged, freeze lift recorded | Verified | PR #12 merged (`c4afeaf`); repo public (Suchit, DECISIONS 2026-11-29); CI runs on PR #14; DECISIONS "M4 engine freeze lifted" and "mechanics" |
+| J2 | INCOMPLETE: cause breakdown before/after on the 90 held-out repos; rate ≤ 10% (or the reached rate plus causes, handed back); every skip category proven rule-irrelevant by a test; skipped files listed in coverage and report; fail-closed meta-tests still go red | **Partially verified: target NOT met.** 25.6% → 17.8% (23 → 16 of 90), 0 findings changed; the first, unsound version (14.4%) was replaced after the security review; remaining causes recorded and handed back | `make eval-incomplete` (also in CI); `docs/peakskill/facts/M5B-incomplete.md`; `eval/incomplete/final/report.json`; `tests/rules/test_relevance.py` (the loaders as oracle), `tests/security/test_skip_relevance.py` (meta: all go red with the checks removed), `tests/core/test_skip_scope.py`, `tests/core/test_skipped_report.py` |
+| J3 | CLI probe guard: refuses every `pull_request*` event; strict xfail now passes; meta-test red with the guard removed | Verified | `svalinn.core.ci_guard`; `tests/cli/test_probe_guard.py` (13 control cases red with the guard off); `tests/action/test_probe_gating.py::test_cli_refuses_probe_on_pull_request_events` passes with the marker removed; CI found that `make bench` and the test suite run on a pull-request event: fixed in `conftest.py` and the bench scripts |
+| J4 | Dependabot #11 merged, pins in group/image/NOTICE, bench/bench-static/image-test green, held-out diff | Verified (local; CI on the PR) | merge `c2c689b`; `make bench` OK; `make image-test` 126 passed; `make bench-static` OK; `facts/M5B-semgrep-diff.md` (0 findings changed) |
+| J5 | Register-lite (option c) implemented; `svalinn register validate` 0/1; no workbook wording | Verified | `tests/core/test_register_lite.py` (23 tests, 15 broken fixtures exit 1); `svalinn register validate` exit 0 |
+| J6 | NOTICE complete; licence check passes | Verified | `tests/test_notice.py`; `make license-check policy-check` OK |
+| J7 | Release notes: numbers generated from `metrics.json`; every limit present; "model-labelled, not human-verified, preliminary" | Verified | `scripts/release_notes.py`; `tests/release/test_release_notes.py` (13) |
+| J8 | `R1-DECISION.md` written; Suchit's answer recorded in DECISIONS and reflected in notes and SECURITY-REVIEW | **Written; the decision is Suchit's and is pending** | `docs/peakskill/R1-DECISION.md`; `release/inputs.json` (`r1.status: pending`) |
+| J9 | Final independent design and security reviews with re-checks; no open blocker, major, Critical or unaccepted High | **Verified** (reviewers: Opus 5.5 at max effort, fresh sessions; Fable had no credits). Security: 3 Highs found and fixed, re-check: none left; design: 1 blocker and 6 majors found and fixed, re-check done. One pre-existing Medium open (v0.1.1) | SECURITY-REVIEW "M5-B"; PR #14 description |
+| J10 | `RELEASE.md`: every blocker closed or accepted with evidence; only Suchit's rows open | **Verified** (`tests/release/test_release_md.py::test_only_the_maintainers_own_rows_are_open`) | `docs/peakskill/RELEASE.md` §1 |
+| J11 | Everything green incl. CI on the PR | See the PR description (CI on the last commit) | |

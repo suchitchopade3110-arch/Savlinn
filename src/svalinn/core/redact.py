@@ -222,7 +222,7 @@ def redact(text: str, *, high_entropy: bool = True) -> str:
 
 
 #: JSON keys whose string values are repository paths (captured with provider patterns only).
-PATH_KEYS = frozenset({"path", "uri", "unparsed_relevant_paths"})
+PATH_KEYS = frozenset({"path", "uri", "unparsed_relevant_paths", "paths"})
 
 
 def assert_redacted_tree(node: object, sink: str, *, in_path: bool = False) -> None:
