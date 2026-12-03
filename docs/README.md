@@ -1,6 +1,6 @@
 # Svalinn user guide
 
-Svalinn is a **v0.1 candidate** (nothing is published yet). This guide describes what works today and says plainly where it does not.
+Svalinn v0.1.0 is **pre-alpha** and published on PyPI (`svalinn-scan` and `svalinn-probe`). This guide describes what works today and says plainly where it does not.
 
 | Page | What it covers |
 |---|---|

@@ -1,14 +1,15 @@
 # Quickstart
 
-Svalinn is not on PyPI yet. These steps work from a source checkout, on Linux or macOS with
+Svalinn 0.1.0 is on PyPI (`pipx install svalinn-scan`), but these steps work from a source checkout
+(the example apps and the bench demo live in the repository), on Linux or macOS with
 Python 3.11+, Git and Docker running. The static scan always runs in a container; without Docker
 it exits 3 and never scans in-process.
 
 ## 1. Install
 
 ```bash notest
-# notest: installing from PyPI is not possible before the first release; the docs-test harness
-# clones the commit under test instead of running the next two lines.
+# notest: the PyPI package is the released version, not the commit under test; the docs-test
+# harness clones the commit under test instead of running the next two lines.
 pipx install svalinn-scan
 git clone https://github.com/suchitchopade3110-arch/savlinn.git && cd savlinn
 ```
