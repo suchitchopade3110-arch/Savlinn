@@ -20,7 +20,7 @@
 
 ## Facts already checked (2026-12-03)
 
-- **Source:** `github.com/mitre-atlas/atlas-data`, release **2026.11** (2026-11-27).
+- **Source:** the `mitre-atlas/atlas-data` repository on GitHub (linked from atlas.mitre.org), release **2026.11** (2026-11-27).
   - File: `dist/v6/ATLAS-2026.11.yaml`, format 6.2.0, 1,277,908 bytes.
   - sha256: `e35c866d6a8758643a81c0bb78b83516d96d60eb4f0a7044379ea9e4d500d3ce`.
   - Repo commit: `1d789c03d4a76db50bad63c0cd7a1a7e79e23e0e`.
@@ -30,6 +30,8 @@
   - The widely quoted AML.T0056 ("Extract LLM System Prompt") and AML.T0057 ("LLM Data Leakage") **no longer exist**; they were moved.
   - In 2026.11, "Poison AI Model" moved to AML.T0147 and "Embed Malware" moved to AML.T0148.
   - Never use an ID from memory or a blog post. Use only IDs present in the pinned file.
+
+- **Eval-corpus check (trips on any new GitHub URL).** `scripts/eval_corpus.py --check` (run by `make test`) fails when a file outside `eval/` contains a `github.com/<owner>/<repo>` URL that is not on the frozen M4 exclusion snapshot. The snapshot can't be extended after pre-registration. So write ATLAS references as `mitre-atlas/atlas-data` plus `atlas.mitre.org` links, never as a `github.com/...` URL. Before this goal, that applies to NOTICE, `docs/atlas.md` and the script's help text. `mitre-atlas/atlas-data` is not in the held-out draw (checked 2026-12-03), so the M4 evaluation isn't affected. Changing the check itself is out of scope here (see "Out of scope").
 
 ## Already decided: build to these, don't redesign
 
@@ -101,6 +103,7 @@ Changing any of these is a **stop**.
 ## Out of scope
 
 - New probes or rules based on ATLAS (AML.T0110 tool poisoning, AML.T0080.000 memory poisoning, AML.T0051.002 triggered injection). Those are separate v0.1.1+ goals, and this goal only lists them in `docs/atlas.md` under "ideas".
+- Changing `scripts/eval_corpus.py` so that a post-freeze reference fails only if it is in the held-out draw. That's evaluation-integrity tooling: it needs its own goal and a DECISIONS entry.
 - An ATLAS Navigator layer export. Possible later; not needed now.
 - Tracking ATLAS releases automatically. Re-pinning is a manual task: regenerate the list, re-run the pin test, and record it in DECISIONS.
 
