@@ -3,12 +3,13 @@
 **Evidence-first security regression testing for Python AI agents.**
 
 [![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
-![status: v0.1 candidate](https://img.shields.io/badge/status-v0.1%20candidate-orange)
+![status: v0.1.0 pre-alpha](https://img.shields.io/badge/status-v0.1.0%20pre--alpha-orange)
+[![PyPI: svalinn-scan](https://img.shields.io/pypi/v/svalinn-scan)](https://pypi.org/project/svalinn-scan/)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](LICENSE)
 
 > [!WARNING]
-> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of the rules it measured (S1a, S2, S4 and the detectors) is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
+> **Pre-alpha (v0.1.0, released 2026-12-02).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripted models and a demo app; no recorded run against a real model), and `report`, `verify`, `diff` and `register validate` work on evidence files. **Every static rule is `experimental`: it warns and never blocks.** The M4 evaluation of the rules it measured (S1a, S2, S4 and the detectors) is **model-labelled, not human-verified, and preliminary** (see the [release notes](docs/RELEASE-NOTES-v0.1.md)). See the [roadmap](#roadmap).
 
 Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RAG system, a tool-using agent) and backs every finding with evidence you can check yourself:
 
@@ -82,19 +83,20 @@ Supported launch stack: **FastAPI** (ASGI), **OpenAI-compatible clients** (OpenA
 
 Deterministic assertions and tool-call checks are not unique to Svalinn: promptfoo, PyRIT, garak and others do parts of this well. What Svalinn aims for is one deterministic workflow (static evidence plus live probes plus a CI gate in one report), little integration effort, and evidence you can audit. A side-by-side benchmark against garak and promptfoo on the same demo app is in [`eval/SIDE-BY-SIDE.md`](eval/SIDE-BY-SIDE.md), including where the other tools do better.
 
-## Planned usage
-
-Not available yet. This is the target interface:
+## Usage
 
 ```bash
 pipx install svalinn-scan
-svalinn scan .                      # static scan in a hardened Docker container (works from a source checkout)
-svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app (M2)
-svalinn report --evidence evidence.json --register register.yaml --out out/   # merge evidence, render outputs
-svalinn diff --baseline main/report.json out/report.json                      # fail only on new findings
+docker pull ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f
+svalinn scan . --image ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f
+# static scan in the hardened container
+svalinn probe --target svalinn.target.yaml --non-prod   # grey-box probes against your dev app
+svalinn diff out/report.json --baseline main/report.json   # gate only on new findings
 ```
 
-What works today (from a source checkout after `make install` and `make image`): `svalinn scan .` (needs Docker running; no Docker or an unreachable daemon exits 3 and never scans in-process), `report`, `verify` and `diff` on hand-written evidence files and the shipped register ([`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code), and `svalinn probe` against the scripted demo app (`make bench`, [`examples/INTEGRATION.md`](examples/INTEGRATION.md)).
+* `svalinn scan` needs Docker. With no Docker, or an unreachable daemon, it exits 3 and never scans in-process. Pass the scanner image by digest (above, also on the [v0.1.0 release page](https://github.com/suchitchopade3110-arch/Savlinn/releases/tag/v0.1.0)); from a source checkout, `make image` builds `svalinn-scanner:dev`, the default.
+* `svalinn probe` needs the `svalinn-probe` adapter in your app (`pip install svalinn-probe`, dev environment only): see the [probe guide](docs/README.md) and [`examples/INTEGRATION.md`](examples/INTEGRATION.md). So far it has been run against scripted models and the demo app (`make bench`), not recorded against a real model.
+* `report`, `verify`, `diff` and `register validate` work on evidence files; [`examples/m1/README.md`](examples/m1/README.md) walks through every command with its exit code.
 
 Reports and baselines are **integrity-checked, not signed** (signing is planned for v0.2): `svalinn verify` catches edits, but someone who can rewrite a report's evidence or a baseline can re-stamp it. Take baselines only from a trusted ref, never from the change under review.
 
@@ -111,7 +113,7 @@ The [user guide](docs/README.md) (quickstart, probe guide, CI, what a clean resu
 | M2 | Probe harness end to end on one demo app (**first complete demo**) | Done |
 | M3 | Static scanner and hardened container | Done |
 | M4 | Evaluation (precision and recall) and side-by-side benchmark | Done: model-labelled, preliminary, no rule graduated |
-| M5 | PyPI release and GitHub Action | Built (Action, docs, release dry run, release notes); nothing published |
+| M5 | PyPI release and GitHub Action | **Released v0.1.0** (2026-12-02): `svalinn-scan` and `svalinn-probe` on PyPI, the scanner image on GHCR, the Action pinned by commit SHA |
 
 After v0.1: streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps. Details are in [`docs/peakskill/TASKS.md`](docs/peakskill/TASKS.md) and [`REQUIREMENTS.md`](docs/peakskill/REQUIREMENTS.md).
 

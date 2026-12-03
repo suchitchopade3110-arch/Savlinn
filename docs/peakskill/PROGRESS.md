@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-01 (M5-B merged as PR #14; Suchit's M5-B answers recorded; v0.1.0 release cut on branch `peakskill/m5c-release-cut`).
+Last updated: 2026-12-03 (v0.1.0 released). Previously: 2026-12-01 (M5-B merged as PR #14; Suchit's M5-B answers recorded; v0.1.0 release cut on branch `peakskill/m5c-release-cut`).
 
 ## Done
 - Planning (rev 4), Checkpoint A passed 2026-10-31.
@@ -16,13 +16,13 @@ Last updated: 2026-12-01 (M5-B merged as PR #14; Suchit's M5-B answers recorded;
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
-- **M5-C release cut** (lead, branch `peakskill/m5c-release-cut`): Suchit's M5-B answers recorded (DECISIONS 2026-12-01), R1 set to accepted in `release/inputs.json`, release notes regenerated, version 0.1.0 in both packages, CHANGELOG `[0.1.0]`. Nothing tagged or published. M5-B is merged (PR #14, `81cee0b`).
+- Nothing assigned. **v0.1.0 is released** (PyPI 2026-12-02, image 2026-12-03; RELEASE.md §6).
 
 ## Next
-1. Suchit: merge the M5-C PR once CI is green.
-2. Suchit: the publishing steps in `RELEASE.md` §3 (environment `release` with a required reviewer, tag ruleset, PyPI and TestPyPI pending publishers, branch protection, TestPyPI rehearsal), rows 11 and 12 (fork pull request, SARIF in the GitHub UI), then §4 release day (tag `v0.1.0` on `main`, approve, copy the image digest, pin the tagged SHA in the docs).
-3. Suchit, just after the release: `make probe-real` with Ollama and commit the recording (M2-B D11).
-4. v0.1.1 (next builder goal, written after the release): S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, a Python 3.12+ scanner image, a larger lock-file cap, the `a:b.py` path and sub-directory `--commit` causes of INCOMPLETE, a fresh pre-registered evaluation with human labels if graduation is wanted.
+1. Suchit: set the GHCR package `svalinn-scanner` to public; publish the drafted GitHub Release for `v0.1.0`.
+2. Suchit: `make probe-real` with Ollama and commit the recording (D11).
+3. Rows 11-12 of RELEASE.md: a fork pull request, and SARIF in the GitHub UI via a small demo repo that uses the Action.
+4. v0.1.1: `goals/M6A-atlas-crosswalk.md` (ready) plus the rule-quality goal (S4 fixed-command tools, S2 noise, memory/multi-agent detector recall, Python 3.12+ image, lock-file cap, `a:b.py` and sub-directory `--commit` causes of INCOMPLETE).
 
 ## Questions for Suchit (from M2-B) — answered 2026-11-04
 1. **Answered: merged 2026-11-04.** **Merge PR #5?** *Recommendation: yes, after CI is green.*

@@ -205,7 +205,14 @@ def test_the_docs_show_the_example_workflow_verbatim() -> None:
     assert "```yaml\n" + EXAMPLE.read_text(encoding="utf-8").rstrip("\n") + "\n```" in doc
 
 
-def test_the_docs_pin_the_action_by_sha_and_say_the_example_sha_is_a_placeholder() -> None:
-    doc = (ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
-    assert "full commit SHA, not" in doc
-    assert "placeholder" in doc
+RELEASE_SHA = "a44a51da571b9aec349c1b2636e0cac6bbef3e00"  # v0.1.0
+PLACEHOLDER_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_the_docs_pin_the_action_to_the_release_commit() -> None:
+    for path in (ROOT / "docs" / "ci.md", EXAMPLE):
+        doc = path.read_text(encoding="utf-8")
+        assert PLACEHOLDER_SHA not in doc, path
+        assert "<release commit SHA>" not in doc, path
+        assert f"savlinn@{RELEASE_SHA} # v0.1.0" in doc, path
+    assert "full commit SHA, not" in (ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
