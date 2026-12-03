@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **v0.1.0 released** (PyPI 2026-12-02, GHCR image 2026-12-03; RELEASE.md §6). Next milestone M6 (v0.1.1).
+- Current milestone: **M5-D post-release audit of v0.1.0** (assigned 2026-12-03, `goals/M5D-release-audit.md`). v0.1.0 released (PyPI 2026-12-02, GHCR image and GitHub Release 2026-12-03; RELEASE.md §6). Next milestone M6 (v0.1.1).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
