@@ -56,8 +56,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # REPLACE the SHA with the commit of the Svalinn release you reviewed (not a tag).
-      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0
+      # The v0.1.0 release commit. Pin a full commit SHA you have reviewed, never a tag.
+      - uses: suchitchopade3110-arch/savlinn@a44a51da571b9aec349c1b2636e0cac6bbef3e00 # v0.1.0
         with:
           upload-sarif: "false"
 
@@ -74,11 +74,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0
+      - uses: suchitchopade3110-arch/savlinn@a44a51da571b9aec349c1b2636e0cac6bbef3e00 # v0.1.0
 ```
 
 Replace the action's SHA with the commit of the release you reviewed: **pin by full commit SHA, not
-by tag**. (Until the first release the SHA in the example is a placeholder.)
+by tag**. (The example pins the v0.1.0 release commit, `a44a51d`.)
 
 Why it looks like this:
 
@@ -167,7 +167,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # start your app here, in test mode, with the same token
-      - uses: suchitchopade3110-arch/savlinn@<release commit SHA>
+      - uses: suchitchopade3110-arch/savlinn@a44a51da571b9aec349c1b2636e0cac6bbef3e00 # v0.1.0
         with:
           probe-target: svalinn.target.yaml
 ```

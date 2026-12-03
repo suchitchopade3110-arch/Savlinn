@@ -37,8 +37,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # REPLACE the SHA with the commit of the Svalinn release you reviewed (not a tag).
-      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0
+      # The v0.1.0 release commit. Pin a full commit SHA you have reviewed, never a tag.
+      - uses: suchitchopade3110-arch/savlinn@a44a51da571b9aec349c1b2636e0cac6bbef3e00 # v0.1.0
         with:
           upload-sarif: "false"
 
@@ -55,4 +55,4 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: suchitchopade3110-arch/savlinn@0123456789abcdef0123456789abcdef01234567 # v0.1.0
+      - uses: suchitchopade3110-arch/savlinn@a44a51da571b9aec349c1b2636e0cac6bbef3e00 # v0.1.0
