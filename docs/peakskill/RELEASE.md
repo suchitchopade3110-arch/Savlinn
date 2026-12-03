@@ -101,3 +101,11 @@ evidence; the open rows are Suchit's own decisions and publishing steps.**
 
 Signed reports and images, SBOM (v0.2). The Action builds the scanner image from the repository's pinned Dockerfile; pinning a published image's digest
 is a post-publication step (after the release, §4).
+
+## 6. v0.1.0 released (2026-12-02/03)
+
+* Tag `v0.1.0` on `a44a51da571b9aec349c1b2636e0cac6bbef3e00`, pushed by Suchit (the tag ruleset refused an agent session's push, as intended).
+* PyPI: `svalinn-scan` 0.1.0 and `svalinn-probe` 0.1.0 (wheel and sdist each), `release.yml` run 46820061433, attempt 2 (the two-pass first publish of §4 step 2), approved by Suchit. Installed from PyPI in a clean environment: `svalinn --version` 0.1.0, `svalinn register validate` exit 0, `svalinn scan` without Docker exit 3.
+* Image: `ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f` (`image.yml` run 46820061509, approved 2026-12-03). The package must be set to public on GHCR for anonymous `docker pull`; not checkable from the lead's session (GHCR is not reachable there).
+* Follow-up commit: the Action pinned to the release commit in `examples/ci/svalinn.yml` and `docs/ci.md` (test updated), README usage and status.
+* Still open: row 7 (Ollama recording, just after the release), rows 11-12 (fork pull request; SARIF in the GitHub UI, to check in a demo repo).
