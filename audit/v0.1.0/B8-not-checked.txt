@@ -1,0 +1,6 @@
+B8/B9 (run published image, pip list inside): NOT CHECKED: unreachable.
+Reason 1: the image's layer/config blobs are served from pkg-containers.githubusercontent.com, which the session proxy refuses:
+  Forbidden (agent proxy: no rule or network setting allows this host)   [see B7-anonymous-pull.txt]
+Reason 2: a local rebuild of the tagged Dockerfile (for comparison) needs python:3.11-slim-bookworm@sha256:94a8fee3... from Docker Hub:
+  429 Too Many Requests  (registry-1.docker.io HEAD manifest; the gcr.io distroless runtime base did pull)
+No workaround was attempted (rules: never work around a refusal).

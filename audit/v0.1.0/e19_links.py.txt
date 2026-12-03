@@ -1,0 +1,35 @@
+"""E19: every link in README.md, docs/**/*.md (and optionally a release body). Relative links are resolved on disk;
+absolute http(s) links are fetched with HEAD/GET (stdlib, 20 s). Usage: e19_links.py ROOT [extra.md ...]"""
+import re, sys, urllib.request, urllib.error, json
+from pathlib import Path
+root = Path(sys.argv[1]); extra = [Path(p) for p in sys.argv[2:]]
+files = [root/"README.md", *sorted((root/"docs").rglob("*.md")), *[p for p in sorted(root.glob("*.md")) if p.name != "README.md"], *sorted((root/"examples").rglob("*.md")), *extra]
+LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|<(https?://[^>\s]+)>|\]:\s*(\S+)")
+ext = {}; rel_bad = []
+for f in files:
+    if not f.exists(): continue
+    in_code = False
+    for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if line.lstrip().startswith("```"): in_code = not in_code; continue
+        if in_code: continue
+        for m in LINK.finditer(line):
+            u = next(g for g in m.groups() if g)
+            if u.startswith(("mailto:", "#")): 
+                continue
+            if u.startswith(("http://", "https://")): ext.setdefault(u.rstrip(".,;"), []).append(f"{f.relative_to(root) if f.is_relative_to(root) else f}:{n}")
+            else:
+                p = u.split("#")[0]
+                if not p: continue
+                tgt = (f.parent/p).resolve() if not p.startswith("/") else (root/p.lstrip("/"))
+                if not tgt.exists(): rel_bad.append((str(f.relative_to(root) if f.is_relative_to(root) else f), n, u))
+print(f"files scanned: {len(files)}; relative broken: {len(rel_bad)}; unique external URLs: {len(ext)}")
+for r in rel_bad: print("BROKEN-RELATIVE", *r)
+res = {}
+for u, where in sorted(ext.items()):
+    try:
+        req = urllib.request.Request(u, method="GET", headers={"User-Agent": "svalinn-audit-linkcheck"})
+        with urllib.request.urlopen(req, timeout=20) as r: code = r.status
+    except urllib.error.HTTPError as e: code = e.code
+    except Exception as e: code = f"ERR {type(e).__name__}: {str(e)[:90]}"
+    res[u] = code
+    print(code, u, "<-", where[0], f"(+{len(where)-1})" if len(where) > 1 else "")

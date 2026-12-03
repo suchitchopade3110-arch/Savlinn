@@ -1,0 +1,13 @@
+## gitleaks 8.30.0 git history reachable from v0.1.0
+[90m3:50PM[0m [32mINF[0m [1m161 commits scanned.[0m
+[90m3:50PM[0m [32mINF[0m [1mscanned ~7021635 bytes (7.02 MB) in 1.91s[0m
+[90m3:50PM[0m [33mWRN[0m [1mleaks found: 12[0m
+exit=0
+findings: 12
+[(('generic-api-key', 'tests/security/test_recheck_findings.py'), 2), (('generic-api-key', 'probe/tests/test_gates.py'), 2), (('aws-access-token', 'tests/prober/test_target.py'), 1), (('generic-api-key', 'probe/tests/test_import.py'), 1), (('gitlab-pat', 'tests/core/test_redact.py'), 1), (('stripe-access-token', 'tests/core/test_redact.py'), 1), (('github-pat', 'tests/security/test_redaction.py'), 1), (('curl-auth-header', 'tests/core/test_redact.py'), 1), (('github-pat', 'tests/core/test_redact.py'), 1), (('cisco-meraki-api-key', 'eval/corpus/snapshot.json'), 1)]
+
+## gitleaks, all refs (every branch/tag in the clone)
+[90m3:50PM[0m [32mINF[0m [1m167 commits scanned.[0m
+[90m3:50PM[0m [32mINF[0m [1mscanned ~7096725 bytes (7.10 MB) in 1.87s[0m
+[90m3:50PM[0m [33mWRN[0m [1mleaks found: 12[0m
+findings: 12

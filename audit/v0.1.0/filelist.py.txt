@@ -1,0 +1,18 @@
+"""Print `sha256  size  name` for every member of a wheel or sdist (read-only, stdlib)."""
+import hashlib, sys, tarfile, zipfile
+
+def rows(path):
+    if path.endswith(".whl"):
+        with zipfile.ZipFile(path) as z:
+            for i in sorted(z.infolist(), key=lambda i: i.filename):
+                if not i.is_dir():
+                    yield hashlib.sha256(z.read(i)).hexdigest(), i.file_size, i.filename
+    else:
+        with tarfile.open(path) as t:
+            for m in sorted(t.getmembers(), key=lambda m: m.name):
+                if m.isfile():
+                    yield hashlib.sha256(t.extractfile(m).read()).hexdigest(), m.size, m.name
+
+for p in sys.argv[1:]:
+    for h, s, n in rows(p):
+        print(f"{h}  {s:>8}  {n}")

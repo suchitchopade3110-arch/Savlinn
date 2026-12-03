@@ -1,0 +1,18 @@
+## personal data: e-mail addresses in the tree at v0.1.0 (git grep), and distinct commit author/committer identities in its history
+      6 suchitchopade3110@gmail.com
+      3 t@example.invalid
+      2 t@example.com
+      2 selftest@example.invalid
+      2 noreply@anthropic.com
+      2 a@example.com
+      1 x@example.com
+      1 test@example.com
+      1 hunter2hunter2@db.internal.example
+      1 ghp0123456789abcdefABCDEF@github.com
+      1 Sup3rS3cretPassw0rd@db.example.internal
+-- authors/committers:
+    236 suchitchopade3110-arch <suchitchopade3110@gmail.com>
+     84 Claude <noreply@anthropic.com>
+     17 GitHub <noreply@github.com>
+     15 Suchit Sachin Chopade <246987394+suchitchopade3110-arch@users.noreply.github.com>
+      2 dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>

@@ -1,0 +1,30 @@
+"""Read (NOT verify) the identity claims in PyPI's served provenance. Signature/transparency-log
+verification needs Sigstore's TUF root (tuf-repo-cdn.sigstore.dev), unreachable here: see A3 report."""
+import base64, json, sys, urllib.request
+from cryptography import x509
+from cryptography.x509 import ObjectIdentifier as O
+EXT = {  # Fulcio OIDC issuer extensions
+ "1.3.6.1.4.1.57264.1.1":"issuer","1.3.6.1.4.1.57264.1.8":"issuer(v2)","1.3.6.1.4.1.57264.1.9":"build_signer_uri",
+ "1.3.6.1.4.1.57264.1.10":"build_signer_digest","1.3.6.1.4.1.57264.1.11":"runner_environment","1.3.6.1.4.1.57264.1.12":"source_repository_uri",
+ "1.3.6.1.4.1.57264.1.13":"source_repository_digest","1.3.6.1.4.1.57264.1.14":"source_repository_ref","1.3.6.1.4.1.57264.1.15":"source_repository_identifier",
+ "1.3.6.1.4.1.57264.1.16":"source_repository_owner_uri","1.3.6.1.4.1.57264.1.18":"build_config_uri","1.3.6.1.4.1.57264.1.19":"build_config_digest",
+ "1.3.6.1.4.1.57264.1.20":"build_trigger","1.3.6.1.4.1.57264.1.21":"run_invocation_uri","1.3.6.1.4.1.57264.1.22":"source_repo_visibility"}
+def der_str(b):  # extension values are DER UTF8String (tag 0x0c) or raw
+    return b[2:].decode() if b[:1] == b"\x0c" else b.decode(errors="replace")
+for pkg, fn in [("svalinn-scan","svalinn_scan-0.1.0-py3-none-any.whl"),("svalinn-scan","svalinn_scan-0.1.0.tar.gz"),("svalinn-probe","svalinn_probe-0.1.0-py3-none-any.whl"),("svalinn-probe","svalinn_probe-0.1.0.tar.gz")]:
+    url = f"https://pypi.org/integrity/{pkg}/0.1.0/{fn}/provenance"
+    raw = urllib.request.urlopen(url, timeout=30).read()
+    open(f"{sys.argv[1]}/{fn}.provenance.json","wb").write(raw)
+    d = json.loads(raw)
+    print(f"=== {fn}  (attestation_bundles={len(d['attestation_bundles'])})")
+    for b in d["attestation_bundles"]:
+        pub = b["publisher"]; print("  publisher:", json.dumps(pub, sort_keys=True))
+        for a in b["attestations"]:
+            cert = x509.load_der_x509_certificate(base64.b64decode(a["verification_material"]["certificate"]))
+            san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.UniformResourceIdentifier)
+            print("  cert SAN:", san, "| not_before", cert.not_valid_before_utc.isoformat(), "| not_after", cert.not_valid_after_utc.isoformat())
+            for e in cert.extensions:
+                n = EXT.get(e.oid.dotted_string)
+                if n: print(f"    {n}: {der_str(e.value.value)}")
+            st = json.loads(base64.b64decode(a["envelope"]["statement"]))
+            print("  statement subject:", st["subject"], "| predicateType:", st["predicateType"])

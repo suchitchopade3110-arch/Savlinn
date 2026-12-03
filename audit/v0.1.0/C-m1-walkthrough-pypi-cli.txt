@@ -1,0 +1,11 @@
+OK  exit=0 expected=0 :: svalinn report --evidence examples/m1/baseline-evidence.json --out out/m1/base
+OK  exit=1 expected=1 :: svalinn report --evidence examples/m1/evidence.json --config examples/m1/svalinn.yaml --commit 4f1c2a9e7b3d5f6
+OK  exit=0 expected=0 :: svalinn verify out/m1/current/report.json
+OK  exit=1 expected=1 :: svalinn diff --baseline out/m1/base/report.json out/m1/current/report.json
+OK  exit=1 expected=1 :: svalinn report --evidence examples/m1/evidence.json --commit 4f1c2a9e7b3d5f60812a4c6e8b0d2f4a6c8e0b1d --allow-
+OK  exit=0 expected=0 :: svalinn diff --baseline out/m1/no-claim/baseline.json out/m1/no-claim/report.json
+OK  exit=2 expected=2 :: svalinn report --evidence examples/m1/evidence.json --out out/m1/refused
+OK  exit=1 expected=1 :: sed 's/"R07"/"R08"/' out/m1/current/report.json > out/m1/tampered.json && svalinn verify out/m1/tampered.json
+OK  exit=0 expected=0 :: svalinn register validate
+OK  exit=2 expected=2 :: svalinn probe
+10 as documented, 0 not
