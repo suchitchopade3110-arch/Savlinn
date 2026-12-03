@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M5-D post-release audit of v0.1.0** (assigned 2026-12-03, `goals/M5D-release-audit.md`). v0.1.0 released (PyPI 2026-12-02, GHCR image and GitHub Release 2026-12-03; RELEASE.md §6). Next milestone M6 (v0.1.1).
+- Current milestone: **M5-D post-release audit of v0.1.0** (assigned 2026-12-03, `goals/M5D-release-audit.md`): audit done by the auditor on branch `peakskill/m5d-release-audit`, draft PR, **independent review pending**; report `AUDIT-v0.1.0.md`, evidence `audit/v0.1.0/`. v0.1.0 released (PyPI 2026-12-02, GHCR image and GitHub Release 2026-12-03; RELEASE.md §6). No critical finding; 2 high (G1 private vulnerability reporting off, F1 image tool-closure advisories), several checks not checked (image blobs, Windows, Action run). Next milestone M6 (v0.1.1).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
@@ -179,6 +179,7 @@ Gate: final independent review + final security review. **Publishing = ask Suchi
 | M2-A | `5c4043b` (pass 1 `ac7740f`; code `5c4043b`; CI run 41681787450 on `83356ef`: 6 jobs green) | independent design review + independent security review, each with a re-check | **Passed** (2026-11-04): C1–C14 Verified; R1 accepted for M2-A by Suchit, release blocker 6. No open blocker, major or Critical |
 | M2-B | see PR #5 (code at the last commit before the report) | independent design review + independent security review, each with a re-check | **Review done, draft PR awaiting Suchit** (2026-11-04): D1–D10, D12 Verified; D3 controlled mock only; D11 Untested; D13 CI result to be recorded from the PR checks. R1 narrowed, not closed |
 | M3–M4 | see their PRs | — | — |
+| M5-D | PR for `peakskill/m5d-release-audit` (audit of tag `a44a51d`) | own separate pass, **not independent**; independent review pending (Fable or Opus 5.5 max, fresh session) | Draft: report and evidence done; 0 critical, 2 high, medium 5, low 7; 10 of 24 checks not checked (see AUDIT) |
 | M5-A | see PR #9 (code at the last commit before the report) | independent design review + independent security review, each with a re-check of the fix commits (the last small follow-up commit was verified by the implementer's tests only) | **Review done, draft PR awaiting Suchit** (2026-11-06): 0 open blocker/Critical/High/Medium; stop item on the CLI guard |
 
 ## Parallelisable
@@ -247,3 +248,12 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | J9 | Final independent design and security reviews with re-checks; no open blocker, major, Critical or unaccepted High | **Verified** (reviewers: Opus 5.5 at max effort, fresh sessions; Fable had no credits). Security: 3 Highs found and fixed, re-check: none left; design: 1 blocker and 6 majors found and fixed, re-check done. One pre-existing Medium open (v0.1.1) | SECURITY-REVIEW "M5-B"; PR #14 description |
 | J10 | `RELEASE.md`: every blocker closed or accepted with evidence; only Suchit's rows open | **Verified** (`tests/release/test_release_md.py::test_only_the_maintainers_own_rows_are_open`) | `docs/peakskill/RELEASE.md` §1 |
 | J11 | Everything green incl. CI on the PR | See the PR description (CI on the last commit) | |
+
+## M5-D acceptance (2026-12-03; evidence in `docs/peakskill/AUDIT-v0.1.0.md` and `audit/v0.1.0/`)
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| K1 | All 24 checks have a result line; none says OK without evidence | Verified | the results table in `AUDIT-v0.1.0.md` (OK 7, FINDING 4, OK with part not checked 3, not checked 10), each row names its evidence file |
+| K2 | Every critical or high finding has a reproducible command in `audit/v0.1.0/`; Suchit told at the top of the PR | Verified | no critical; high G1 (`D15-action-and-repo-readback.txt`) and F1 (`F22-image-tools-lock-vulns.txt`); PR description |
+| K3 | No change outside `docs/`, `audit/`, `tests/` and docs-only fixes in `README.md` | Verified | `git diff --stat origin/main...` in the PR description |
+| K4 | `SVALINN_REQUIRE_TOOLS=1 make check` and `make meta` green, CI green | See the PR (local result in the PR description; CI on the last commit) | |
+| K5 | Independent review by a different model, notes in the PR | **Untested: pending** | AUDIT "Review" section; the PR is a draft |
