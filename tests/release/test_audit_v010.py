@@ -88,10 +88,8 @@ def test_a2_probe_is_not_classified_as_planning() -> None:
     assert "Development Status :: 1 - Planning" not in classifiers
 
 
-@pytest.mark.xfail(
-    strict=True, reason="A1: the root README (the PyPI page of svalinn-scan) has relative links"
-)
 def test_a1_scan_readme_has_no_relative_links() -> None:
+    """A1 (fixed in the repository README 2026-12-05; PyPI shows it from 0.1.1 on)."""
     assert relative_links(read("README.md")) == []
 
 
