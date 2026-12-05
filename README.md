@@ -89,8 +89,8 @@ Deterministic assertions and tool-call checks are not unique to Svalinn: promptf
 pipx install svalinn-scan
 docker pull ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f
 svalinn scan . --image ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f
-# static scan in the hardened container
-svalinn probe --target svalinn.target.yaml --non-prod   # grey-box probes against your dev app
+# ^ static scan in the hardened container
+svalinn probe --target svalinn.target.yaml   # grey-box probes against your dev app on localhost (a non-private address also needs --i-own-this-target --non-prod, together)
 svalinn diff out/report.json --baseline main/report.json   # gate only on new findings
 ```
 

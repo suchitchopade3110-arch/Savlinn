@@ -1,0 +1,16 @@
+# gitleaks 8.30.0 hits in the history reachable from v0.1.0, triaged by reading each fixture line at its commit.
+# Fixture text is omitted here on purpose (it is token-shaped); every line is in the named test file or data file.
+# verdict: all 12 are fake fixtures or a commit id.
+
+aws-access-token       tests/prober/test_target.py:113 commit bd082a6b | fake AWS-style key id in a redaction test
+generic-api-key        tests/security/test_recheck_findings.py:123 commit 9e65bf7e | made-up 32-char string marked '(fake)' in a redaction test
+generic-api-key        probe/tests/test_gates.py:147 commit db920617 | obvious test run token / secret ('0123456789abcdef' repeated, 'S3CRET-...')
+generic-api-key        probe/tests/test_import.py:87 commit db920617 | test run token '0123456789abcdef' repeated
+generic-api-key        probe/tests/test_gates.py:237 commit db920617 | obvious test run token / secret ('0123456789abcdef' repeated, 'S3CRET-...')
+generic-api-key        tests/security/test_recheck_findings.py:123 commit 79d2a2c2 | made-up 32-char string marked '(fake)' in a redaction test
+gitlab-pat             tests/core/test_redact.py:139 commit f5d530ac | token-shaped test vectors (ABCDEF/FAKE patterns) for the redactor
+stripe-access-token    tests/core/test_redact.py:140 commit f5d530ac | token-shaped test vectors (ABCDEF/FAKE patterns) for the redactor
+github-pat             tests/security/test_redaction.py:29 commit 3fcc0cb3 | token-shaped test vector ('FAKE...') for the redactor
+curl-auth-header       tests/core/test_redact.py:30 commit 49b12c8d | token-shaped test vectors (ABCDEF/FAKE patterns) for the redactor
+github-pat             tests/core/test_redact.py:26 commit 49b12c8d | token-shaped test vectors (ABCDEF/FAKE patterns) for the redactor
+cisco-meraki-api-key   eval/corpus/snapshot.json:37614 commit 31cf3399 | a 40-hex git commit id of a third-party repository, read as an API key

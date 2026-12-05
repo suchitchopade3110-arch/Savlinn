@@ -1,0 +1,32 @@
+=== dl-wheel/svalinn_scan-0.1.0-py3-none-any.whl
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/models.py", line 963, in from_tuf
+    updater = TrustUpdater(url, offline, bootstrap_root)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/_internal/tuf.py", line 131, in __init__
+    raise TUFError("Failed to refresh TUF metadata") from e
+sigstore.errors.TUFError: Failed to refresh TUF metadata
+exit=0
+=== dl-wheel/svalinn_probe-0.1.0-py3-none-any.whl
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/models.py", line 963, in from_tuf
+    updater = TrustUpdater(url, offline, bootstrap_root)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/_internal/tuf.py", line 131, in __init__
+    raise TUFError("Failed to refresh TUF metadata") from e
+sigstore.errors.TUFError: Failed to refresh TUF metadata
+exit=0
+=== dl-sdist/svalinn_scan-0.1.0.tar.gz
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/models.py", line 963, in from_tuf
+    updater = TrustUpdater(url, offline, bootstrap_root)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/_internal/tuf.py", line 131, in __init__
+    raise TUFError("Failed to refresh TUF metadata") from e
+sigstore.errors.TUFError: Failed to refresh TUF metadata
+exit=0
+=== dl-sdist/svalinn_probe-0.1.0.tar.gz
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/models.py", line 963, in from_tuf
+    updater = TrustUpdater(url, offline, bootstrap_root)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/auditvenv/lib/python3.12/site-packages/sigstore/_internal/tuf.py", line 131, in __init__
+    raise TUFError("Failed to refresh TUF metadata") from e
+sigstore.errors.TUFError: Failed to refresh TUF metadata
+exit=0

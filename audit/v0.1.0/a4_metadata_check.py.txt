@@ -1,0 +1,21 @@
+"""Check A4: wheel/sdist metadata vs pyproject.toml and the allow-list. Args: tagroot wheel-dir sdist-dir."""
+import sys, tomllib, zipfile, tarfile, email
+from pathlib import Path
+root, wd, sd = map(Path, sys.argv[1:4])
+allow = {"svalinn-scan": {"typer","pydantic","rfc8785","pyyaml","rich","httpx"}, "svalinn-probe": set()}  # copied from tests/test_policy.py at the tag
+for dist, py, fname in [("svalinn-scan", root/"pyproject.toml", "svalinn_scan"), ("svalinn-probe", root/"probe"/"pyproject.toml", "svalinn_probe")]:
+    proj = tomllib.loads(py.read_text())["project"]
+    for kind in ("whl", "sdist"):
+        if kind == "whl":
+            z = zipfile.ZipFile(wd/f"{fname}-0.1.0-py3-none-any.whl"); n=[x for x in z.namelist() if x.endswith(".dist-info/METADATA")][0]; raw=z.read(n).decode()
+        else:
+            t = tarfile.open(sd/f"{fname}-0.1.0.tar.gz"); raw=t.extractfile(f"{fname}-0.1.0/PKG-INFO").read().decode()
+        m = email.message_from_string(raw)
+        req = sorted(m.get_all("Requires-Dist") or [])
+        names = {r.split(";")[0].split("[")[0].split(">")[0].split("<")[0].split("=")[0].strip().lower() for r in req}
+        print(f"[{dist} {kind}] Name={m['Name']} Version={m['Version']} License-Expression={m['License-Expression']} Requires-Python={m['Requires-Python']}")
+        print(f"    License-File={m.get_all('License-File')}")
+        print(f"    Requires-Dist={req}")
+        print(f"    pyproject dependencies={proj['dependencies']}")
+        print(f"    name ok={m['Name']==dist}  version ok={m['Version']=='0.1.0'}  deps equal pyproject={sorted(d.replace(' ','') for d in proj['dependencies'])==sorted(r.replace(' ','') for r in req) or sorted(proj['dependencies'])}  deps subset of allow-list={names<=allow[dist]}  zero-deps={not req}")
+        print(f"    classifiers: {[c for c in m.get_all('Classifier') if 'Status' in c]}")

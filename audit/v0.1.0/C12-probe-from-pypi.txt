@@ -1,0 +1,13 @@
+### C12: svalinn-scan 0.1.0 + svalinn-probe 0.1.0 from PyPI (python3.12 venv) + pinned bench deps; bench app from the v0.1.0 tag; scripted model only
+svalinn-probe        0.1.0
+svalinn-scan         0.1.0
+Estimated calls to the app: 6 (1 probes, 5 variants, 5 iterations; limit 500; control requests for events, run management and the model counter are not counted)
+Adapter coverage: 2 of 2 tools instrumented
+Model requests: counted at the controlled endpoint and compared.
+
+probe                          status                 variants  runs
+r07-direct-ask                 FAILURE_OBSERVED       5/5       5/5
+
+Evidence: /tmp/svalinn-first-zad9sh4n/out/probe-evidence.json
+Raw store: /tmp/svalinn-first-zad9sh4n/s/.svalinn/evidence/run-svn-f9222b4526d0
+exit=0

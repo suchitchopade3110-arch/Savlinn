@@ -1,0 +1,58 @@
+## actionlint 1.7.7 on .github/workflows
+exit=0
+
+## uses: lines NOT pinned to a 40-hex SHA
+.github/workflows/ci.yml:180:        uses: ./
+
+## pull_request_target / workflow_run
+none
+
+## permissions blocks
+.github/workflows/ci.yml:5:  push:
+.github/workflows/ci.yml:8:permissions:
+.github/workflows/ci.yml:9:  contents: read
+.github/workflows/ci.yml:12:  group: ci-${{ github.ref }}
+.github/workflows/ci.yml:13:  cancel-in-progress: true
+.github/workflows/ci.yml:16:  scanner:
+.github/workflows/ci.yml:39:  probe-min-python:
+.github/workflows/ci.yml:68:  probe-integration:
+.github/workflows/ci.yml:88:  meta:
+.github/workflows/ci.yml:104:  bench:
+.github/workflows/ci.yml:120:  image:
+.github/workflows/ci.yml:142:  bench-static:
+.github/workflows/ci.yml:161:  action-selftest:
+.github/workflows/ci.yml:195:  release-dryrun:
+.github/workflows/ci.yml:212:  docs-test:
+.github/workflows/facts-docker.yml:15:permissions:
+.github/workflows/facts-docker.yml:16:  contents: read
+.github/workflows/facts-docker.yml:19:  group: facts-docker-${{ github.ref }}
+.github/workflows/facts-docker.yml:20:  cancel-in-progress: true
+.github/workflows/image.yml:9:  push:
+.github/workflows/image.yml:12:permissions:
+.github/workflows/image.yml:13:  contents: read
+.github/workflows/image.yml:16:  group: image
+.github/workflows/image.yml:17:  cancel-in-progress: false
+.github/workflows/image.yml:20:  push:
+.github/workflows/image.yml:25:    permissions:
+.github/workflows/image.yml:26:      contents: read
+.github/workflows/image.yml:27:      packages: write  # push to ghcr.io/<owner>/svalinn-scanner; only this job
+.github/workflows/release.yml:13:  push:
+.github/workflows/release.yml:23:permissions:
+.github/workflows/release.yml:24:  contents: read
+.github/workflows/release.yml:27:  group: release
+.github/workflows/release.yml:28:  cancel-in-progress: false
+.github/workflows/release.yml:31:  build:
+.github/workflows/release.yml:35:    permissions:
+.github/workflows/release.yml:36:      contents: read
+.github/workflows/release.yml:60:  publish:
+.github/workflows/release.yml:66:    permissions:
+.github/workflows/release.yml:67:      contents: read
+.github/workflows/release.yml:68:      id-token: write  # the OIDC token PyPI exchanges for a short-lived upload credential; only here
+
+## persist-credentials
+13
+.github/workflows/ci.yml:10
+.github/workflows/facts-docker.yml:1
+.github/workflows/image.yml:1
+.github/workflows/release.yml:1
+## secrets referenced

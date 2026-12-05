@@ -1,0 +1,19 @@
+## svalinn-scan 0.1.0 long description (PyPI METADATA body) — stale lines
+33:![status: v0.1 candidate](https://img.shields.io/badge/status-v0.1%20candidate-orange)
+38:> **Pre-release (v0.1 candidate, nothing published).** `svalinn scan .` runs the static scanner in a hardened Docker container, `svalinn probe` runs grey-box probes against an app you own (so far tried against scripte
+112:## Planned usage
+117:pipx install svalinn-scan
+128:Target metric: **under 10 minutes from `pipx install` to the first verified finding** on the public demo app.
+141:| M5 | PyPI release and GitHub Action | Built (Action, docs, release dry run, release notes); nothing published |
+
+## relative links in the scan description (broken on PyPI)
+35:](LICENSE)
+
+## svalinn-probe 0.1.0 description / classifier
+8:Classifier: Development Status :: 1 - Planning
+18:Test-mode adapter that lets [Svalinn](../README.md) run grey-box probes against an AI app you own.
+20:**Status: M2-A (adapter side of the protocol).** The host-side prober that drives it arrives in M2-B. The wire protocol is [`docs/peakskill/PROTOCOL.md`](../docs/peakskill/PROTOCOL.md) (`svalinn.pr
+
+## PyPI project page JSON: project_urls/home_page
+svalinn-scan project_urls= None home_page= None summary= Evidence-first security regression testing for Python AI age
+svalinn-probe project_urls= None home_page= None summary= Test-mode adapter for Svalinn grey-box probes. Inert unless 

@@ -1,0 +1,4 @@
+### C14 SIMULATION (Linux, NOT native Windows): os.getuid/os.getgid removed before the CLI runs; stand-in local image tag
+svalinn scan: AttributeError
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+exit=3

@@ -1,0 +1,49 @@
+## pip-audit 2.10.1: installed runtime closure of svalinn-scan==0.1.0 (clean py3.11 venv)
+pip        24.0    PYSEC-2026-1795     25.3
+pip        24.0    PYSEC-2026-1796     26.0
+pip        24.0    PYSEC-2026-2875     26.1
+pip        24.0    PYSEC-2026-2876     26.1
+pip        24.0    PYSEC-2026-196      26.1.2
+pip        24.0    PYSEC-2026-1795     25.3
+pip        24.0    PYSEC-2026-1796     26.0
+pip        24.0    PYSEC-2026-196      26.1.2
+pip        24.0    PYSEC-2026-2875     26.1
+pip        24.0    PYSEC-2026-2876     26.1
+pip        24.0    PYSEC-2026-3721     26.2
+pip        24.0    PYSEC-2026-3721     26.2.0
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  GHSA-xmj3-9gf7-h52w 84.1.0
+exit=1
+
+## svalinn-probe==0.1.0 closure (zero dependencies)
+pip        24.0    PYSEC-2026-3721     26.2
+pip        24.0    PYSEC-2026-3721     26.2.0
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  GHSA-xmj3-9gf7-h52w 84.1.0
+exit=1
+
+## image lock at tag: docker/requirements-runtime.lock
+WARNING:pip_audit._cli:The --no-deps flag is redundant when used with --require-hashes
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+No known vulnerabilities found
+exit=0
+
+## image lock at tag: docker/requirements-tools.lock
+WARNING:pip_audit._cli:The --no-deps flag is redundant when used with --require-hashes
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+Found 8 known vulnerabilities in 3 packages
+Name              Version ID              Fix Versions
+----------------- ------- --------------- ------------
+mcp               1.29.0  CVE-2026-59951  1.30.0,2.2.0
+mcp               1.29.0  CVE-2026-116685 1.30.0,2.2.0
+mcp               1.29.0  CVE-2026-116684 1.30.0,2.2.0
+mcp               1.29.0  CVE-2026-116686 1.30.0,2.2.0
+mcp               1.29.0  CVE-2026-115563 1.30.0,2.2.0
+opentelemetry-api 1.37.0  CVE-2026-114603 1.45.1
+opentelemetry-api 1.37.0  CVE-2026-126360 1.45.2
+wcmatch           8.5.2   CVE-2026-132276 11.2
+exit=1

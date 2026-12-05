@@ -1,0 +1,18 @@
+files scanned: 45; relative broken: 4; unique external URLs: 13
+BROKEN-RELATIVE docs/peakskill/DECISIONS.md 84 id
+BROKEN-RELATIVE docs/peakskill/SECURITY-REVIEW.md 64 id
+BROKEN-RELATIVE docs/peakskill/TASKS.md 38 1
+BROKEN-RELATIVE docs/peakskill/facts/M0.4-results.md 124 id
+403 https://github.com/huggingface/transformers <- docs/peakskill/facts/M3-bench-static.md:24 
+403 https://github.com/langchain-ai/langchain <- docs/peakskill/facts/M3-bench-static.md:22 
+403 https://github.com/run-llama/llama_index <- docs/peakskill/facts/M3-bench-static.md:23 
+403 https://github.com/scrapy/scrapy <- docs/peakskill/facts/M3-bench-static.md:21 
+200 https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/ci.md <- audit/v0.1.0/E-release-body.md:13 
+200 https://github.com/suchitchopade3110-arch/Savlinn/releases/tag/v0.1.0 <- README.md:97 
+403 https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg <- README.md:5 
+ERR URLError: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network se https://img.shields.io/badge/licence-Apache--2.0-green <- README.md:9 
+ERR URLError: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network se https://img.shields.io/pypi/v/svalinn-scan <- README.md:7 
+ERR URLError: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network se https://keepachangelog.com/en/1.1.0/ <- CHANGELOG.md:3 
+200 https://pypi.org/project/svalinn-probe/0.1.0/ <- audit/v0.1.0/E-release-body.md:11 
+200 https://pypi.org/project/svalinn-scan/0.1.0/ <- audit/v0.1.0/E-release-body.md:11 
+ERR URLError: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network se https://semver.org/ <- CHANGELOG.md:3 

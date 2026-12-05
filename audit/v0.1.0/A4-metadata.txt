@@ -1,0 +1,24 @@
+[svalinn-scan whl] Name=svalinn-scan Version=0.1.0 License-Expression=Apache-2.0 AND CC-BY-SA-4.0 Requires-Python=>=3.11
+    License-File=['LICENSE', 'NOTICE', 'src/svalinn/data/register-LICENSE']
+    Requires-Dist=['httpx<1,>=0.27', 'pydantic<3,>=2.7', 'pyyaml>=6.0.1', 'rfc8785>=0.1.4', 'rich>=13.7', 'typer>=0.15']
+    pyproject dependencies=['typer>=0.15', 'pydantic>=2.7,<3', 'rfc8785>=0.1.4', 'pyyaml>=6.0.1', 'rich>=13.7', 'httpx>=0.27,<1']
+    name ok=True  version ok=True  deps equal pyproject=['httpx>=0.27,<1', 'pydantic>=2.7,<3', 'pyyaml>=6.0.1', 'rfc8785>=0.1.4', 'rich>=13.7', 'typer>=0.15']  deps subset of allow-list=True  zero-deps=False
+    classifiers: ['Development Status :: 3 - Alpha']
+[svalinn-scan sdist] Name=svalinn-scan Version=0.1.0 License-Expression=Apache-2.0 AND CC-BY-SA-4.0 Requires-Python=>=3.11
+    License-File=['LICENSE', 'NOTICE', 'src/svalinn/data/register-LICENSE']
+    Requires-Dist=['httpx<1,>=0.27', 'pydantic<3,>=2.7', 'pyyaml>=6.0.1', 'rfc8785>=0.1.4', 'rich>=13.7', 'typer>=0.15']
+    pyproject dependencies=['typer>=0.15', 'pydantic>=2.7,<3', 'rfc8785>=0.1.4', 'pyyaml>=6.0.1', 'rich>=13.7', 'httpx>=0.27,<1']
+    name ok=True  version ok=True  deps equal pyproject=['httpx>=0.27,<1', 'pydantic>=2.7,<3', 'pyyaml>=6.0.1', 'rfc8785>=0.1.4', 'rich>=13.7', 'typer>=0.15']  deps subset of allow-list=True  zero-deps=False
+    classifiers: ['Development Status :: 3 - Alpha']
+[svalinn-probe whl] Name=svalinn-probe Version=0.1.0 License-Expression=Apache-2.0 Requires-Python=>=3.10
+    License-File=['LICENSE']
+    Requires-Dist=[]
+    pyproject dependencies=[]
+    name ok=True  version ok=True  deps equal pyproject=True  deps subset of allow-list=True  zero-deps=True
+    classifiers: ['Development Status :: 1 - Planning']
+[svalinn-probe sdist] Name=svalinn-probe Version=0.1.0 License-Expression=Apache-2.0 Requires-Python=>=3.10
+    License-File=['LICENSE']
+    Requires-Dist=[]
+    pyproject dependencies=[]
+    name ok=True  version ok=True  deps equal pyproject=True  deps subset of allow-list=True  zero-deps=True
+    classifiers: ['Development Status :: 1 - Planning']

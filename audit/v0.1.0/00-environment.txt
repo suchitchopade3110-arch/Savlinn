@@ -1,0 +1,12 @@
+date: 2026-12-03T15:41:01Z
+Linux vm 6.18.44-fc-v1157 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+Python 3.13.18
+Docker version 29.9.3, build 5457199
+ Server Version: 29.9.3
+ Storage Driver: overlayfs
+ Cgroup Driver: cgroupfs
+ Cgroup Version: 1
+ Runtimes: io.containerd.runc.v2 runc
+ Security Options:
+pip 24.0 from /usr/lib/python3/dist-packages/pip (python 3.13)
+gh version 2.89.0 (2026-03-26)

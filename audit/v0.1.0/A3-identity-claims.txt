@@ -1,0 +1,76 @@
+=== svalinn_scan-0.1.0-py3-none-any.whl  (attestation_bundles=1)
+  publisher: {"environment": "release", "kind": "GitHub", "repository": "suchitchopade3110-arch/Savlinn", "workflow": "release.yml"}
+  cert SAN: ['https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0'] | not_before 2026-12-02T06:35:15+00:00 | not_after 2026-12-02T06:45:15+00:00
+    issuer: https://token.actions.githubusercontent.com
+    issuer(v2): https://token.actions.githubusercontent.com
+    build_signer_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_signer_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    runner_environment: github-hosted
+    source_repository_uri: https://github.com/suchitchopade3110-arch/Savlinn
+    source_repository_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    source_repository_ref: refs/tags/v0.1.0
+    source_repository_identifier: 1441491366
+    source_repository_owner_uri: https://github.com/suchitchopade3110-arch
+    build_config_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_config_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    build_trigger: push
+    run_invocation_uri: https://github.com/suchitchopade3110-arch/Savlinn/actions/runs/46820061433/attempts/2
+    source_repo_visibility: public
+  statement subject: [{'name': 'svalinn_scan-0.1.0-py3-none-any.whl', 'digest': {'sha256': '3165a2fb4d48df580a85f3a5700e4529d5d3b80218f8c3defb32df71c7903882'}}] | predicateType: https://docs.pypi.org/attestations/publish/v1
+=== svalinn_scan-0.1.0.tar.gz  (attestation_bundles=1)
+  publisher: {"environment": "release", "kind": "GitHub", "repository": "suchitchopade3110-arch/Savlinn", "workflow": "release.yml"}
+  cert SAN: ['https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0'] | not_before 2026-12-02T06:35:15+00:00 | not_after 2026-12-02T06:45:15+00:00
+    issuer: https://token.actions.githubusercontent.com
+    issuer(v2): https://token.actions.githubusercontent.com
+    build_signer_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_signer_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    runner_environment: github-hosted
+    source_repository_uri: https://github.com/suchitchopade3110-arch/Savlinn
+    source_repository_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    source_repository_ref: refs/tags/v0.1.0
+    source_repository_identifier: 1441491366
+    source_repository_owner_uri: https://github.com/suchitchopade3110-arch
+    build_config_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_config_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    build_trigger: push
+    run_invocation_uri: https://github.com/suchitchopade3110-arch/Savlinn/actions/runs/46820061433/attempts/2
+    source_repo_visibility: public
+  statement subject: [{'name': 'svalinn_scan-0.1.0.tar.gz', 'digest': {'sha256': '8312f4034ca9a89dd7afd9fc0eb8bf9b0482e6736d840e192f528fe566d7717c'}}] | predicateType: https://docs.pypi.org/attestations/publish/v1
+=== svalinn_probe-0.1.0-py3-none-any.whl  (attestation_bundles=1)
+  publisher: {"environment": "release", "kind": "GitHub", "repository": "suchitchopade3110-arch/Savlinn", "workflow": "release.yml"}
+  cert SAN: ['https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0'] | not_before 2026-12-02T06:35:22+00:00 | not_after 2026-12-02T06:45:22+00:00
+    issuer: https://token.actions.githubusercontent.com
+    issuer(v2): https://token.actions.githubusercontent.com
+    build_signer_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_signer_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    runner_environment: github-hosted
+    source_repository_uri: https://github.com/suchitchopade3110-arch/Savlinn
+    source_repository_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    source_repository_ref: refs/tags/v0.1.0
+    source_repository_identifier: 1441491366
+    source_repository_owner_uri: https://github.com/suchitchopade3110-arch
+    build_config_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_config_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    build_trigger: push
+    run_invocation_uri: https://github.com/suchitchopade3110-arch/Savlinn/actions/runs/46820061433/attempts/2
+    source_repo_visibility: public
+  statement subject: [{'name': 'svalinn_probe-0.1.0-py3-none-any.whl', 'digest': {'sha256': '89e1419c0b9f04667a723886efda74f3b9c529f82d86b4579e2ff24f64d26ecf'}}] | predicateType: https://docs.pypi.org/attestations/publish/v1
+=== svalinn_probe-0.1.0.tar.gz  (attestation_bundles=1)
+  publisher: {"environment": "release", "kind": "GitHub", "repository": "suchitchopade3110-arch/Savlinn", "workflow": "release.yml"}
+  cert SAN: ['https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0'] | not_before 2026-12-02T06:35:22+00:00 | not_after 2026-12-02T06:45:22+00:00
+    issuer: https://token.actions.githubusercontent.com
+    issuer(v2): https://token.actions.githubusercontent.com
+    build_signer_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_signer_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    runner_environment: github-hosted
+    source_repository_uri: https://github.com/suchitchopade3110-arch/Savlinn
+    source_repository_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    source_repository_ref: refs/tags/v0.1.0
+    source_repository_identifier: 1441491366
+    source_repository_owner_uri: https://github.com/suchitchopade3110-arch
+    build_config_uri: https://github.com/suchitchopade3110-arch/Savlinn/.github/workflows/release.yml@refs/tags/v0.1.0
+    build_config_digest: a44a51da571b9aec349c1b2636e0cac6bbef3e00
+    build_trigger: push
+    run_invocation_uri: https://github.com/suchitchopade3110-arch/Savlinn/actions/runs/46820061433/attempts/2
+    source_repo_visibility: public
+  statement subject: [{'name': 'svalinn_probe-0.1.0.tar.gz', 'digest': {'sha256': '4bebcaeb38cdf1eb25f532fb1a0e8f344978d67efafe3792eabe2ba0501439fc'}}] | predicateType: https://docs.pypi.org/attestations/publish/v1

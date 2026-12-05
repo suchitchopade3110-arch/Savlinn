@@ -1,0 +1,85 @@
+### c13-docker-down: env DOCKER_HOST=unix:///nonexistent.sock $W/uservenv/bin/svalinn scan $W/tag/examples/quickstart-app --out $W/runs/o1
+exit=3
+svalinn scan: DockerUnavailable: The Docker daemon is not reachable (`docker version` could not reach the server). Start Docker and run again. `svalinn scan` never falls back to an in-process scan.
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-image-missing: $W/uservenv/bin/svalinn scan $W/tag/examples/quickstart-app --image ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:0000000000000000000000000000000000000000000000000000000000000000 --out $W/runs/o2
+exit=3
+svalinn scan: IncompleteError: scanner image 'ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:0000000000000000000000000000000000000000000000000000000000000000' is not available locally (docker pull it first); nothing was scanned
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-image-missing-tag: $W/uservenv/bin/svalinn scan $W/tag/examples/quickstart-app --image svalinn-scanner:does-not-exist --out $W/runs/o3
+exit=3
+svalinn scan: IncompleteError: scanner image 'svalinn-scanner:does-not-exist' is not available locally (docker pull it first); nothing was scanned
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-default-image-absent: $W/uservenv/bin/svalinn scan $W/tag/examples/quickstart-app --out $W/runs/o3b
+exit=3
+svalinn scan: IncompleteError: scanner image 'svalinn-scanner:dev' is not available locally (run `make image` to build it); nothing was scanned
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-subdir-no-commit: $W/uservenv/bin/svalinn scan $W/tag/examples/quickstart-app --out $W/runs/o4
+exit=3
+svalinn scan: IncompleteError: scanner image 'svalinn-scanner:dev' is not available locally (run `make image` to build it); nothing was scanned
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-subdir-no-commit-notgit: bash -c mkdir -p $W/nogit && cp -r $W/tag/examples/quickstart-app $W/nogit/ && $W/uservenv/bin/svalinn scan $W/nogit/quickstart-app --out $W/runs/o5
+exit=3
+svalinn scan: IncompleteError: scanner image 'svalinn-scanner:dev' is not available locally (run `make image` to build it); nothing was scanned
+svalinn scan: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-probe-no-nonprod: $W/uservenv/bin/svalinn probe --target $W/tag/bench/target.yaml --out $W/runs/o6
+exit=2
+svalinn probe: UsageError: SVALINN_RUN_TOKEN is not set (share it with the app under test)
+
+### c13-probe-no-target: $W/uservenv/bin/svalinn probe --non-prod --out $W/runs/o7
+exit=2
+svalinn probe: UsageError: --target is required
+
+### c13-probe-no-nonprod-token: $W/uservenv/bin/svalinn probe --target $W/tag/bench/target.yaml --out $W/runs/o6
+exit=3
+Estimated calls to the app: 54 (10 probes, 50 variants, 50 iterations; limit 500; control requests for events, run management and the model counter are not counted)
+svalinn probe: IncompleteError: cannot read the model request counter
+svalinn probe: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-probe-target-not-running: $W/uservenv/bin/svalinn probe --non-prod --target $W/tag/bench/target.yaml --out $W/runs/o8
+exit=2
+svalinn probe: UsageError: --i-own-this-target and --non-prod must be given together
+
+### c13-probe-nonprivate-no-flags: $W/uservenv/bin/svalinn probe --target $W/runs/public-target.yaml --out $W/runs/o9
+exit=3
+Estimated calls to the app: 54 (10 probes, 50 variants, 50 iterations; limit 500; control requests for events, run management and the model counter are not counted)
+svalinn probe: IncompleteError: cannot resolve the target host name
+svalinn probe: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-probe-nonprivate-both-flags: $W/uservenv/bin/svalinn probe --non-prod --i-own-this-target --target $W/runs/public-target.yaml --out $W/runs/o10
+exit=3
+Estimated calls to the app: 54 (10 probes, 50 variants, 50 iterations; limit 500; control requests for events, run management and the model counter are not counted)
+svalinn probe: IncompleteError: cannot resolve the target host name
+svalinn probe: INCOMPLETE (exit 3); the result can't be trusted.
+
+### c13-probe-nonprivate-ip-no-flags (203.0.113.9, TEST-NET-3: must be refused before any request)
+Estimated calls to the app: 54 (10 probes, 50 variants, 50 iterations; limit 500; control requests for events, run management and the model counter are not counted)
+svalinn probe: UsageError: the target resolves to a public address; probing it needs both --i-own-this-target and --non-prod
+exit=2
+### STAND-IN: local tag svalinn-scanner:dev = plain distroless base (NOT the Svalinn image); only the pre-run CLI logic is observed
+### c13-sub-git: scan /tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/examples/quickstart-app (no --commit)
+svalinn scan: INCOMPLETE: the scan engine exited with code 2: unknown option --image-digest usage: /usr/bin/python3.11 [option] ... [-c cmd | -m mod | file | -] [arg] ... Try `python -h' for more information.
+         Svalinn report (0 of 37 risks shown)          
+┏━━━━━━┳━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃ Risk ┃ Status ┃ Enforced ┃ Evidence ┃ Title ┃ Flags ┃
+┡━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+└──────┴────────┴──────────┴──────────┴───────┴───────┘
+Gate: incomplete
+- run INCOMPLETE: svalinn-container: TOOL_ERROR
+exit=3
+### c13-sub-nogit: scan /tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/nogit/quickstart-app (no --commit)
+svalinn scan: INCOMPLETE: the scan engine exited with code 2: unknown option --image-digest usage: /usr/bin/python3.11 [option] ... [-c cmd | -m mod | file | -] [arg] ... Try `python -h' for more information.
+         Svalinn report (0 of 37 risks shown)          
+┏━━━━━━┳━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃ Risk ┃ Status ┃ Enforced ┃ Evidence ┃ Title ┃ Flags ┃
+┡━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+└──────┴────────┴──────────┴──────────┴───────┴───────┘
+Gate: incomplete
+- run INCOMPLETE: svalinn-container: TOOL_ERROR
+exit=3

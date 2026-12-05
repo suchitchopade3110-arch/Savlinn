@@ -1,0 +1,14 @@
+### C10 step 1: README line 1, run character for character (pipx 1.19.2, python3.11)
+$ pipx install svalinn-scan
+    b0/scratchpad/pipx-bin' is not on your PATH environment variable. These
+    apps will not be globally accessible until your PATH is updated. Run `pipx
+    ensurepath` to automatically add it, or manually modify your PATH in your
+    shell's config file (e.g. ~/.bashrc).
+done! ✨ 🌟 ✨
+exit=0
+svalinn 0.1.0
+exit=0
+$ docker pull ghcr.io/suchitchopade3110-arch/svalinn-scanner@sha256:ab2cc260e88ef1ba39d1fc16be0c71e8a7cdb007cd6f5fe630b9c7b0dab43e5f
+NOT CHECKED: unreachable. Exact error (signed URL redacted): see B7-anonymous-pull.txt ->  Forbidden (agent proxy: no rule or network setting allows this host)  [host pkg-containers.githubusercontent.com]
+$ svalinn scan . --image <digest>
+NOT CHECKED: needs the image above. Without it the CLI exits 3 'scanner image ... is not available locally (docker pull it first); nothing was scanned' (C13-errorpaths.txt), as documented.

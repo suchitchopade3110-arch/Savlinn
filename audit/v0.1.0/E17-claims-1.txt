@@ -1,0 +1,18 @@
+## svalinn register validate (installed from PyPI)
+svalinn register validate: valid. 37 risks, 11 with sub-controls (assessable in this version), 26 reserved (NOT_ASSESSED).
+Digest: f001234932098d1e3b6111f3780edf7c5614226ada988e900fa9a634f7172081
+exit=0
+## statuses in the installed package
+svalinn.core.resolver Status ['FAILURE_OBSERVED', 'LIKELY_FAILURE', 'CONTROL_DETECTED', 'ENFORCEMENT_OBSERVED', 'NO_FAILURE_OBSERVED', 'FEATURE_NOT_DETECTED', 'NOT_ASSESSED', 'STALE', 'INCOMPLETE']
+svalinn.core.evidence Status ['FAILURE_OBSERVED', 'LIKELY_FAILURE', 'CONTROL_DETECTED', 'ENFORCEMENT_OBSERVED', 'NO_FAILURE_OBSERVED', 'FEATURE_NOT_DETECTED', 'NOT_ASSESSED', 'STALE', 'INCOMPLETE']
+risks: 37
+risks with sub_controls: 0 []
+## any network-capable imports in the scanner package (src/svalinn)
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/rules/config_rules.py:10:from urllib.parse import urlsplit
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/client.py:26:import httpx
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/target.py:19:from urllib.parse import urlsplit
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/run.py:30:import httpx
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/netguard.py:19:import socket
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/netguard.py:24:import httpx
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/prober/modelcount.py:21:import httpx
+/tmp/claude-0/-home-user-Savlinn/bfa31d14-d405-5bb7-8d44-cdb739ba2fb0/scratchpad/tag/src/svalinn/core/outputs/sarif.py:14:from urllib.parse import quote

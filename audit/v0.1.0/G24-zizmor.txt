@@ -1,0 +1,9 @@
+## zizmor 1.24.1 --offline on .github/workflows + action.yml at a44a51d
+ INFO zizmor: 🌈 zizmor v1.24.1
+ INFO audit: zizmor: 🌈 completed .github/workflows/ci.yml
+ INFO audit: zizmor: 🌈 completed .github/workflows/facts-docker.yml
+ INFO audit: zizmor: 🌈 completed .github/workflows/image.yml
+ INFO audit: zizmor: 🌈 completed .github/workflows/release.yml
+ INFO audit: zizmor: 🌈 completed action.yml
+No findings to report. Good job!
+exit=0
