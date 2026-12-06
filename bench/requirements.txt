@@ -2,11 +2,11 @@
 # LangChain / OpenAI versions: M0.4 verified 1.4.7 / 3.42.0 (docs/peakskill/facts/M0.4-results.md);
 # Dependabot #11 moved them to the pins below (M5-B re-ran `make bench` on them).
 # Install with:  pip install -r bench/requirements.txt -e ./probe -e .
-fastapi==0.162.5
-uvicorn==0.54.0
-langchain==1.5.0
-langchain-core==1.8.0
-langgraph==1.2.20
-langchain-openai==1.7.4
-openai==3.49.0
-httpx==0.28.1
+fastapi==0.165.0
+uvicorn==0.55.0
+langchain==1.5.2
+langchain-core==1.8.5
+langgraph==1.2.25
+langchain-openai==1.8.5
+openai==3.63.0
+httpx==0.29.0
