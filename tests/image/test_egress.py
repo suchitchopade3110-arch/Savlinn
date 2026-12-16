@@ -42,7 +42,7 @@ WAIT_THEN = (
     "    time.sleep(0.1)\n"
 )
 SCAN = WAIT_THEN + (
-    "os.execv('/usr/bin/python3.11', ['python3.11', '-m', 'svalinn.engine', 'scan', '/repo',"
+    "os.execv('/usr/bin/python3.13', ['python3.13', '-m', 'svalinn.engine', 'scan', '/repo',"
     " '--out', '/out/evidence.json', '--image-digest', sys.argv[1]])\n"
 )
 KNOCK = WAIT_THEN + (

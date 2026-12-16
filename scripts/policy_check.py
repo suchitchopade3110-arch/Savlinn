@@ -305,7 +305,7 @@ def image_inventory(ref: str) -> dict:  # type: ignore[type-arg]
         )
     run = subprocess.run(
         [docker, "run", "--rm", "--pull", "never", "--network", "none", "--entrypoint",
-         "/usr/bin/python3.11", ref, "-c", IMAGE_SNIPPET],
+         "/usr/bin/python3.13", ref, "-c", IMAGE_SNIPPET],
         capture_output=True, text=True, check=False, timeout=300,
     )  # fmt: skip
     if run.returncode != 0:

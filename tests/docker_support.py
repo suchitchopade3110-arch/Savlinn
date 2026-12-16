@@ -173,7 +173,7 @@ def detached_args(
         head[head.index("--log-driver") + 1] = "local"
     if network is not None and "--network" in head:
         head[head.index("--network") + 1] = network
-    return [*head, "--entrypoint", "/usr/bin/python3.11", image, *command]
+    return [*head, "--entrypoint", "/usr/bin/python3.13", image, *command]
 
 
 def unhardened_args(spec: object, docker: str = "docker") -> list[str]:
