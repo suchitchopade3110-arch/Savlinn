@@ -1,0 +1,154 @@
+{
+ "images": {
+  "baseline": "sha256:bd538045eec4a2982e93ea4457785757062bc363f33ed2efc9a57839af86d85c",
+  "candidate": "sha256:8e73669b88f7ae123ed76c83383e65853ac8e531ecd3e39d4fe9eb1b66d17988"
+ },
+ "rows": [
+  {
+   "baseline_scanned": 1,
+   "candidate_scanned": 1,
+   "findings": 0,
+   "given": 1,
+   "problems": [],
+   "repo": "fixture:bandit_hostile",
+   "scanned_sha256": {
+    "baseline": "568470d013cd12e4f388206520da39ab9a4e4c3c6b95846cbc281abc1ba3c959",
+    "candidate": "568470d013cd12e4f388206520da39ab9a4e4c3c6b95846cbc281abc1ba3c959"
+   }
+  },
+  {
+   "baseline_scanned": 0,
+   "candidate_scanned": 0,
+   "findings": 0,
+   "given": 0,
+   "note": "no Python file: nothing was compared",
+   "problems": [],
+   "repo": "fixture:bandit_ours",
+   "scanned_sha256": {
+    "baseline": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  {
+   "baseline_scanned": 5,
+   "candidate_scanned": 5,
+   "findings": 0,
+   "given": 5,
+   "problems": [],
+   "repo": "fixture:semgrep_hostile",
+   "scanned_sha256": {
+    "baseline": "80c4d26f2f63429ed5426dfa9962c8b3758aff880c9e89c55d7d877e69f858fb",
+    "candidate": "80c4d26f2f63429ed5426dfa9962c8b3758aff880c9e89c55d7d877e69f858fb"
+   }
+  },
+  {
+   "baseline_scanned": 0,
+   "candidate_scanned": 0,
+   "findings": 0,
+   "given": 0,
+   "note": "no Python file: nothing was compared",
+   "problems": [],
+   "repo": "fixture:semgrep_rules",
+   "scanned_sha256": {
+    "baseline": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  {
+   "baseline_scanned": 7,
+   "candidate_scanned": 7,
+   "findings": 0,
+   "given": 7,
+   "problems": [],
+   "repo": "fixture:bench",
+   "scanned_sha256": {
+    "baseline": "39925766e301ee5bb9b0e8b535c0e7c32e27403bd9a522b6492f44ba7b578089",
+    "candidate": "39925766e301ee5bb9b0e8b535c0e7c32e27403bd9a522b6492f44ba7b578089"
+   }
+  },
+  {
+   "baseline_scanned": 1,
+   "candidate_scanned": 1,
+   "findings": 0,
+   "given": 1,
+   "problems": [],
+   "repo": "fixture:examples",
+   "scanned_sha256": {
+    "baseline": "91530f8e96dad6e4dc30968af17616814a37e05363dfdf0bcb42b827af99ba81",
+    "candidate": "91530f8e96dad6e4dc30968af17616814a37e05363dfdf0bcb42b827af99ba81"
+   }
+  },
+  {
+   "baseline_scanned": 541,
+   "candidate_scanned": 541,
+   "findings": 0,
+   "given": 541,
+   "problems": [],
+   "repo": "bench:scrapy",
+   "scanned_sha256": {
+    "baseline": "ed763b1979868dd54ec3439385c4964b723bb7c8519ae79afc967d3ba801e45c",
+    "candidate": "ed763b1979868dd54ec3439385c4964b723bb7c8519ae79afc967d3ba801e45c"
+   }
+  },
+  {
+   "baseline_scanned": 2649,
+   "candidate_scanned": 2649,
+   "findings": 0,
+   "given": 2649,
+   "problems": [],
+   "repo": "bench:langchain",
+   "scanned_sha256": {
+    "baseline": "9e636d5ecfdeb18143ec2426e6cf637c3180d118892d195e845edc8bad864c4f",
+    "candidate": "9e636d5ecfdeb18143ec2426e6cf637c3180d118892d195e845edc8bad864c4f"
+   }
+  },
+  {
+   "baseline_scanned": 3215,
+   "candidate_scanned": 3215,
+   "findings": 0,
+   "given": 3215,
+   "problems": [],
+   "repo": "bench:llama_index",
+   "scanned_sha256": {
+    "baseline": "50fc570473c8d42e28478f66f5477bf11626bb7927a5374821441c2f7d4cbc15",
+    "candidate": "50fc570473c8d42e28478f66f5477bf11626bb7927a5374821441c2f7d4cbc15"
+   }
+  },
+  {
+   "baseline_scanned": 5036,
+   "candidate_scanned": 5036,
+   "findings": 0,
+   "given": 5036,
+   "problems": [],
+   "repo": "bench:transformers",
+   "scanned_sha256": {
+    "baseline": "c549f3a72e4ad4bff9e28faed811732f218aa30d69ac32a8561e6db2944e48ad",
+    "candidate": "c549f3a72e4ad4bff9e28faed811732f218aa30d69ac32a8561e6db2944e48ad"
+   }
+  },
+  {
+   "baseline_scanned": 83,
+   "candidate_scanned": 83,
+   "findings": 0,
+   "given": 83,
+   "problems": [],
+   "repo": "bench:flask",
+   "scanned_sha256": {
+    "baseline": "6b7535d7249fffdc63d41b7250a1344da070dfe3b92db1f0365e8896cbbe7ce0",
+    "candidate": "6b7535d7249fffdc63d41b7250a1344da070dfe3b92db1f0365e8896cbbe7ce0"
+   }
+  },
+  {
+   "baseline_scanned": 1,
+   "candidate_scanned": 1,
+   "findings": 7,
+   "given": 1,
+   "problems": [],
+   "repo": "dir:planted",
+   "scanned_sha256": {
+    "baseline": "38069a2806b880ee6d4d08902fa370c26c1fd939eeb5ff48b0ba2074a0fec16a",
+    "candidate": "38069a2806b880ee6d4d08902fa370c26c1fd939eeb5ff48b0ba2074a0fec16a"
+   }
+  }
+ ]
+}

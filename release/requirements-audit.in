@@ -1,0 +1,6 @@
+# The advisory gate (M6-E): pip-audit, pinned. Dev and CI only, never a runtime dependency of
+# svalinn, svalinn-probe or the scanner image. Locked with hashes in requirements-audit.lock:
+#   uv pip compile release/requirements-audit.in --generate-hashes --python-version 3.11 \
+#       --universal -o release/requirements-audit.lock
+# Install: python -m pip install --require-hashes --no-deps -r release/requirements-audit.lock
+pip-audit==2.10.1

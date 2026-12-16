@@ -139,6 +139,24 @@ jobs:
       - run: make policy-check
       - run: make bench-static-light
 
+  advisories:
+    # M6-E: no known advisory in the scanner image's lock files (docker/requirements-tools.lock and
+    # requirements-runtime.lock). pip-audit is pinned with hashes in release/requirements-audit.lock;
+    # a documented, unexpired exception (docs/peakskill/ADVISORY-EXCEPTIONS.md) is the only way to
+    # ignore an advisory. Needs network (the PyPI advisory API); needs no secret and no write scope.
+    name: advisories (pip-audit gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet --require-hashes --no-deps -r release/requirements-audit.lock
+      - run: python scripts/pip_audit_gate.py
+
   bench-static:
     # M3-B / F9 (N5, M3.9): the ~100 kLOC speed target and the budget runs on the runner's cores.
     # Pinned public repositories are fetched at exact commits; the table goes to the job summary.

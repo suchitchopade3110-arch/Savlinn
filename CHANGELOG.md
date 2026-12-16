@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Build the static scanner image with Python 3.13 on Debian 13 distroless.
+- Semgrep 1.189.0 in the scanner image (was 1.185.0); it also moves OpenTelemetry to 1.45.3.
+
+### Security
+- Scanner image: the two OpenTelemetry advisories (CVE-2026-114603, CVE-2026-126360) in Semgrep's dependencies are fixed. Six advisories remain in `mcp` 1.29.0 and `wcmatch` 8.5.2, which every Semgrep release still pins; they are proposed as documented exceptions (`docs/peakskill/ADVISORY-EXCEPTIONS.md`) and wait for approval.
+- New `pip-audit` gate (`scripts/pip_audit_gate.py`): CI and the release image workflow fail on any known advisory in the scanner image's lock files, unless a reviewed, unexpired exception lists it.
 
 ## [0.1.0] - 2026-12-01
 

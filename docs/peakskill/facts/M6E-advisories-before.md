@@ -41,28 +41,24 @@ Confirmed by resolution (`uv pip compile --universal --generate-hashes --python-
 - Semgrep 1.188.0 and 1.189.0 resolve to `mcp==1.29.0`, `wcmatch==8.5.2`, `opentelemetry-api==1.45.3`. pip-audit on both: 6 advisories left (5 `mcp`, 1 `wcmatch`). The two OpenTelemetry advisories are gone.
 - `semgrep==1.189.0` with `mcp>=1.30.0` and `wcmatch>=11.2` added: `No solution found` ("semgrep>=1.189.0 depends on wcmatch>=8.3,<9.dev0").
 
-## 3. Decision 2 applies: stop
+## 3. Decision 2 applied: stop (2026-12-16, first pass)
 
-Goal decision 2: if no Semgrep release allows the fixed versions, stop and bring back the options. Nothing was locked, built or changed beyond this file and the state files.
+Goal decision 2: if no Semgrep release allows the fixed versions, stop and bring back the options.
+Nothing was locked or built in that pass. The options, each with its cost, and the recommendation
+(a1, fallback b1) are in the PR description of that pass and in DECISIONS 2026-12-16.
 
-### Facts that bear on the options
+Facts that bore on the options (read from Semgrep 1.189.0's wheel, not measured then):
 
-- `mcp` is imported only by Semgrep's own `semgrep mcp` subcommand (`semgrep/commands/mcp.py`, `semgrep/mcp/*`). The runner calls `semgrep scan` with an explicit file list. In this image `mcp` is installed but is not imported by a scan.
-- `wcmatch` is used in one place: `semgrep/target_manager.py:1004`, `glob.globmatch(path, pattern, flags=glob.GLOBSTAR | glob.DOTGLOB)`, for path-include patterns. Svalinn passes an explicit file list and its own rules, so this path is exercised only lightly. That is a reading of the code, not a measurement.
-- `wcmatch 11.2` needs Python >= 3.11 and `bracex >= 3.2` (new floor; the lock has an older `bracex`). The image is Python 3.13, so the interpreter is fine. `mcp 1.30.0` is MIT, `wcmatch 11.2` is MIT: no licence change expected for N10. Not yet run through `make policy-check`.
-- Fixed `mcp` also fixes `mcp 2.2.0`, a major version Semgrep's `==1.29.0` pin certainly does not cover. 1.30.0 is the conservative target.
+- `mcp` is imported by Semgrep's own `semgrep mcp` command; `wcmatch` is called in one place,
+  `semgrep/target_manager.py:1004`, `glob.globmatch(...)`, to apply a rule's `paths: include/exclude`.
+- `wcmatch 11.2` needs Python >= 3.11 and `bracex >= 3.2`; `mcp 1.30.0` and `wcmatch 11.2` are MIT.
 
-### Options (each with its cost)
+## 4. Resolution (Suchit, 2026-12-16)
 
-| | Option | Cost / risk |
-|---|---|---|
-| (a1) | Bump to **Semgrep 1.189.0** (fixes the 2 OpenTelemetry advisories) and override `mcp>=1.30.0` and `wcmatch>=11.2` with a constraints file, installed against Semgrep's declared ranges | Closes all 8. The install violates Semgrep's own metadata (`pip check` would be expected to report the conflict; not run; `--no-deps` is barred by decision 3, so the override must come through the resolver or an override file). Acceptable only if Semgrep's test of our rules, `make bench-static` and the 90-repo run show no change. `wcmatch` 8 to 11 is three majors on the path-matching code. |
-| (a2) | Keep **1.185.0** and apply the same override for all three packages | Same override risk, and no OpenTelemetry fix from upstream. Strictly worse than a1 except for a smaller diff. |
-| (b1) | Bump to **1.189.0** (closes the 2 OpenTelemetry advisories properly) and record the 6 remaining advisories as not reachable, per CVE, in `ADVISORY-EXCEPTIONS.md` | Gate runs with 6 `--ignore-vuln` entries and a 90-day review-by date. Needs Suchit's acceptance. The v0.1.1 claim becomes "no *unreviewed* advisories", not "none". A user's own scanner still flags 6. |
-| (b2) | Keep **1.185.0** and record all 8 as not reachable | Smallest change. 8 exceptions. Weakest message for a security tool. |
-| (c) | Wait for a Semgrep release that moves `mcp` and `wcmatch` | Zero risk to behaviour. F1 stays open on the shipped image for an unknown time. |
-| (d) | Not in the goal, noted only: remove `mcp` from the image by building without Semgrep's `mcp` extra | Not possible: `mcp` is a hard `Requires-Dist`, not an extra, and `--no-deps` is barred. Listed so the option is not rediscovered. |
-
-Recommendation: **(a1) for the measured run, with (b1) as the fallback.** Reason: it is the only route that gets to zero advisories, the `mcp` code path is not on the scan path, and the `wcmatch` path is one glob call that the existing bench and the 90-repo run can check. The override is the part that needs Suchit's yes, because the goal says not to choose it. If Suchit declines the override, take (b1) and review each `mcp` and `wcmatch` CVE text for reachability before accepting it.
-
-Nothing else was built. The pip-audit gate (goal step 5) does not depend on this choice and can go ahead once the choice is made; with (b1) it would carry the 6 documented ignores.
+Suchit chose (a1), Semgrep 1.189.0 plus the override `mcp>=1.30.0`, `wcmatch>=11.2`, on three
+conditions, and said that if any fails the fallback is (b1) with the six exceptions written for
+approval. The outcome is in `M6E-advisories-after.md`: conditions 1 (same files scanned) and 3 (same
+results, N10) held; **condition 2 failed** (a real scan imports `mcp`), so (b1) is what this branch
+ships. Chosen version: **Semgrep 1.189.0**, the newest release, with Semgrep's own declared closure
+(it fixes the two OpenTelemetry advisories); `mcp 1.29.0` and `wcmatch 8.5.2` stay, with six
+exceptions proposed and not yet approved.
