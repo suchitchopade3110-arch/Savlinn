@@ -61,19 +61,28 @@ DENY_PREFIX = (
 #: Licence fields that are fine to ignore as "unknown" for a package, with the reason (checked by
 #: hand against the package). Empty by design; add one only with a reason.
 LICENCE_OVERRIDES: dict[str, str] = {}
-#: GPL-family packages in the *base image* (Debian, via distroless) that ship unmodified and are
-#: not linked into Svalinn's code. Recorded as an open question for Suchit (PROGRESS): N10 says "no
-#: GPL in the image closure" and the Debian base is not something this repository builds.
+#: Reviewed Debian base packages under N10. Each acknowledgement must name an installed package.
 BASE_IMAGE_GPL_ACKNOWLEDGED = frozenset(
     {
-        "base-files", "netbase", "libreadline8", "libgcc-s1", "libstdc++6", "libgomp1",
-        "gcc-12-base", "libc6", "libnsl2", "libtirpc3", "libdb5.3", "libkrb5-3", "libk5crypto3",
-        "libgssapi-krb5-2", "libkrb5support0", "libkeyutils1", "libcom-err2", "libcrypt1",
-        "libtinfo6", "libncursesw6", "libssl3", "libbz2-1.0", "libexpat1", "libffi8", "liblzma5",
-        "libsqlite3-0", "libuuid1", "zlib1g", "media-types", "tzdata", "ca-certificates",
-        "python3.11-minimal", "libpython3.11-minimal", "libpython3.11-stdlib", "python3-distutils",
+        "base-files", "ca-certificates", "libbz2-1.0", "libc-bin", "libc6", "libcom-err2",
+        "libcrypt1", "libdb5.3t64", "libexpat1", "libffi8", "libgcc-s1", "libgomp1",
+        "libgssapi-krb5-2", "libk5crypto3", "libkeyutils1", "libkrb5-3", "libkrb5support0",
+        "liblzma5", "libncursesw6", "libnsl2", "libreadline8t64", "libsqlite3-0", "libssl3t64",
+        "libstdc++6", "libtinfo6", "libtirpc3t64", "libuuid1", "libzstd1", "media-types",
+        "netbase", "tzdata", "zlib1g",
     }
 )  # fmt: skip
+#: Exact bytes of /usr/share/doc/<package>/copyright reviewed for AGPL references in licence text.
+BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED = {
+    "base-files": (
+        "c84c664bce3a83eaa327bb9e354c0df588bc535b5e95474aab7ca3cce74937cd",
+        "The copyright file lists a verbatim copy of the AGPL licence text.",
+    ),
+    "ca-certificates": (
+        "e85e1bcad3a915dc7e6f41412bc5bdeba275cadd817896ea0451f2140a93967c",
+        "The MPL-2.0 text names AGPLv3 in its definition of a secondary licence.",
+    ),
+}
 #: Documented exceptions inside the Python closure: Semgrep is LGPL-2.1 (shipped unmodified, run
 #: as a separate program, licence text + source pointer in the image and NOTICE).
 LGPL_OK = {"semgrep"}
@@ -258,7 +267,7 @@ def locks_closure() -> list[Dist]:
 
 
 IMAGE_SNIPPET = r"""
-import email, glob, json, os, re
+import email, glob, hashlib, json, os, re
 out = {"python": [], "os": [], "doc": {}}
 def lic(msg):
     parts = [msg.get("License-Expression") or "", msg.get("License") or ""]
@@ -281,10 +290,12 @@ for f in sorted(glob.glob("/var/lib/dpkg/status.d/*")):
     pkg = re.search(r"^Package: (.+)$", text, re.M).group(1)
     ver = re.search(r"^Version: (.+)$", text, re.M)
     cp = "/usr/share/doc/%s/copyright" % pkg
-    raw = open(cp, errors="replace").read() if os.path.exists(cp) else ""
+    copyright_bytes = open(cp, "rb").read() if os.path.exists(cp) else None
+    raw = copyright_bytes.decode("utf-8", errors="replace") if copyright_bytes is not None else ""
     out["os"].append({"name": pkg, "version": ver.group(1) if ver else "?",
                       "licences": sorted(set(re.findall(r"^License:\s*(.+)$", raw, re.M))),
-                      "affero_or_sspl": bool(re.search(r"AGPL|Affero|SSPL|Server Side Public", raw))})
+                      "copyright_sha256": hashlib.sha256(copyright_bytes).hexdigest() if copyright_bytes is not None else None,
+                      "affero_or_sspl": bool(re.search(r"AGPL|Affero|SSPL|Server Side Public", raw, re.I))})
 d = "/usr/share/doc/svalinn/licences"
 out["doc"] = {"files": sorted(os.listdir(d)) if os.path.isdir(d) else []}
 for name in ("SEMGREP-SOURCE.txt", "LGPL-2.1.txt", "NOTICE"):
@@ -305,12 +316,23 @@ def image_inventory(ref: str) -> dict:  # type: ignore[type-arg]
         )
     run = subprocess.run(
         [docker, "run", "--rm", "--pull", "never", "--network", "none", "--entrypoint",
-         "/usr/bin/python3.11", ref, "-c", IMAGE_SNIPPET],
+         "/usr/bin/python3.13", ref, "-c", IMAGE_SNIPPET],
         capture_output=True, text=True, check=False, timeout=300,
     )  # fmt: skip
     if run.returncode != 0:
         raise SystemExit(f"policy-check: could not list the image's packages: {run.stderr[-300:]}")
     return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def copyright_problem(name: str, sha256: str | None, affero_or_sspl: bool) -> str | None:
+    acknowledgement = BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED.get(name)
+    if acknowledgement is not None:
+        reviewed_sha256, _ = acknowledgement
+        if sha256 != reviewed_sha256:
+            return f"N10 [image/os] {name}: the reviewed copyright file is missing or changed"
+    elif affero_or_sspl:
+        return f"N10 [image/os] {name}: an AGPL/SSPL licence is named in its copyright file"
+    return None
 
 
 def check_image(data: dict, notice: Path) -> list[str]:  # type: ignore[type-arg]
@@ -322,14 +344,18 @@ def check_image(data: dict, notice: Path) -> list[str]:  # type: ignore[type-arg
     for required in ("semgrep", "bandit", "svalinn-scan"):
         if required not in names:
             problems.append(f"closure: {required} is not installed in the image")
+    os_names = {pkg["name"] for pkg in data["os"]}
+    reviewed_names = BASE_IMAGE_GPL_ACKNOWLEDGED | BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED.keys()
+    for name in sorted(reviewed_names - os_names):
+        problems.append(f"N10 [image/os] {name}: acknowledged package is missing from the image")
     for pkg in data["os"]:
         why = denied_name(pkg["name"])
         if why:
             problems.append(f"N2 [image/os] {why}")
-        if pkg["affero_or_sspl"]:
-            problems.append(
-                f"N10 [image/os] {pkg['name']}: an AGPL/SSPL licence is named in its copyright file"
-            )
+        if problem := copyright_problem(
+            pkg["name"], pkg["copyright_sha256"], pkg["affero_or_sspl"]
+        ):
+            problems.append(problem)
         if (
             any(licence_problem(lic) for lic in pkg["licences"])
             and pkg["name"] not in BASE_IMAGE_GPL_ACKNOWLEDGED

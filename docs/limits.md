@@ -71,7 +71,7 @@ A run is `INCOMPLETE`, never a pass, when:
 * a cap is hit: file size or count, bytes read, parser depth or alias count, the memory budget, the
   output size, a line longer than 4,000 characters in a file that mentions `SVALINN_TEST_MODE` (the
   line rules skipped it). The marker names the cap and its value;
-* a Python file does not parse (including syntax newer than the scanner image's Python 3.11, and a
+* a Python file does not parse (including syntax newer than the scanner image's Python 3.13, and a
   template with `{% %}` in a `.py` file), or a notebook cell is not Python, or a requirements file
   includes a file that is not in the repository;
 * a rule fails on a hostile file (recursion or memory limit): its findings are missing and the marker

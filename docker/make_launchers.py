@@ -12,7 +12,7 @@ import configparser
 import sys
 from pathlib import Path
 
-INTERPRETER = "/usr/bin/python3.11"
+INTERPRETER = "/usr/bin/python3.13"
 
 
 def entry_point(target: Path, name: str) -> str:

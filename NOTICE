@@ -49,9 +49,15 @@ The scanner image (docker/scanner.Dockerfile) contains, besides Svalinn (Apache-
   configuration file and ingests its output.
 - The Python packages locked with hashes in docker/requirements-*.lock; each one's licence file
   is collected under /usr/share/doc/svalinn/licences/<package>/.
-- A distroless Python 3 base image (Debian 12 packages, unmodified, pinned by digest in
-  docker/scanner.Dockerfile). The Debian packages' copyright files are in
-  /usr/share/doc/<package>/ of the image. The reviewed list of base-OS packages whose licences
-  include a GPL-family licence (scripts/policy_check.py, BASE_IMAGE_GPL_ACKNOWLEDGED) is: base-files, ca-certificates, gcc-12-base, libbz2-1.0, libc6, libcom-err2, libcrypt1, libdb5.3, libexpat1, libffi8, libgcc-s1, libgomp1, libgssapi-krb5-2, libk5crypto3, libkeyutils1, libkrb5-3, libkrb5support0, liblzma5, libncursesw6, libnsl2, libpython3.11-minimal, libpython3.11-stdlib, libreadline8, libsqlite3-0, libssl3, libstdc++6, libtinfo6, libtirpc3, libuuid1, media-types, netbase, python3-distutils, python3.11-minimal, tzdata, zlib1g.
-  They are not modified and not linked into Svalinn; each is available as source from Debian
-  (https://www.debian.org/distrib/packages) at the version the pinned base image holds.
+- A distroless Python 3.13 base image (unmodified Debian 13 packages, pinned by digest in
+  docker/scanner.Dockerfile). The Debian copyright files are in /usr/share/doc/<package>/.
+  The N10 reviewed base-OS package names (BASE_IMAGE_GPL_ACKNOWLEDGED in
+  scripts/policy_check.py) are:
+  base-files, ca-certificates, libbz2-1.0, libc-bin, libc6, libcom-err2, libcrypt1, libdb5.3t64,
+  libexpat1, libffi8, libgcc-s1, libgomp1, libgssapi-krb5-2, libk5crypto3, libkeyutils1,
+  libkrb5-3, libkrb5support0, liblzma5, libncursesw6, libnsl2, libreadline8t64, libsqlite3-0,
+  libssl3t64, libstdc++6, libtinfo6, libtirpc3t64, libuuid1, libzstd1, media-types, netbase,
+  tzdata, zlib1g.
+  Debian provides the corresponding source (https://www.debian.org/distrib/packages) at the
+  versions in the image. The separate acknowledgements for the base-files and ca-certificates
+  copyright files apply to exact file hashes and cover references to the AGPL licence text.

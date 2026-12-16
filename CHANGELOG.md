@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Build the static scanner image with Python 3.13 on Debian 13 distroless.
+
 ## [0.1.0] - 2026-12-01
 
 First public release. Pre-alpha: every static rule and capability detector is `experimental`

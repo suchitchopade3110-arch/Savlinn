@@ -4,19 +4,16 @@
 # --cap-drop ALL, no-new-privileges, --pids-limit, --memory = --memory-swap, a size-limited
 # tmpfs, the repo mounted :ro at /repo and only /out writable.
 #
-# Base choice (DECISIONS 2026-11-04): a digest-pinned *distroless* Python 3 runtime (no shell, no
-# package manager, no coreutils) with Debian 12's Python 3.11. Semgrep's wheel ships a statically
-# linked semgrep-core and needed no library the distroless base lacks (checked by building this
-# image and scanning a fixture repo, `make image-test`), so the python:3.12-slim fallback was not
-# needed. The build stage uses the matching Debian 12 / Python 3.11 image so compiled wheels
-# have the same ABI as the runtime.
+# Debian 13's distroless Python 3.13 runtime has no shell, package manager or coreutils
+# (see the M6-C image pins in docs/peakskill/DECISIONS.md).
+# The build stage matches the runtime's Debian and Python versions for wheel compatibility.
 #
 # Supply chain: both bases are pinned by digest; every Python package is installed with
 # `pip --require-hashes` from the lock files in docker/ (hashes of every published file).
 # Build locally or in CI only. Pushing the image to a registry is publishing (M5).
 
-ARG BUILD_BASE=python:3.11-slim-bookworm@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd
-ARG RUNTIME_BASE=gcr.io/distroless/python3-debian12@sha256:7d1042ce588ab97019fe95c24ffca7bc5a82ccdac572511d5e09bda4435c89c5
+ARG BUILD_BASE=python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+ARG RUNTIME_BASE=gcr.io/distroless/python3-debian13@sha256:d8a7b1a5a8bacc87574b8e37fafaa834f87acfca20ee2cbeddda6f4c8fa4764d
 
 FROM ${BUILD_BASE} AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -61,4 +58,4 @@ USER 65532:65532
 WORKDIR /tmp
 # The repository is mounted read-only at /repo; only /out is writable. Extra arguments the CLI
 # appends (--commit, --image-digest) follow these.
-ENTRYPOINT ["/usr/bin/python3.11", "-m", "svalinn.engine", "scan", "/repo", "--out", "/out/evidence.json"]
+ENTRYPOINT ["/usr/bin/python3.13", "-m", "svalinn.engine", "scan", "/repo", "--out", "/out/evidence.json"]
