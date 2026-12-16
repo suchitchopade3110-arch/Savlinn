@@ -105,5 +105,5 @@ is a judgement for Suchit, not a proof.
 
 * `make image-test` here: see the PR; CI's "scanner image (make image-test)" job is the proof.
 * The 90-repository run `semgrep-advisories` (Suchit's, WSL2): `M6E-semgrep-diff.md`.
-* `make docs-test`: fails here at `make install` inside its container (`SSL: CERTIFICATE_VERIFY_FAILED, self-signed certificate in certificate chain`: this sandbox's TLS-inspecting proxy; the step never reaches any file M6-E touched). CI's job runs it; not a result for this branch either way.
+* `make docs-test` locally: green in CI; fails here at `make install` inside its container (`SSL: CERTIFICATE_VERIFY_FAILED, self-signed certificate in certificate chain`: this sandbox's TLS-inspecting proxy; the step never reaches any file M6-E touched). CI's job runs it; not a result for this branch either way.
 * `make eval-mutation` needs the 90 scan checkouts (`.eval-cache`), so it belongs with Suchit's run.
