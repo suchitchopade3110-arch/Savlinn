@@ -246,7 +246,7 @@ def test_a_marked_pin_pip_audit_never_reported_is_incomplete(tmp_path: Path) -> 
     lock = root / g.LOCKS[0]
     lock.write_text(
         lock.read_text()
-        + f"foo==1.0 ; python_full_version >= '3.13' \\\n    --hash=sha256:{'0' * 64}\n"
+        + f"foo==1.0 ; python_full_version >= '3.0' \\\n    --hash=sha256:{'0' * 64}\n"
     )
     runner = iter([CLEAN, CLEAN])
     code, lines = g.run_gate(
