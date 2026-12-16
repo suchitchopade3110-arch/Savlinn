@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import subprocess
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -54,12 +56,14 @@ def audit_json(*deps: dict[str, Any]) -> str:
     return json.dumps({"dependencies": list(deps), "fixes": []})
 
 
-def dep(name: str, *vulns: str, skip: str | None = None) -> dict[str, Any]:
+def dep(
+    name: str, *vulns: str, skip: str | None = None, aliases: tuple[str, ...] = ()
+) -> dict[str, Any]:
     out: dict[str, Any] = {"name": name, "version": "1.0"}
     if skip:
         out["skip_reason"] = skip
     else:
-        out["vulns"] = [{"id": v, "fix_versions": ["2.0"], "aliases": []} for v in vulns]
+        out["vulns"] = [{"id": v, "fix_versions": ["2.0"], "aliases": list(aliases)} for v in vulns]
     return out
 
 
@@ -94,7 +98,7 @@ CLEAN = (0, audit_json(dep("alpha"), dep("beta")))
 # ---- the audit ------------------------------------------------------------------------------------
 
 
-@pytest.mark.control("pip_audit_gate.audit_lock", disabled=lambda *a, **k: [])
+@pytest.mark.control("pip_audit_gate.audit_lock", disabled=lambda *a, **k: ([], set()))
 def test_an_advisory_in_either_lock_fails_the_gate(tmp_path: Path) -> None:
     dirty = (1, audit_json(dep("alpha", "CVE-2026-1111"), dep("beta")))
     for first, second in ((dirty, CLEAN), (CLEAN, dirty)):
@@ -112,11 +116,12 @@ def test_a_clean_audit_of_both_locks_passes(tmp_path: Path) -> None:
     ]
     for argv in calls:
         assert {"--require-hashes", "--disable-pip", "--strict"} <= set(argv)
+        assert argv[argv.index("-s") + 1] == "pypi"  # never another service
         assert "--ignore-vuln" not in argv
 
 
 def test_a_dependency_pip_audit_could_not_audit_is_a_failure(tmp_path: Path) -> None:
-    skipped = (0, audit_json(dep("alpha", skip="not on PyPI"), dep("beta")))
+    skipped = (1, audit_json(dep("alpha", skip="not on PyPI"), dep("beta")))
     code, lines, _ = gate(tmp_path, [skipped, CLEAN])
     assert code == 1 and any("not audited" in line for line in lines)
 
@@ -154,19 +159,129 @@ def test_pip_audit_failing_to_run_is_incomplete(
 # ---- the exceptions -------------------------------------------------------------------------------
 
 
-def test_a_documented_unexpired_exception_is_ignored_and_only_that_one(tmp_path: Path) -> None:
-    text = table(row("CVE-2026-0001"))
-    ok = (0, audit_json(dep("alpha"), dep("beta")))
-    code, lines, calls = gate(tmp_path, [ok, ok], text)
+def test_a_documented_unexpired_exception_covers_only_its_package_and_advisory(
+    tmp_path: Path,
+) -> None:
+    text = table(row("CVE-2026-0001", package="alpha"))
+    covered = (1, audit_json(dep("alpha", "CVE-2026-0001"), dep("beta")))
+    code, lines, calls = gate(tmp_path, [covered, CLEAN], text)
     assert code == 0, lines
-    for argv in calls:
-        assert argv.count("--ignore-vuln") == 1 and argv[argv.index("--ignore-vuln") + 1] == (
-            "CVE-2026-0001"
-        )
+    assert all("--ignore-vuln" not in argv for argv in calls)  # pip-audit is never told to ignore
+    assert any("after ignoring ['CVE-2026-0001']" in line for line in lines)
     # another advisory in the same package is not covered by it
     other = (1, audit_json(dep("alpha", "CVE-2026-0002"), dep("beta")))
-    code, lines, _ = gate(tmp_path / "x", [other, ok], text)
+    code, _, _ = gate(tmp_path / "x", [other, CLEAN], text)
     assert code == 1
+    # the same advisory in another package is not covered either
+    elsewhere = (1, audit_json(dep("alpha"), dep("beta", "CVE-2026-0001")))
+    code, _, _ = gate(tmp_path / "y", [CLEAN, elsewhere], text)
+    assert code == 1
+
+
+def test_an_exception_matches_an_advisory_by_its_alias(tmp_path: Path) -> None:
+    text = table(row("CVE-2026-0001", package="Alpha"))
+    aliased = (1, audit_json(dep("alpha", "GHSA-aaaa-bbbb-cccc", aliases=("CVE-2026-0001",))))
+    both = (
+        1,
+        audit_json(dep("alpha", "GHSA-aaaa-bbbb-cccc", aliases=("CVE-2026-0001",)), dep("beta")),
+    )
+    code, lines, _ = gate(tmp_path, [both, CLEAN], text)
+    assert code == 0, (lines, aliased)
+
+
+def test_an_exception_that_matches_nothing_is_reported(tmp_path: Path) -> None:
+    code, lines, _ = gate(tmp_path, [CLEAN, CLEAN], table(row("CVE-2026-0001")))
+    assert code == 0 and any("matched no advisory" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        (0, audit_json(dep("alpha", "CVE-2026-1111"), dep("beta"))),  # exit 0 with an advisory
+        (1, audit_json(dep("alpha"), dep("beta"))),  # exit 1 with a clean JSON
+    ],
+    ids=["zero-with-advisory", "one-without-advisory"],
+)
+def test_an_exit_code_that_disagrees_with_the_json_is_incomplete(
+    tmp_path: Path, bad: tuple[int, str]
+) -> None:
+    code, lines, _ = gate(tmp_path, [bad, CLEAN])
+    assert code == 3 and "does not match" in lines[0], lines
+
+
+# ---- markers, interpreter, environment --------------------------------------------------------
+
+
+def marker_lock(tmp: Path, *pins: str) -> Path:
+    path = tmp / "m.lock"
+    path.write_text("".join(f"{p} \\\n    --hash=sha256:{'0' * 64}\n" for p in pins))
+    return path
+
+
+@pytest.mark.control("pip_audit_gate.pinned_names", disabled=lambda lock: set())
+def test_a_pin_with_a_true_marker_must_be_audited_and_a_false_one_need_not(tmp_path: Path) -> None:
+    lock = marker_lock(
+        tmp_path,
+        "alpha==1.0",
+        "beta==1.0 ; python_full_version >= '3.0'",
+        "gamma==1.0 ; sys_platform == 'win32'",
+        "delta==1.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'",
+    )
+    assert g.pinned_names(lock) == {"alpha", "beta", "delta"}
+
+
+def test_the_marker_regex_reads_every_pin_of_the_real_locks() -> None:
+    for name in g.LOCKS:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        every = {g._norm(m.group(1)) for m in re.finditer(r"^([A-Za-z0-9][\w.-]*)==", text, re.M)}
+        left_out = every - g.pinned_names(ROOT / name)
+        # a pin may be left out only by a marker that is false on Linux (Windows-only today)
+        for pin in left_out:
+            line = next(ln for ln in text.splitlines() if g._norm(ln.split("==")[0]) == pin)
+            assert "win32" in line or "Windows" in line, (name, line)
+
+
+def test_a_marked_pin_pip_audit_never_reported_is_incomplete(tmp_path: Path) -> None:
+    root = fake_locks(tmp_path)
+    lock = root / g.LOCKS[0]
+    lock.write_text(
+        lock.read_text()
+        + f"foo==1.0 ; python_full_version >= '3.13' \\\n    --hash=sha256:{'0' * 64}\n"
+    )
+    runner = iter([CLEAN, CLEAN])
+    code, lines = g.run_gate(
+        today=TODAY, exceptions_text=table(), runner=lambda argv: next(runner), root=root
+    )
+    assert code == 3 and "foo" in lines[0], lines
+
+
+def test_only_the_images_interpreter_may_run_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(g, "IMAGE_PYTHON", (3, 13))
+    if sys.version_info[:2] == (3, 13) and sys.platform.startswith("linux"):
+        g.check_interpreter()  # this is the image's interpreter
+    monkeypatch.setattr(g, "IMAGE_PYTHON", (2, 7))
+    with pytest.raises(g.GateError, match=r"must run on CPython 2\.7"):
+        g.check_interpreter()
+    assert g.main() == 3  # and main() turns that into exit 3
+
+
+def test_pip_audit_never_sees_its_own_settings_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake(argv: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        seen.update(kw)
+        return subprocess.CompletedProcess(argv, 0, audit_json(dep("alpha")), "")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setenv("PIP_AUDIT_VULNERABILITY_SERVICE", "osv")
+    monkeypatch.setenv("PIP_AUDIT_OSV_URL", "http://127.0.0.1:9/")
+    monkeypatch.setenv("PIP_AUDIT_OUTPUT", "/dev/null")
+    monkeypatch.setenv("KEEP_ME", "1")
+    g.run_pip_audit(["pip-audit"])
+    assert not [k for k in seen["env"] if k.startswith("PIP_AUDIT_")]
+    assert seen["env"]["KEEP_ME"] == "1"
 
 
 @pytest.mark.control("pip_audit_gate.validate_exceptions", disabled=lambda *a, **k: [])
@@ -315,8 +430,21 @@ def gate_problems(ci: dict[str, Any], image: dict[str, Any]) -> list[str]:
             problems.append(f"{name}: pip-audit is not installed from its hashed lock")
         if steps.index(runs[0]) < steps.index(install[0]) if runs and install else True:
             problems.append(f"{name}: the gate runs before pip-audit is installed")
+        for step in steps:
+            is_python = str(step.get("uses", "")).startswith("actions/setup-python@")
+            if is_python and str(step.get("with", {}).get("python-version")) != "3.13":
+                problems.append(f"{name}: the gate does not run on the image's Python 3.13")
+        if install and (
+            "--no-deps" in str(install[0]["run"])
+            or "--only-binary=:all:" not in str(install[0]["run"])
+        ):
+            problems.append(f"{name}: pip-audit is installed with --no-deps or without wheels only")
+        if "env" in data or "defaults" in data:
+            problems.append(f"{name}: the workflow sets env or defaults (PIP_AUDIT_* could hide)")
         if data.get("permissions") != {"contents": "read"}:
             problems.append(f"{name}: top-level permissions are not contents: read")
+    if "if" in image["jobs"]["push"]:
+        problems.append("image.yml: push has an 'if' (it could run after a failed audit)")
     needs = image["jobs"]["push"].get("needs")
     if needs not in ("audit", ["audit"]):
         problems.append("image.yml: push does not need audit")
@@ -342,6 +470,21 @@ def mutate(change: Any) -> list[str]:
         (lambda ci, im: im["jobs"]["push"].pop("needs"), "push does not need audit"),
         (lambda ci, im: im["jobs"]["push"].update(needs=["build"]), "push does not need audit"),
         (lambda ci, im: im["jobs"]["audit"].update({"if": "false"}), "can be skipped"),
+        (lambda ci, im: im["jobs"]["push"].update({"if": "${{ always() }}"}), "push has an 'if'"),
+        (lambda ci, im: im.update(env={"PIP_AUDIT_OSV_URL": "x"}), "sets env or defaults"),
+        (lambda ci, im: ci.update(defaults={"run": {"shell": "true"}}), "sets env or defaults"),
+        (
+            lambda ci, im: im["jobs"]["audit"]["steps"][1]["with"].update(
+                {"python-version": "3.12"}
+            ),
+            "Python 3.13",
+        ),
+        (
+            lambda ci, im: im["jobs"]["audit"]["steps"][2].update(
+                {"run": "python -m pip install --require-hashes --no-deps -r release/requirements-audit.lock"}
+            ),
+            "wheels only",
+        ),
         (lambda ci, im: ci["jobs"]["advisories"].update({"continue-on-error": True}), "ignored"),
         (lambda ci, im: ci["jobs"].pop("advisories"), "no job advisories"),
         (lambda ci, im: im["jobs"].pop("audit"), "no job audit"),
@@ -375,7 +518,8 @@ def mutate(change: Any) -> list[str]:
         ),
     ],
     ids=[
-        "push-no-needs", "push-needs-other", "audit-if", "ci-continue", "ci-job-gone",
+        "push-no-needs", "push-needs-other", "audit-if", "push-if", "env-set", "defaults-set",
+        "python-312", "no-deps", "ci-continue", "ci-job-gone",
         "image-job-gone", "step-gone", "or-true", "step-continue", "step-if", "job-write",
         "unpinned-install", "wrong-order",
     ],

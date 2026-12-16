@@ -93,16 +93,17 @@ is a judgement for Suchit, not a proof.
 
 | Check | Result |
 |---|---|
-| `SVALINN_REQUIRE_TOOLS=1 make check` | ruff lint and format OK; mypy `--strict` 88 files OK; pytest 1921 passed, 12 skipped, 8 xfailed (the audit's known defects, none for F1) |
+| `SVALINN_REQUIRE_TOOLS=1 make check` | ruff lint and format OK; mypy `--strict` OK; pytest 1935 passed, 12 skipped, 8 xfailed (the audit's known defects, none for F1); run again after the review fixes. `make meta`: 619 passed, 703 deselected. `make release-dryrun`: `tests/release` 132 passed, 8 xfailed |
 | `make policy-check` (N10) | OK on the image |
 | `make bench` | `BENCH OK: outcomes, counts and coverage match bench/expected/ exactly` |
 | `scripts/bench_static.py --no-write` (the body of `make bench-static`) | OK. Files, findings, incomplete markers and Python bytes equal the Semgrep 1.185.0 run in `M3-bench-static.md` for scrapy (578 / 11 / 0 / 3891645), langchain (3067 / 10 / 0 / 14762171), llama_index (8227 / 77 / 26 / 15419953), transformers (6657 / 5994 / 1 / 79826245); all 27 marker lines identical; N5 speed: scrapy 19 s (limit 300 s). The recorded file was not rewritten |
 | `scripts/semgrep_scanned_paths.py`, `main` image vs candidate | see `M6E-semgrep-diff.md` |
-| `tests/release/test_advisory_gate.py` | 49 passed; `--meta`: the 12 controlled tests all fail with their control removed |
+| `tests/release/test_advisory_gate.py` | 58 passed (62 with `tests/rules/test_semgrep_exception_guard.py`); `--meta`: the 13 controlled tests all fail with their control removed |
 | runner tests (`tests/rules/test_semgrep_runner.py`) | unchanged apart from the version string; they pass (inside `make check`) |
 
 ## 5. Not run in this sandbox
 
 * `make image-test` here: see the PR; CI's "scanner image (make image-test)" job is the proof.
 * The 90-repository run `semgrep-advisories` (Suchit's, WSL2): `M6E-semgrep-diff.md`.
+* `make docs-test`: fails here at `make install` inside its container (`SSL: CERTIFICATE_VERIFY_FAILED, self-signed certificate in certificate chain`: this sandbox's TLS-inspecting proxy; the step never reaches any file M6-E touched). CI's job runs it; not a result for this branch either way.
 * `make eval-mutation` needs the 90 scan checkouts (`.eval-cache`), so it belongs with Suchit's run.

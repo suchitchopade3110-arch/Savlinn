@@ -3,7 +3,8 @@
 The pip-audit gate (`scripts/pip_audit_gate.py`, CI job `advisories`, and the `audit` job of
 `image.yml`) fails on **any** known advisory in `docker/requirements-tools.lock` and
 `docker/requirements-runtime.lock`. A known advisory may be ignored only by a row in the table
-below. The gate builds its `--ignore-vuln` list from this table and from nowhere else; no workflow
+below. The gate drops a finding only when a row of this table names that package and that advisory ID
+(or one of its aliases); pip-audit itself is never given an `--ignore-vuln`, and no workflow
 or script carries an ignore of its own (`tests/release/test_advisory_gate.py` checks that).
 
 A row needs, in order: the advisory ID (`CVE-`, `GHSA-`, `PYSEC-` or `OSV-`), the package, why the

@@ -30,8 +30,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - run: python -m pip install --quiet --require-hashes --no-deps -r release/requirements-audit.lock
+          python-version: "3.13"  # the image's interpreter: pip-audit skips pins whose marker is false
+      - run: python -m pip install --quiet --require-hashes "--only-binary=:all:" -r release/requirements-audit.lock
       - run: python scripts/pip_audit_gate.py
 
   push:
