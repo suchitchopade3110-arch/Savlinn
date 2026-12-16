@@ -103,6 +103,53 @@ def test_a_licence_file_stands_in_when_metadata_is_silent(tmp_path: Path) -> Non
     assert any("unrecognised licence file" in p for p in problems_for(tmp_path / "c"))
 
 
+@pytest.mark.parametrize("name", ["base-files", "ca-certificates"])
+def test_only_the_reviewed_copyright_is_accepted(name: str) -> None:
+    reviewed_sha256, _ = pc.BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED[name]
+    assert pc.copyright_problem(name, reviewed_sha256, affero_or_sspl=True) is None
+
+
+@pytest.mark.control("policy_check.copyright_problem", disabled=lambda *_a, **_k: None)
+@pytest.mark.parametrize(
+    ("name", "file_from", "affero_or_sspl"),
+    [
+        ("base-files", "ca-certificates", True),
+        ("ca-certificates", "base-files", True),
+        ("base-files", "changed", True),
+        ("ca-certificates", "changed", False),
+        ("base-files", None, False),
+        ("libc-bin", "base-files", True),
+    ],
+)
+def test_other_copyright_files_fail_n10(
+    name: str, file_from: str | None, affero_or_sspl: bool
+) -> None:
+    sha256 = pc.BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED.get(file_from or "", ("0" * 64, ""))[0]
+    problem = pc.copyright_problem(name, sha256 if file_from else None, affero_or_sspl)
+    assert problem is not None
+    assert problem.startswith(f"N10 [image/os] {name}:")
+
+
+def test_a_stale_base_package_acknowledgement_fails_n10(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pc, "BASE_IMAGE_GPL_ACKNOWLEDGED", frozenset({"libreadline8"}))
+    monkeypatch.setattr(pc, "BASE_IMAGE_COPYRIGHT_ACKNOWLEDGED", {})
+    data = {
+        "os": [
+            {
+                "name": "libreadline8t64",
+                "version": "8.2-6",
+                "licences": ["GPL-3+"],
+                "copyright_sha256": "0" * 64,
+                "affero_or_sspl": False,
+            }
+        ],
+        "python": [],
+        "doc": {},
+    }
+    problems = pc.check_image(data, ROOT / "NOTICE")
+    assert "N10 [image/os] libreadline8: acknowledged package is missing from the image" in problems
+
+
 # ---- N10: the rules directory ---------------------------------------------------------------
 
 

@@ -267,3 +267,20 @@ Evidence for every entry: `docs/peakskill/facts/M0.4-results.md` and `facts/raw/
 - 2026-12-16 · **v0.1.1 starts with M6-C (Python 3.13 scanner image), assigned** (`goals/M6C-python313-image.md`). The build plan (project doc `BUILD-PLAN-v0.1.1-v0.2.md`, written 2026-12-16 against `d83dbcf`) orders M6-B, M6-C, M6-D, M7-A, M7-B, M7-C, M7-D. M6-B waits for Suchit to push `eval/quality/`, and M6-C doesn't depend on it, so M6-C goes first. Same tool versions; the F1 advisory update is a separate PR after it. Expected: four repositories become complete and `Duke-CEI-Center/IoT-MCP-Servers` stays INCOMPLETE (projected 12/90; the measured number is what gets reported). · Lead, from the build plan and Suchit's status of 2026-12-16. · Yes.
 
 - 2026-12-16 · **M6-C image pins.** The build stage uses `python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`. The runtime uses `gcr.io/distroless/python3-debian13@sha256:d8a7b1a5a8bacc87574b8e37fafaa834f87acfca20ee2cbeddda6f4c8fa4764d`. Matching Debian and Python versions let the existing wheel pins build on amd64. The draft PR records the N10 findings for review before any change to the acknowledged package list.
+
+## M6-C Debian 13 licence review (2026-12-16)
+
+Suchit approved all eight N10 entries on 2026-12-16. The acknowledged GPL-family list retains reviewed names still installed in the candidate image and adds the six reviewed Debian 13 names. The AGPL text exceptions apply to exact copyright file hashes. A changed or missing file, an unrelated AGPL/SSPL match, or a stale acknowledgement fails N10.
+
+| Debian 13 package and version | Reviewed licence and runtime evidence | Debian 12 acknowledgement |
+| --- | --- | --- |
+| `libc-bin` `2.41-12+deb13u6` | Distroless glibc utilities and loader cache. The shipped `ldconfig` has GPL-2.0-or-later source, with no linking exception in its file stanza. The launcher traces resolve glibc through `libc6`. | No prior `libc-bin` entry |
+| `libdb5.3t64` `5.3.28+dfsg2-9` | Berkeley DB runtime under Sleepycat and BSD-3-Clause by default. Source copyright also names GPL for specific bindings and packaging. CPython's optional `_dbm` resolves the library. | `libdb5.3` |
+| `libreadline8t64` `8.2-6` | GPL-3.0-or-later terminal editing library with no listed linking exception. CPython's `readline` extension resolves it, as observed in the Semgrep launcher trace. | `libreadline8` |
+| `libssl3t64` `3.5.10-1~deb13u1` | Apache-2.0 Debian OpenSSL libraries. The GPL match is from Artistic-or-GPL-1.0-or-later Perl files in the source tree. CPython, Semgrep's Python launcher and Bandit use the Debian crypto libraries. Native `semgrep-core` resolves the wheel's copies. | `libssl3` |
+| `libtirpc3t64` `1.3.6+ds-1` | BSD-3-Clause by default, with file-specific BSD and LGPL-2.1-or-later grants and GPL-2.0-only Debian packaging. Included for `libnsl2`. No load observed in the tool traces. | `libtirpc3` |
+| `libzstd1` `1.5.7+dfsg-1+deb13u1` | BSD-3-Clause or GPL-2.0-only compression library. The BSD grant is available. OpenSSL loads it transitively. Native `semgrep-core` resolves the wheel's copy. | None |
+| `base-files` `13.8+deb13u8` | GPL-2.0-or-later Debian base files. The reviewed `/usr/share/doc/base-files/copyright` lists the verbatim AGPL text found at `/usr/share/common-licenses/AGPL-3.0`. SHA-256 `c84c664bce3a83eaa327bb9e354c0df588bc535b5e95474aab7ca3cce74937cd`. | `base-files` |
+| `ca-certificates` `20250419+deb13u1` | MPL-2.0 CA data and GPL-2.0-or-later Debian packaging. The reviewed `/usr/share/doc/ca-certificates/copyright` mentions AGPLv3 in the MPL secondary licence definition. The CA bundle is TLS trust data. SHA-256 `e85e1bcad3a915dc7e6f41412bc5bdeba275cadd817896ea0451f2140a93967c`. | `ca-certificates` |
+
+Evidence comes from the pinned amd64 image's dpkg inventory, copyright files, ELF loader resolution and tool `--version` traces. The traces cover startup and version reporting only. Full-scan library loads remain unverified by those traces.

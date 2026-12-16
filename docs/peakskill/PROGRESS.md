@@ -16,11 +16,11 @@ Last updated: 2026-12-03 (v0.1.0 released). Previously: 2026-12-01 (M5-B merged 
 - M2-B probe harness (draft PR #5, branch `peakskill/m2b-probe-harness`): host-side prober (target contract, signed protocol client, library of 10 probes × 5 variants, judge, variant-unit statistics, raw store, R1 request counting), `svalinn probe`, `svalinn-bench` (app, scripted model, expected outcomes), integration guide, timing script (24 s clean clone to first FAILURE_OBSERVED), CI bench job. Two independent reviews with re-checks. D11 (real model) not run.
 
 ## In progress
-- **M6-C** (`peakskill/m6c-python313-image`, 2026-12-16). The digest-pinned Debian 13 image built on amd64 with the existing tool locks. Semgrep 1.185.0 and Bandit 1.9.4 launched in the image. The local daemon returned `operation not permitted` for both the old and candidate Python runtimes under scanner hardening flags. The egress tracer also requires privileges this environment lacks. The N10 check reported six GPL-family base package entries and two references to AGPL licence text. A review of those entries and a Docker host that can run the full security gate are pending. No `py313` coverage result has been recorded.
+- **M6-C** (`peakskill/m6c-python313-image`, 2026-12-16). The digest-pinned Debian 13 image built on amd64 with the existing tool locks. GitHub CI passed the hardening and egress tests. Suchit approved the six GPL-family entries and the two exact copyright-file hashes (DECISIONS and SECURITY-REVIEW). The policy check now passes locally against the candidate image. The updated CI run and the `py313` coverage evaluation are pending.
 - **M6-B** is pending recovery of the evaluator snapshot or approval to rebuild it from the report. M6-C uses the existing coverage runner and can proceed independently.
 
 ## Next
-1. M6-C: run the scanner image checks in GitHub CI and review each N10 licence entry before updating the acknowledged base-image package list.
+1. M6-C: confirm the scanner image job passes in GitHub CI with the reviewed N10 entries.
 2. Suchit: run the `py313` coverage evaluation in WSL2 with Docker Desktop.
 3. v0.1.1: `goals/M6A-atlas-crosswalk.md` (ready). Continue with the lock-file cap after M6-C merges.
 
