@@ -6,13 +6,13 @@ Owner: Suchit (`suchitchopade3110-arch`). This file is self-contained: you need 
 
 | Field | Value |
 |---|---|
-| Goal file | `goals/M6C-python313-image.md` |
-| Milestone | M6-C (v0.1.1): Python 3.13 scanner image, fix 4 of the evaluation report |
-| Branch | `peakskill/m6c-python313-image` |
-| Gate | Security gate; independent review by a different model (Nami/Fable, else Opus 5.5 max in a fresh session); 90-repo run `py313`; green CI |
+| Goal file | `goals/M6E-tool-advisories.md` |
+| Milestone | M6-E (v0.1.1): clear the known advisories in the scanner image's tools (audit F1), plus a pip-audit gate |
+| Branch | `peakskill/m6e-tool-advisories` |
+| Gate | Security gate; independent review by a different model; stays draft until Suchit's `py313` run is on `main`; its own 90-repo run `semgrep-advisories`; green CI |
 | Assigned | 2026-12-16 |
 
-Previous: M5-D post-release audit (`goals/M5D-release-audit.md`, `AUDIT-v0.1.0.md`, 2026-12-03); M5-C release cut and v0.1.0 release (lead, PRs #15-#17, #19; RELEASE.md §6); M5-B release finish (`goals/M5B-release-finish.md`, PR #14); M5-A release prep (`goals/M5A-release-prep.md`, PR #9); M4 evaluation (`goals/M4-evaluation.md`, PRs #8 and #12); M3-B linking and image (`goals/M3B-linking-and-image.md`, PR #7); M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
+Previous: M6-C Python 3.13 scanner image (`goals/M6C-python313-image.md`, PR #27, merged `f5874c1`; its `py313` run is Suchit's); M5-D post-release audit (`goals/M5D-release-audit.md`, `AUDIT-v0.1.0.md`, 2026-12-03); M5-C release cut and v0.1.0 release (lead, PRs #15-#17, #19; RELEASE.md §6); M5-B release finish (`goals/M5B-release-finish.md`, PR #14); M5-A release prep (`goals/M5A-release-prep.md`, PR #9); M4 evaluation (`goals/M4-evaluation.md`, PRs #8 and #12); M3-B linking and image (`goals/M3B-linking-and-image.md`, PR #7); M3-A static engine (`goals/M3A-static-engine.md`, PR #6); M2-B probe harness (`goals/M2B-probe-harness.md`, PR #5); M2-A detector + adapter (`goals/M2A-detector-and-adapter.md`, PR #4); M1 core engine (`goals/M1-core-engine.md`, PRs #2 and #3); M0.4 tool facts (`goals/M0.4-tool-facts.md`, PR #1).
 
 ## Copy-paste prompt
 

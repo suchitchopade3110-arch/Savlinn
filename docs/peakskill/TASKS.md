@@ -11,6 +11,7 @@
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector is `experimental` (none graduated at M4).
 - M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **M4 closed 2026-11-29 as a model-labelled, preliminary evaluation (PR #12), no rule graduated.**
 - M5-A done: PR #9 merged 2026-11-07 (Verified 9 · Partially verified 3: H4, H7, H12). CLI-side probe refusal deferred to M5-B by Suchit (2026-11-10); the Action already refuses. Nothing published.
+- M6-E (branch `peakskill/m6e-tool-advisories`, 2026-12-16): **blocked at the version pick**, waiting for Suchit's choice (PROGRESS Blockers, `facts/M6E-advisories-before.md`). Pass 1 of 3 used for the re-audit and version survey only.
 - Next task: M6-C; then the F1 advisory update (separate PR and run), M6-D lock-file cap, M6-B evaluator (after Suchit pushes `eval/quality/`), M6-A ATLAS crosswalk (ready). v0.2: M7-A Helm templates, M7-B rule false positives (needs D2), M7-C detectors, M7-D human-labelled set (needs D1). Plan: project doc `BUILD-PLAN-v0.1.1-v0.2.md`.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
