@@ -5,7 +5,8 @@
     python scripts/release_notes.py --check  # fail if the file is not what the data gives
 
 Every number in the notes is read from ``eval/model-labels/metrics.json`` (the M4 model-labelled
-evaluation) or from ``eval/incomplete/<run>/report.json`` (the INCOMPLETE re-scan): nothing is
+evaluation) or from ``eval/incomplete/<run>/report.json`` (the INCOMPLETE re-scan; <run> is the label named by
+``eval/incomplete/CURRENT``): nothing is
 typed by hand. The decisions the notes reflect (R1) are in ``release/inputs.json``.
 """
 
@@ -16,6 +17,8 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+
+from eval_incomplete import current_label
 
 ROOT = Path(__file__).resolve().parents[1]
 METRICS = ROOT / "eval" / "model-labels" / "metrics.json"
@@ -119,9 +122,13 @@ def incomplete_section(report: dict[str, Any]) -> list[str]:
 def build() -> str:
     metrics = load(METRICS)
     inputs = load(INPUTS)
-    run = INCOMPLETE_DIR / inputs["incomplete_run"] / "report.json"
-    if not run.exists():
-        raise SystemExit(f"{run} is missing: run scripts/eval_incomplete.py report --label ...")
+    try:
+        label = current_label(INCOMPLETE_DIR)
+    except ValueError as exc:
+        raise SystemExit(
+            f"eval/incomplete: {exc} (run scripts/eval_incomplete.py report --label ...)"
+        ) from None
+    run = INCOMPLETE_DIR / label / "report.json"
     report = load(run)
     rules = metrics["rules"]
     agreement = metrics["agreement"]

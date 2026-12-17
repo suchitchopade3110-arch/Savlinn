@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - Build the static scanner image with Python 3.13 on Debian 13 distroless.
 - A Semgrep failure's INCOMPLETE marker now includes a short excerpt of what Semgrep said.
+- `make eval-incomplete` checks the run named by `eval/incomplete/CURRENT` against the engine in the tree (was: always `final`); `release/inputs.json` no longer names the run the release notes read.
 
 ### Fixed
 - Semgrep failed on hosts with many CPUs (one worker per CPU did not fit the engine's address-space limit). It now always runs two workers.
