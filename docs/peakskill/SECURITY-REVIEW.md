@@ -284,3 +284,21 @@ Suchit approved all eight N10 entries on 2026-12-16. The acknowledged GPL-family
 | `ca-certificates` `20250419+deb13u1` | MPL-2.0 CA data and GPL-2.0-or-later Debian packaging. The reviewed `/usr/share/doc/ca-certificates/copyright` mentions AGPLv3 in the MPL secondary licence definition. The CA bundle is TLS trust data. SHA-256 `e85e1bcad3a915dc7e6f41412bc5bdeba275cadd817896ea0451f2140a93967c`. | `ca-certificates` |
 
 Evidence comes from the pinned amd64 image's dpkg inventory, copyright files, ELF loader resolution and tool `--version` traces. The traces cover startup and version reporting only. Full-scan library loads remain unverified by those traces.
+
+## M6-E: advisories in the scanner image's tools (draft PR, `peakskill/m6e-tool-advisories`, 2026-12-16)
+
+Scope: the Python closure of Semgrep 1.189.0 and Bandit 1.9.4 in the image (`docker/requirements-tools.lock`), the new pip-audit gate (`scripts/pip_audit_gate.py`, `ci.yml` job `advisories`, `image.yml` job `audit`) and the proposed exceptions. Methods: automated scanning (pip-audit 2.10.1), dependency resolution (`uv pip compile`), measurement inside the image (`scripts/semgrep_reachability.py`), static reading of Semgrep 1.189.0's wheel. No penetration testing.
+
+| ID | Finding | Severity | Status |
+|---|---|---|---|
+| F1 (audit) | 8 known advisories in the tool closure | High (audit rating; exposure low) | **Partly fixed**: 2 of 8 fixed by Semgrep 1.189.0 (OpenTelemetry). 6 open (CVE-2026-59951, -116685, -116684, -116686, -115563 in `mcp` 1.29.0; CVE-2026-132276 in `wcmatch` 8.5.2) |
+| M6E-1 | `mcp` is imported by every `semgrep scan` (84 modules; Semgrep's `cli` imports its `mcp` command) | Informational | Open, recorded. An import runs no server or client code; 0 socket calls and 0 `globmatch` calls were measured in a real scan; the container has no network |
+| M6E-2 | The six exceptions are proposed, not accepted | Governance | Waiting for Suchit. The gate fails closed on `PENDING` rows |
+| M6E-3 | Semgrep 1.189.0 contains an OpenTelemetry exporter to `telemetry.semgrep.dev` and a version check | Informational | Off in every Svalinn path: tracing needs `--trace` (not passed); the runner disables version check and metrics. Traced: a runner scan makes 0 AF_INET connects, the container scan 0 (`test_egress.py`); a bare `semgrep --version` does contact the network. The scan container has `--network none` |
+
+Gate controls, each with a regression test (`tests/release/test_advisory_gate.py`): advisories fail the gate; an expired, malformed, over-long or pending exception fails it; unusable pip-audit output, an unaudited pin (markers judged on the image's CPython 3.13 on Linux), an exit code that disagrees with the JSON, or the wrong interpreter is exit 3; `PIP_AUDIT_*` settings never reach pip-audit and the service is fixed to `pypi`. A `--meta` test that fails with the control removed exists for the advisory check, the exceptions validator and the pinned-name check; the exit-3 paths and the workflow checks have regression tests (the workflow mutation tests play the meta role). `image.yml`: `push` needs `audit` and has no `if`; both workflows set no `env` or `defaults`.
+
+Not checked: whether the six advisories are reachable through a path other than a `semgrep scan` of the runner's argv (for example a user running the image with another entrypoint); Semgrep's OCaml core and the Debian packages (not covered by pip-audit); the PyPI advisory database's completeness. The review by a different model is in the PR.
+
+Status: no known confirmed Critical or High findings in the reviewed scope *except* F1, High by the audit's rule, six of eight advisories still open and not yet accepted by Suchit.
+

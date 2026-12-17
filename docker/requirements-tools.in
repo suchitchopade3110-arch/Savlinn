@@ -1,3 +1,7 @@
 # The `engine-tools` dependency group of pyproject.toml (Semgrep and Bandit, pinned).
-semgrep==1.185.0
+# Locked with (uv 0.13.x; the lock is the result, the hashes are of every published file):
+#   uv pip compile docker/requirements-tools.in --universal --generate-hashes \
+#     --python-version 3.13 --no-header -o docker/requirements-tools.lock
+# Re-running it keeps every existing pin unless you add `--upgrade-package <name>`.
+semgrep==1.189.0
 bandit==1.9.4

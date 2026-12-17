@@ -79,7 +79,7 @@ bench = [
 # installed into a separate virtual environment (`make install-tools` -> .tools/) because
 # Semgrep's pins conflict with the bench app's, and by the M3-B scanner image.
 engine-tools = [
-    "semgrep==1.185.0",
+    "semgrep==1.189.0",
     "bandit==1.9.4",
 ]
 

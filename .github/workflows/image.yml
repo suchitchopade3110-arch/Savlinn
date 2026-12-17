@@ -17,8 +17,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  audit:
+    # M6-E: the release cannot push an image whose lock files carry a known advisory. Read-only
+    # token, no environment, no secret. `push` needs this job: if it fails or is skipped, nothing
+    # is pushed. The same gate runs in ci.yml on every pull request.
+    name: advisory gate (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"  # the image's interpreter: pip-audit skips pins whose marker is false
+      - run: python -m pip install --quiet --require-hashes "--only-binary=:all:" -r release/requirements-audit.lock
+      - run: python scripts/pip_audit_gate.py
+
   push:
     name: build and push the scanner image
+    needs: audit
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: release  # required reviewer

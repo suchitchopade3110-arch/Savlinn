@@ -125,6 +125,7 @@ eval-determinism:
 # M5-B (J2, J4): the INCOMPLETE rate of the 90 held-out repositories with the current engine.
 # `scan --label X` needs Docker, `make image` and network (pinned checkouts, in .eval-cache);
 # `report --label X` writes eval/incomplete/X/report.json; this target verifies the recorded runs.
+# the run named by eval/incomplete/CURRENT must come from this tree's engine; `final` is the v0.1.0 record
 eval-incomplete:
 	$(PY) scripts/eval_incomplete.py check
 
