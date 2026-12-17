@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Build the static scanner image with Python 3.13 on Debian 13 distroless.
+- `make eval-incomplete` checks the run named by `eval/incomplete/CURRENT` against the engine in the tree (was: always `final`); `release/inputs.json` no longer names the run the release notes read.
 - Semgrep 1.189.0 in the scanner image (was 1.185.0); it also moves OpenTelemetry to 1.45.3.
 
 ### Security
