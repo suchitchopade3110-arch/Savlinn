@@ -26,8 +26,14 @@ MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 MAX_STDERR_BYTES = 64 * 1024
 MAX_EXCERPT = 1024
 _EXCERPT_LINES = 8
-_ABSOLUTE_DIR = re.compile(r"(?<![\w.<>/-])/(?:[\w.+@~-]+/)+")
-_TEMP_NAME = re.compile(r"svalinn-(?:tool|aux)-\w+")
+_MAX_MESSAGE = 64 * 1024
+_HOME_DIR = re.compile(
+    r"(?:(?<![\w.~])|(?<=-[ILo]))/(?:home|Users)/(?:[^/:'\"\n]+(?=/)|[^/\s:'\"]+)"
+)
+#: ``-I``, ``-L`` and ``-o`` glue a path to a letter; ``<dir>/`` and ``<home>/`` are our own marks.
+_ABSOLUTE_DIR = re.compile(r"(?:(?<![\w.~/-])|(?<=-[ILo]))(?<!<dir>)(?<!<home>)/(?:[\w.+@~-]+/)+")
+_TEMP_NAME = re.compile(r"svalinn-(?:tool|aux)-\w+|(?<=/)tmp[a-z0-9_]{8}\b")
+_PEM_HEAD = re.compile(r"(?s)\A.*-----END [A-Z ]*PRIVATE KEY-----")
 
 
 class ToolFailure(Exception):
@@ -73,14 +79,44 @@ class Run:
 
 
 def _readable(text: str, root: str) -> str:
-    """Tool text made safe for a report: one line, repository-relative paths, secrets redacted.
-    Redaction runs before any cut, so a cut can't leave half a secret the patterns miss."""
+    """Tool text with secrets redacted and paths made repository-relative. Redaction runs first:
+    a path rewrite or a line cut could otherwise split a secret the patterns would miss."""
+    text = redact(text)
+    # the end of a private key whose first line was cut off matches no pattern
+    text = _PEM_HEAD.sub("[REDACTED:private-key]", text)
+    text = text.replace("file://", "")
     for prefix in (os.path.realpath(root), root):
         if prefix != "/":
-            text = text.replace(prefix + "/", "").replace(prefix, ".")
+            found = rf"(?<![\w.~-]){re.escape(prefix)}"
+            text = re.sub(found + "/", "", text)
+            text = re.sub(found + r"(?![\w.~-])", ".", text)
+    text = _HOME_DIR.sub("<home>", text)
     text = _TEMP_NAME.sub("svalinn-tmp", _ABSOLUTE_DIR.sub("<dir>/", text))
-    lines = [line.strip() for line in redact(text).splitlines()]
-    return " / ".join(line for line in lines if line)
+    return text
+
+
+def _one_line(lines: list[str]) -> str:
+    return " / ".join(line.strip() for line in lines if line.strip())
+
+
+def error_type(entry: dict[str, object], root: str) -> str:
+    """A JSON error's type for display. Semgrep sometimes gives ``[name, spans]``."""
+    kind = entry.get("type", "error")
+    if isinstance(kind, list):
+        kind = next((k for k in kind if isinstance(k, str)), "error")
+    return escape(_one_line(_readable(str(kind)[:200], root).splitlines()), 40)
+
+
+def settle(text: str, cap: int) -> str:
+    """``text`` within ``cap`` and unchanged by redaction. The evidence model redacts ``detail``
+    again after checking its length, and escaping can create new matches; a detail that grew
+    there would make the whole evidence file invalid."""
+    for _ in range(4):
+        text = redact(text)
+        if len(text) <= cap and redact(text) == text:
+            return text
+        text = text[:cap]
+    return "tool output withheld: redaction did not settle"
 
 
 def excerpt(stderr: bytes, errors: object, root: str) -> str:
@@ -88,21 +124,23 @@ def excerpt(stderr: bytes, errors: object, root: str) -> str:
     message, then the last lines of stderr. At most ``MAX_EXCERPT`` characters, control
     characters escaped. No status, exit code or gate decision may depend on it."""
     parts: list[str] = []
-    entries = errors if isinstance(errors, list) else []
-    said = [
-        f"{e.get('type', 'error')}: {_readable(str(e.get('message', '')), root)}"
-        for e in entries[:_EXCERPT_LINES]
-        if isinstance(e, dict)
-    ]
-    tail = stderr.decode("utf-8", "replace").strip().splitlines()[-_EXCERPT_LINES:]
-    last = _readable("\n".join(tail), root)
+    entries = [e for e in errors if isinstance(e, dict)] if isinstance(errors, list) else []
+    said = []
+    for entry in entries[:_EXCERPT_LINES]:
+        message = str(entry.get("message", ""))[:_MAX_MESSAGE]
+        shown = _one_line(_readable(message, root).splitlines())
+        said.append(f"{error_type(entry, root)}: {shown}")
+    text = stderr.decode("utf-8", "replace")
+    if len(stderr) >= MAX_STDERR_BYTES:
+        text = text.partition("\n")[2]  # the first line was cut, possibly inside a secret
+    last = _one_line(_readable(text, root).strip().splitlines()[-_EXCERPT_LINES:])
     # the two share the cap, so a long JSON message can't push stderr out of it
     share = MAX_EXCERPT // 2 - 16 if said and last else MAX_EXCERPT - 16
     if said:
         parts.append("errors: " + escape("; ".join(said), share))
     if last:
-        shown = escape(last, MAX_STDERR_BYTES * 8)
-        parts.append("stderr: " + (shown if len(shown) <= share else "…" + shown[1 - share :]))
+        tail = escape(last, MAX_STDERR_BYTES * 8)
+        parts.append("stderr: " + (tail if len(tail) <= share else "…" + tail[1 - share :]))
     return " | ".join(parts)
 
 

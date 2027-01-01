@@ -19,10 +19,12 @@ from svalinn.rules.tools import (
     Run,
     ToolFailure,
     check_version,
+    error_type,
     excerpt,
     find_tool,
     run_tool,
     safe_arg,
+    settle,
 )
 
 RULE_DIR = Path(__file__).resolve().parent / "semgrep"
@@ -30,6 +32,7 @@ JSON_LIMITS = ParseLimits(max_bytes=MAX_OUTPUT_BYTES, max_depth=128)
 BATCH = 200
 PER_RULE_TIMEOUT_S = 20
 BATCH_WALL_S = 600
+MAX_DETAIL = 1400
 #: Worker count, the same on every host (M6-F). Semgrep's default follows the CPU count, and each
 #: worker takes about 1 GiB of address space under the engine's 10 GiB RLIMIT_AS, which the tool
 #: inherits: from about 10 workers it exits 2. Two is within ~10% of the best wall time on both 2
@@ -63,7 +66,9 @@ def semgrep_argv(binary: str, rules: list[Path], batch: list[str]) -> list[str]:
 
 def _failure(reason: str, detail: str, out: Run, errors: object, root: str) -> ToolFailure:
     said = excerpt(out.stderr, errors, root)
-    return ToolFailure("semgrep", reason, f"{detail}; {said}" if said else detail)
+    return ToolFailure(
+        "semgrep", reason, settle(f"{detail}; {said}" if said else detail, MAX_DETAIL)
+    )
 
 
 def _json_errors(stdout: bytes) -> object:
@@ -82,7 +87,8 @@ def _check_errors(data: dict[str, object], out: Run, root: str) -> None:
         entries = errors if isinstance(errors, list) else [errors]
         kinds = sorted({str(e.get("type", "error"))[:30] for e in entries if isinstance(e, dict)})
         reason = "TIMEOUT" if any("Timeout" in k for k in kinds) else "TOOL_ERROR"
-        detail = f"semgrep reported errors: {', '.join(kinds) or 'unknown'}"
+        named = sorted({error_type(e, root) for e in entries if isinstance(e, dict)})[:8]
+        detail = f"semgrep reported errors: {', '.join(named) or 'unknown'}"
         raise _failure(reason, detail, out, entries, root)
 
 

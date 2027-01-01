@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -14,7 +15,8 @@ import pytest
 from engine_support import TOOLS_BIN, make_repo
 
 from svalinn import engine
-from svalinn.rules import semgrep_runner
+from svalinn.core.evidence import EvidenceFile
+from svalinn.rules import semgrep_runner, tools
 from svalinn.rules.semgrep_runner import run_semgrep
 from svalinn.rules.tools import MAX_EXCERPT, ToolFailure
 
@@ -269,7 +271,7 @@ def test_the_excerpt_holds_nothing_from_the_host_environment(
 def test_paths_in_the_excerpt_are_repository_relative(tmp_path: Path) -> None:
     body = 'echo "bad $PWD/pkg/a.py and /home/someone/.cache/x.log in $HOME" >&2; exit 2'
     detail = _failure(tmp_path, body).detail
-    assert "bad pkg/a.py and <dir>/x.log in <dir>/svalinn-tmp" in detail
+    assert "bad pkg/a.py and <home>/.cache/x.log in <dir>/svalinn-tmp" in detail
     assert str(tmp_path) not in detail and "someone" not in detail
 
 
@@ -302,3 +304,80 @@ def test_the_excerpt_reaches_the_incomplete_marker(tmp_path: Path) -> None:
     [marker] = [m for m in result.evidence.incomplete if m.tool == "semgrep"]
     assert marker.detail.startswith("semgrep exited 2; stderr: reason")
     assert marker.detail.endswith("THE-END") and result.incomplete
+
+
+# ---- M6-F review: hostile text quoted back by the tool -----------------------------------------
+
+
+def _says(tmp_path: Path, stderr: str = "", errors: object = None) -> str:
+    """A fake Semgrep that fails after printing exactly these bytes."""
+    (tmp_path / "err").write_text(stderr, encoding="utf-8")
+    (tmp_path / "out").write_text(json.dumps({"results": [], "errors": errors or []}))
+    return f"cat {tmp_path}/out; cat {tmp_path}/err >&2; exit 2"
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.settle")
+def test_text_that_grows_under_redaction_cannot_invalidate_the_evidence(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
+    # escaping turns the no-break space into text that makes this a URL credential
+    body = _says(tmp_path, stderr=" a://b:c\u00a0@" * 300)
+    result = engine.scan(
+        repo,
+        commit="0" * 40,
+        tools=frozenset({"semgrep"}),
+        semgrep_bin=fake_semgrep(tmp_path, body),
+        limit_memory=False,
+    )
+    try:
+        EvidenceFile.model_validate_json(result.data)
+    except ValueError as exc:
+        pytest.fail(f"the evidence can't be read back: {str(exc)[:200]}")
+
+
+@pytest.mark.control("svalinn.rules.tools.redact")
+def test_a_key_with_slashes_is_redacted_before_paths_are_rewritten(tmp_path: Path) -> None:
+    key = "FAKEfakeFAKEfake01234+" + "/abc/FAKEfake98765"
+    detail = _failure(tmp_path, _says(tmp_path, f"aws_secret_access_key = {key}\n")).detail
+    assert "FAKEfake98765" not in detail and "01234" not in detail, detail
+
+
+def test_a_private_key_is_redacted_before_the_last_lines_are_taken(tmp_path: Path) -> None:
+    body = "\n".join(f"FAKE/body/line{i:02d}+FAKE" for i in range(20))
+    pem = f"-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----\n"
+    assert "line19" not in _failure(tmp_path, _says(tmp_path, pem)).detail
+
+
+def test_a_private_key_with_no_end_line_is_redacted(tmp_path: Path) -> None:
+    text = "-----BEGIN PRIVATE KEY-----\nFAKE/body/line02\n"
+    assert "line02" not in _failure(tmp_path, _says(tmp_path, text)).detail
+
+
+@pytest.mark.control("svalinn.rules.tools._PEM_HEAD", disabled=re.compile("(?!)"))
+def test_half_a_private_key_is_still_redacted(tmp_path: Path) -> None:
+    text = "FAKE/body/line01\n-----END PRIVATE KEY-----\n"
+    assert "line01" not in _failure(tmp_path, _says(tmp_path, text)).detail
+
+
+@pytest.mark.control(
+    "svalinn.rules.semgrep_runner.error_type", disabled=lambda e, _r: str(e["type"])
+)
+def test_a_json_error_type_is_shown_as_a_short_name(tmp_path: Path) -> None:
+    spans = [{"path": "/home/someone/x.py"}]
+    errors = [{"type": ["PartialParsing", spans], "message": "bad syntax"}]
+    failure = _failure(tmp_path, _says(tmp_path, errors=errors).replace("exit 2", "exit 0"))
+    assert failure.detail.startswith("semgrep reported errors: PartialParsing; ")
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("see file:///home/v/x/y.py", "see <home>/x/y.py"),
+        ("see </home/v/x> -I/home/v/inc", "see <<home>/x> -I<home>/inc"),
+        ("in /Users/John Doe/proj/a.py", "in <home>/proj/a.py"),
+        ("in /home/victim", "in <home>"),
+        ("src/repo/a.py /repository/a /repo/b.py /repo", "src/repo/a.py <dir>/a b.py ."),
+        ("/opt/x/tmpab12cd34.json", "<dir>/svalinn-tmp.json"),
+    ],
+)
+def test_paths_in_tool_text(text: str, shown: str) -> None:
+    assert tools._readable(text, "/repo") == shown
