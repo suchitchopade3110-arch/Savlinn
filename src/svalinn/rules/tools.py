@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -16,8 +17,17 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from svalinn.core.redact import redact
+from svalinn.walker.walk import escape
+
 PINNED = {"semgrep": "1.185.0", "bandit": "1.9.4"}
 MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+#: stderr is only read for the excerpt: its tail is kept, and its size never changes a result.
+MAX_STDERR_BYTES = 64 * 1024
+MAX_EXCERPT = 1024
+_EXCERPT_LINES = 8
+_ABSOLUTE_DIR = re.compile(r"(?<![\w.<>/-])/(?:[\w.+@~-]+/)+")
+_TEMP_NAME = re.compile(r"svalinn-(?:tool|aux)-\w+")
 
 
 class ToolFailure(Exception):
@@ -59,6 +69,41 @@ def find_tool(name: str) -> str:
 class Run:
     returncode: int
     stdout: bytes
+    stderr: bytes = b""
+
+
+def _readable(text: str, root: str) -> str:
+    """Tool text made safe for a report: one line, repository-relative paths, secrets redacted.
+    Redaction runs before any cut, so a cut can't leave half a secret the patterns miss."""
+    for prefix in (os.path.realpath(root), root):
+        if prefix != "/":
+            text = text.replace(prefix + "/", "").replace(prefix, ".")
+    text = _TEMP_NAME.sub("svalinn-tmp", _ABSOLUTE_DIR.sub("<dir>/", text))
+    lines = [line.strip() for line in redact(text).splitlines()]
+    return " / ".join(line for line in lines if line)
+
+
+def excerpt(stderr: bytes, errors: object, root: str) -> str:
+    """What a failed tool said, for the person reading the report: each JSON error's type and
+    message, then the last lines of stderr. At most ``MAX_EXCERPT`` characters, control
+    characters escaped. No status, exit code or gate decision may depend on it."""
+    parts: list[str] = []
+    entries = errors if isinstance(errors, list) else []
+    said = [
+        f"{e.get('type', 'error')}: {_readable(str(e.get('message', '')), root)}"
+        for e in entries[:_EXCERPT_LINES]
+        if isinstance(e, dict)
+    ]
+    tail = stderr.decode("utf-8", "replace").strip().splitlines()[-_EXCERPT_LINES:]
+    last = _readable("\n".join(tail), root)
+    # the two share the cap, so a long JSON message can't push stderr out of it
+    share = MAX_EXCERPT // 2 - 16 if said and last else MAX_EXCERPT - 16
+    if said:
+        parts.append("errors: " + escape("; ".join(said), share))
+    if last:
+        shown = escape(last, MAX_STDERR_BYTES * 8)
+        parts.append("stderr: " + (shown if len(shown) <= share else "…" + shown[1 - share :]))
+    return " | ".join(parts)
 
 
 def clean_env(home: str) -> dict[str, str]:
@@ -98,7 +143,7 @@ def run_tool(
                 tool, "TOOL_ERROR", f"{tool} could not start ({exc.strerror})"
             ) from None
         try:
-            stdout, _stderr = proc.communicate(timeout=timeout_s)
+            stdout, stderr = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             with contextlib.suppress(OSError):
                 os.killpg(proc.pid, signal.SIGKILL)  # the tool and everything it started
@@ -108,7 +153,7 @@ def run_tool(
         raise ToolFailure(
             tool, "CAP_EXCEEDED", f"{tool} printed more than {MAX_OUTPUT_BYTES} bytes"
         )
-    return Run(proc.returncode, stdout)
+    return Run(proc.returncode, stdout, stderr[-MAX_STDERR_BYTES:])
 
 
 def check_version(tool: str, binary: str) -> str:

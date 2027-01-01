@@ -13,9 +13,10 @@ from pathlib import Path
 import pytest
 from engine_support import TOOLS_BIN, make_repo
 
+from svalinn import engine
 from svalinn.rules import semgrep_runner
 from svalinn.rules.semgrep_runner import run_semgrep
-from svalinn.rules.tools import ToolFailure
+from svalinn.rules.tools import MAX_EXCERPT, ToolFailure
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "scripts" / "facts" / "fixtures"
@@ -151,3 +152,153 @@ def test_a_scan_runs_without_any_network(tmp_path: Path) -> None:
 def test_rule_files_exist_and_are_local() -> None:
     files = semgrep_runner.rule_files()
     assert [f.name for f in files] == ["s3-llm-output-to-sink.yaml"]
+
+
+# ---- M6-F: a worker count that doesn't follow the host, and readable tool errors -----------------
+
+_ARGV = semgrep_runner.semgrep_argv
+
+
+def _with_jobs(jobs: int | None) -> object:
+    """The argument list with ``--jobs`` removed, or set to what a many-core host would pick."""
+
+    def build(binary: str, rules: list[Path], batch: list[str]) -> list[str]:
+        argv = _ARGV(binary, rules, batch)
+        at = argv.index("--jobs")
+        argv[at : at + 2] = [] if jobs is None else ["--jobs", str(jobs)]
+        return argv
+
+    return build
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.semgrep_argv", disabled=_with_jobs(None))
+def test_the_worker_count_is_pinned_and_does_not_follow_the_host() -> None:
+    argv = semgrep_runner.semgrep_argv("/x/semgrep", [Path("/r/s3.yaml")], ["a.py"])
+    assert "--jobs" in argv, "Semgrep would start one worker per CPU"
+    assert argv[argv.index("--jobs") + 1] == "2"
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.semgrep_argv", disabled=_with_jobs(24))
+@pytest.mark.skipif(
+    not HAVE_SEMGREP or sys.platform != "linux", reason="needs semgrep and Linux rlimits"
+)
+def test_semgrep_fits_the_engine_address_space_limit(tmp_path: Path) -> None:
+    """The M6-F failure on any machine: 24 workers (a 24-CPU host's default) don't fit."""
+    import resource
+
+    names = [f"m{i}.py" for i in range(40)]
+    repo = make_repo(tmp_path, {n: "def f(x):\n    return x\n" * 50 for n in names})
+    argv = semgrep_runner.semgrep_argv(
+        str(TOOLS_BIN / "semgrep"), semgrep_runner.rule_files(), names
+    )
+
+    def limit() -> None:
+        resource.setrlimit(resource.RLIMIT_AS, (engine.MEMORY_LIMIT, resource.RLIM_INFINITY))
+
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "SEMGREP_ENABLE_VERSION_CHECK": "0"}
+    done = subprocess.run(
+        argv, cwd=repo, env=env, capture_output=True, check=False, preexec_fn=limit
+    )
+    assert done.returncode == 0, done.stdout[-600:]
+
+
+def _failure(tmp_path: Path, body: str) -> ToolFailure:
+    repo = make_repo(tmp_path, {"pkg/a.py": "x = 1\n"})
+    with pytest.raises(ToolFailure) as caught:
+        run_semgrep(str(repo), ["pkg/a.py"], binary=fake_semgrep(tmp_path, body))
+    return caught.value
+
+
+_NO_EXCERPT = {"disabled": lambda *_a, **_k: ""}
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.excerpt", **_NO_EXCERPT)
+def test_a_non_zero_exit_shows_the_json_errors_and_stderr(tmp_path: Path) -> None:
+    body = (
+        'echo \'{"results": [], "errors": [{"type": "SemgrepError", "message": "was killed"}]}\'\n'
+        "echo 'out of memory' >&2\nexit 2"
+    )
+    failure = _failure(tmp_path, body)
+    assert failure.reason == "TOOL_ERROR"  # unchanged by what the tool said
+    assert failure.detail == (
+        "semgrep exited 2; errors: SemgrepError: was killed | stderr: out of memory"
+    )
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.excerpt", **_NO_EXCERPT)
+@pytest.mark.parametrize(
+    "body",
+    [
+        "echo boom >&2; echo 'not json'",
+        "echo boom >&2; echo '{}'",
+        'echo boom >&2; echo \'{"results": [], "errors": [{"type": "Timeout"}]}\'',
+    ],
+)
+def test_unusable_output_and_reported_errors_show_stderr(tmp_path: Path, body: str) -> None:
+    assert "stderr: boom" in _failure(tmp_path, body).detail
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.excerpt", **_NO_EXCERPT)
+def test_the_excerpt_is_capped_and_keeps_the_last_lines(tmp_path: Path) -> None:
+    body = (
+        "i=0; while [ $i -lt 4000 ]; do echo \"line $i $(printf 'a %.0s' 1 2 3 4 5 6 7 8 9)\" >&2; "
+        "i=$((i+1)); done; printf 'b ' >&2; printf 'c %.0s' $(seq 2000) >&2; echo LAST >&2; exit 2"
+    )
+    detail = _failure(tmp_path, body).detail
+    assert len(detail) <= MAX_EXCERPT + 64 < engine.TOOL_DETAIL_CAP
+    assert detail.endswith("LAST") and "line 0 " not in detail
+
+
+@pytest.mark.control("svalinn.rules.tools.escape")
+def test_control_characters_and_ansi_codes_are_escaped(tmp_path: Path) -> None:
+    detail = _failure(tmp_path, r"printf '\033[31mred\007\033[0m\n' >&2; exit 2").detail
+    assert detail.isprintable(), repr(detail)
+    assert r"\x1b[31mred" in detail
+
+
+@pytest.mark.control("svalinn.rules.tools.clean_env", disabled=lambda _home: dict(os.environ))
+def test_the_excerpt_holds_nothing_from_the_host_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOST_ONLY_MARKER", "host-only-value")
+    detail = _failure(tmp_path, 'echo "got=$HOST_ONLY_MARKER." >&2; exit 2').detail
+    assert "got=." in detail and "host-only" not in detail
+
+
+@pytest.mark.control("svalinn.rules.tools._readable", disabled=lambda text, _root: text)
+def test_paths_in_the_excerpt_are_repository_relative(tmp_path: Path) -> None:
+    body = 'echo "bad $PWD/pkg/a.py and /home/someone/.cache/x.log in $HOME" >&2; exit 2'
+    detail = _failure(tmp_path, body).detail
+    assert "bad pkg/a.py and <dir>/x.log in <dir>/svalinn-tmp" in detail
+    assert str(tmp_path) not in detail and "someone" not in detail
+
+
+@pytest.mark.control("svalinn.rules.tools.redact")
+def test_a_secret_is_redacted_before_the_excerpt_is_cut(tmp_path: Path) -> None:
+    fake = "sk-" + "FAKE0fake1FAKE2fake3FAKE4fake5FAKE6fake7FAKE8"
+    # the cut lands inside the key: without redacting first, its tail would survive
+    body = f"printf '{fake} ' >&2; printf 'z%.0s' $(seq {MAX_EXCERPT - 40}) >&2; exit 2"
+    detail = _failure(tmp_path, body).detail
+    assert "FAKE8" not in detail, detail
+
+
+def test_stderr_never_changes_a_successful_run(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
+    noisy = f"head -c 200000 /dev/zero >&2; {ok_json()}"
+    assert run_semgrep(str(repo), ["a.py"], binary=fake_semgrep(tmp_path, noisy)) == []
+
+
+@pytest.mark.control("svalinn.engine.TOOL_DETAIL_CAP", disabled=300)
+def test_the_excerpt_reaches_the_incomplete_marker(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "x = 1\n"})
+    body = "printf 'reason %.0s' $(seq 60) >&2; echo THE-END >&2; exit 2"
+    result = engine.scan(
+        repo,
+        commit="0" * 40,
+        tools=frozenset({"semgrep"}),
+        semgrep_bin=fake_semgrep(tmp_path, body),
+        limit_memory=False,
+    )
+    [marker] = [m for m in result.evidence.incomplete if m.tool == "semgrep"]
+    assert marker.detail.startswith("semgrep exited 2; stderr: reason")
+    assert marker.detail.endswith("THE-END") and result.incomplete

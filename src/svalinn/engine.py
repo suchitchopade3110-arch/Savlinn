@@ -86,6 +86,7 @@ from svalinn.walker.walk import (
 TS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 LOCK_NAMES = ("uv.lock", "poetry.lock", "pipfile.lock")
 TOOL_NAME = "svalinn-static"
+TOOL_DETAIL_CAP = 1500  # a tool's failure line plus its excerpt (M6-F)
 SKIPPED_PATHS = 1000  # paths listed per skip category in the evidence (the count is exact)
 
 
@@ -634,7 +635,7 @@ def scan(
                     findings += _semgrep_findings(
                         [h for h in exc.partial if hasattr(h, "line")], corpus, aux
                     )
-                    markers.append(_Marker("semgrep", exc.reason, exc.detail[:300]))
+                    markers.append(_Marker("semgrep", exc.reason, exc.detail[:TOOL_DETAIL_CAP]))
             if "bandit" in wanted:
                 try:
                     hits, file_errors = bandit_runner.run_bandit(
