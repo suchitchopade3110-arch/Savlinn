@@ -1,6 +1,6 @@
 # Goal — M6-A: MITRE ATLAS crosswalk (v0.1.1)
 
-**Status: ready, not assigned.** Written 2026-12-03 from the lead's analysis of MITRE ATLAS (DECISIONS 2026-12-03). Hand it to a builder only when Suchit assigns it in HANDOVER. It can run before, after or alongside the other v0.1.1 work; it touches no rule logic.
+**Status: assigned 2027-01-01** (DECISIONS 2027-01-01), to run alongside M6-F and M6-D. Written 2026-12-03 from the lead's analysis of MITRE ATLAS (DECISIONS 2026-12-03). It touches no rule logic and needs no 90-repo run. Use the pinned ATLAS release below even if a newer one exists; a newer release is a separate change.
 
 **Goal.** Every assessable risk in the register points to the MITRE ATLAS techniques it tests and the ATLAS mitigations a control maps to. These pointers are shown in the JSON evidence report, the terminal report and SARIF. The mapping is:
 - pinned to one ATLAS release;
