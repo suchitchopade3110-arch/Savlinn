@@ -284,3 +284,19 @@ Suchit approved all eight N10 entries on 2026-12-16. The acknowledged GPL-family
 | `ca-certificates` `20250419+deb13u1` | MPL-2.0 CA data and GPL-2.0-or-later Debian packaging. The reviewed `/usr/share/doc/ca-certificates/copyright` mentions AGPLv3 in the MPL secondary licence definition. The CA bundle is TLS trust data. SHA-256 `e85e1bcad3a915dc7e6f41412bc5bdeba275cadd817896ea0451f2140a93967c`. | `ca-certificates` |
 
 Evidence comes from the pinned amd64 image's dpkg inventory, copyright files, ELF loader resolution and tool `--version` traces. The traces cover startup and version reporting only. Full-scan library loads remain unverified by those traces.
+
+## M6-F (2027-01-01): Semgrep worker count and the tool excerpt
+
+Scope: `rules/tools.py`, `rules/semgrep_runner.py`, the marker cap in `engine.py` and their tests. Methods: static reading, reproductions through `engine.scan` with the real Semgrep, fuzzing (5,944 inputs), mutation of the new controls. Penetration testing: not performed. Reviewer: an independent fresh-context agent on Opus (the goal names Fable, which had no usage credits). No status or gate decision reads the excerpt.
+
+| Finding | Severity | State |
+|---|---|---|
+| A crafted file grew the marker under redaction past 2000 characters: the evidence was rejected and every finding lost | High | Fixed (`settle`), re-checked |
+| A path rewrite split a key with slashes, which then passed redaction | High | Fixed (redact first), re-checked |
+| stderr cut to lines before redaction; raw JSON error `type`; host paths and corrupted relative paths; random temp names; unbounded cost | Medium/Low | Fixed, re-checked |
+| Long stderr with no newline gave no excerpt (introduced by the fixes) | Medium | Fixed after the re-check, tested, **not re-reviewed** |
+| Home-directory rule swallowed following words; a bound could show half a word | Low | Fixed after the re-check, tested, **not re-reviewed** |
+| No excerpt on a timeout or a failed `--version` | Low | Open |
+| Host paths can still show a user name in unusual forms (`/mnt/c/Users/...`, `/Volumes/...`, `-isystem/home/...`, Windows paths). The container mounts the checkout at `/repo` | Low | Open, known limit |
+
+No known open Critical or High findings in the reviewed scope.

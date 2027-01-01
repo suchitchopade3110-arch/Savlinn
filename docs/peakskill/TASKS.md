@@ -257,3 +257,12 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | K3 | No change outside `docs/`, `audit/`, `tests/` and docs-only fixes in `README.md` | Verified | `git diff --stat origin/main...` in the PR description |
 | K4 | `SVALINN_REQUIRE_TOOLS=1 make check` and `make meta` green, CI green | See the PR (local result in the PR description; CI on the last commit) | |
 | K5 | Independent review by a different model, notes in the PR | **Untested: pending** | AUDIT "Review" section; the PR is a draft |
+
+## M6-F acceptance (2027-01-01; goal `goals/M6F-semgrep-many-core.md` on PR #33; facts `facts/M6F-semgrep-many-core.md`)
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| F1 | DeepZero complete on Suchit's PC, three byte-identical evidence files | **Untested** | no session could reach the PC or the repository |
+| F2 | 90-repo `m6f-check` run has no more Semgrep markers than `final`; each shows a readable excerpt | **Untested** | needs Suchit's PC |
+| F3 | Cause named, bisect table and commands | Partially verified: reproduced on 4 CPUs by setting the worker count; not observed on a many-core host | facts file |
+| F4 | `make check`, `make meta`, `make image-test`, `make bench-static`, CI | See the PR (`bench-static` runs in CI only) | PR description |
+| F5 | DECISIONS, PROGRESS, TASKS, CHANGELOG | Verified | this commit |
