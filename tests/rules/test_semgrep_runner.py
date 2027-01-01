@@ -341,15 +341,12 @@ def test_a_key_with_slashes_is_redacted_before_paths_are_rewritten(tmp_path: Pat
     assert "FAKEfake98765" not in detail and "01234" not in detail, detail
 
 
+@pytest.mark.control("svalinn.rules.tools.redact")
 def test_a_private_key_is_redacted_before_the_last_lines_are_taken(tmp_path: Path) -> None:
     body = "\n".join(f"FAKE/body/line{i:02d}+FAKE" for i in range(20))
-    pem = f"-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----\n"
+    # no END line: taking the last lines first would leave only body lines
+    pem = f"-----BEGIN PRIVATE KEY-----\n{body}\n"
     assert "line19" not in _failure(tmp_path, _says(tmp_path, pem)).detail
-
-
-def test_a_private_key_with_no_end_line_is_redacted(tmp_path: Path) -> None:
-    text = "-----BEGIN PRIVATE KEY-----\nFAKE/body/line02\n"
-    assert "line02" not in _failure(tmp_path, _says(tmp_path, text)).detail
 
 
 @pytest.mark.control("svalinn.rules.tools._PEM_HEAD", disabled=re.compile("(?!)"))
@@ -381,3 +378,21 @@ def test_a_json_error_type_is_shown_as_a_short_name(tmp_path: Path) -> None:
 )
 def test_paths_in_tool_text(text: str, shown: str) -> None:
     assert tools._readable(text, "/repo") == shown
+
+
+@pytest.mark.control("svalinn.rules.semgrep_runner.excerpt", **_NO_EXCERPT)
+@pytest.mark.parametrize("filler", ["progress " * 9000, "\r50%" * 20000])
+def test_long_stderr_without_newlines_keeps_its_end(tmp_path: Path, filler: str) -> None:
+    detail = _failure(tmp_path, _says(tmp_path, filler + "\rFATAL reason")).detail
+    assert detail.endswith("FATAL reason"), detail[-80:]
+
+
+@pytest.mark.control("svalinn.rules.tools._bounded", disabled=lambda text: text[: 64 * 1024])
+def test_a_bounded_message_shows_no_half_word(tmp_path: Path) -> None:
+    message = " " * (64 * 1024 - 14) + "sk-" + "FAKE0fake1FAKE2fake3FAKE4fake5"
+    errors = [{"type": "E", "message": message}]
+    assert "sk-FAKE" not in _failure(tmp_path, _says(tmp_path, errors=errors)).detail
+
+
+def test_a_home_name_does_not_swallow_the_words_after_it() -> None:
+    assert tools._readable("open /home/bob or pkg/a.py", "/repo") == "open <home> or pkg/a.py"

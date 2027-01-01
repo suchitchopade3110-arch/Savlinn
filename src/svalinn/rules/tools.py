@@ -28,7 +28,7 @@ MAX_EXCERPT = 1024
 _EXCERPT_LINES = 8
 _MAX_MESSAGE = 64 * 1024
 _HOME_DIR = re.compile(
-    r"(?:(?<![\w.~])|(?<=-[ILo]))/(?:home|Users)/(?:[^/:'\"\n]+(?=/)|[^/\s:'\"]+)"
+    r"(?:(?<![\w.~])|(?<=-[ILo]))/(?:home|Users)/(?:[^/:'\"\s]+(?: [^/:'\"\s]+)?(?=/)|[^/\s:'\"]+)"
 )
 #: ``-I``, ``-L`` and ``-o`` glue a path to a letter; ``<dir>/`` and ``<home>/`` are our own marks.
 _ABSOLUTE_DIR = re.compile(r"(?:(?<![\w.~/-])|(?<=-[ILo]))(?<!<dir>)(?<!<home>)/(?:[\w.+@~-]+/)+")
@@ -87,12 +87,20 @@ def _readable(text: str, root: str) -> str:
     text = text.replace("file://", "")
     for prefix in (os.path.realpath(root), root):
         if prefix != "/":
-            found = rf"(?<![\w.~-]){re.escape(prefix)}"
+            found = rf"(?<![\w.~/-]){re.escape(prefix)}"
             text = re.sub(found + "/", "", text)
             text = re.sub(found + r"(?![\w.~-])", ".", text)
     text = _HOME_DIR.sub("<home>", text)
     text = _TEMP_NAME.sub("svalinn-tmp", _ABSOLUTE_DIR.sub("<dir>/", text))
     return text
+
+
+def _bounded(text: str) -> str:
+    """``text`` at most ``_MAX_MESSAGE`` long. A cut drops the last word: it may be half a secret."""
+    if len(text) <= _MAX_MESSAGE:
+        return text
+    words = text[:_MAX_MESSAGE].rsplit(None, 1)
+    return words[0] if len(words) == 2 else ""
 
 
 def _one_line(lines: list[str]) -> str:
@@ -104,7 +112,7 @@ def error_type(entry: dict[str, object], root: str) -> str:
     kind = entry.get("type", "error")
     if isinstance(kind, list):
         kind = next((k for k in kind if isinstance(k, str)), "error")
-    return escape(_one_line(_readable(str(kind)[:200], root).splitlines()), 40)
+    return escape(_one_line(_readable(_bounded(str(kind)), root).splitlines()), 40)
 
 
 def settle(text: str, cap: int) -> str:
@@ -127,12 +135,15 @@ def excerpt(stderr: bytes, errors: object, root: str) -> str:
     entries = [e for e in errors if isinstance(e, dict)] if isinstance(errors, list) else []
     said = []
     for entry in entries[:_EXCERPT_LINES]:
-        message = str(entry.get("message", ""))[:_MAX_MESSAGE]
+        message = _bounded(str(entry.get("message", "")))
         shown = _one_line(_readable(message, root).splitlines())
         said.append(f"{error_type(entry, root)}: {shown}")
     text = stderr.decode("utf-8", "replace")
-    if len(stderr) >= MAX_STDERR_BYTES:
-        text = text.partition("\n")[2]  # the first line was cut, possibly inside a secret
+    if len(stderr) > MAX_STDERR_BYTES:  # cut: the first line or word may be half a secret
+        _, newline, rest = text.partition("\n")
+        text = (
+            rest if newline and rest.strip() else "".join(re.split(r"(\s)", text, maxsplit=1)[2:])
+        )
     last = _one_line(_readable(text, root).strip().splitlines()[-_EXCERPT_LINES:])
     # the two share the cap, so a long JSON message can't push stderr out of it
     share = MAX_EXCERPT // 2 - 16 if said and last else MAX_EXCERPT - 16
@@ -191,7 +202,9 @@ def run_tool(
         raise ToolFailure(
             tool, "CAP_EXCEEDED", f"{tool} printed more than {MAX_OUTPUT_BYTES} bytes"
         )
-    return Run(proc.returncode, stdout, stderr[-MAX_STDERR_BYTES:])
+    return Run(
+        proc.returncode, stdout, stderr[-MAX_STDERR_BYTES - 1 :]
+    )  # one over: shows it was cut
 
 
 def check_version(tool: str, binary: str) -> str:
