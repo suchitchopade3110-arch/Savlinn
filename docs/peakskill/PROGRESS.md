@@ -147,3 +147,8 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 - **Blockers / questions for Suchit:** (1) enable private vulnerability reporting, Dependabot alerts and secret scanning (G1, G2), *recommend yes*; (2) F1: accept the high as low exposure and refresh Semgrep in v0.1.1, or treat as blocking, *recommend the former*; (3) arrange the independent review.
 - Next: independent review; then the v0.1.1 goals (rule quality, PyPI page refresh, image refresh) and `goals/M6A-atlas-crosswalk.md`.
 
+
+## Status 2027-01-01 (M6-F, branch `peakskill/m6f-semgrep-many-core`, draft PR)
+- **Cause found and fixed** (`facts/M6F-semgrep-many-core.md`): the inherited 10 GiB address-space limit against one Semgrep worker per CPU. `--jobs 2` on every host; the marker now carries an escaped, redacted, capped excerpt of Semgrep's errors and stderr.
+- **Untested, needs Suchit's PC:** DeepZero complete and byte-identical three times; the 90-repo `m6f-check` run; the v0.1.0 image comparison.
+- **Blocker:** those two done-when items. Recommendation: Suchit runs the three commands in the PR description before merging.
