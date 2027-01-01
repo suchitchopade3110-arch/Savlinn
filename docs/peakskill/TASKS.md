@@ -264,5 +264,5 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | F1 | DeepZero complete on Suchit's PC, three byte-identical evidence files | **Untested** | no session could reach the PC or the repository |
 | F2 | 90-repo `m6f-check` run has no more Semgrep markers than `final`; each shows a readable excerpt | **Untested** | needs Suchit's PC |
 | F3 | Cause named, bisect table and commands | Partially verified: reproduced on 4 CPUs by setting the worker count; not observed on a many-core host | facts file |
-| F4 | `make check`, `make meta`, `make image-test`, `make bench-static`, CI | See the PR (`bench-static` runs in CI only) | PR description |
+| F4 | `make check`, `make meta`, `make image-test`, `make bench-static`, CI | **Partially verified: CI is red** | local `make check`, `make meta`, `make image-test` green; CI on `547ba07`: `bench-static`, image-test, meta, docs, bench green; the three `svalinn` jobs fail `make eval-incomplete` (PROGRESS, M6-F blocker) |
 | F5 | DECISIONS, PROGRESS, TASKS, CHANGELOG | Verified | this commit |

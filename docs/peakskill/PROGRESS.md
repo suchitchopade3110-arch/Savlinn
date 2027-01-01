@@ -152,3 +152,8 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 - **Cause found and fixed** (`facts/M6F-semgrep-many-core.md`): the inherited 10 GiB address-space limit against one Semgrep worker per CPU. `--jobs 2` on every host; the marker now carries an escaped, redacted, capped excerpt of Semgrep's errors and stderr.
 - **Untested, needs Suchit's PC:** DeepZero complete and byte-identical three times; the 90-repo `m6f-check` run; the v0.1.0 image comparison.
 - **Blocker:** those two done-when items. Recommendation: Suchit runs the three commands in the PR description before merging.
+
+### M6-F blocker (2027-01-01): CI cannot be green as the goal is written
+- All three `svalinn` jobs pass their tests, then fail `make eval-incomplete`: `final` was made by another engine. The rule-pack digest covers `rules/*.py` and `engine.py`, so any M6-F fix changes it. The goal asks for green CI and also says M6-F gets no run of its own. Merging would leave `main` failing the same way.
+- Options: (a) **recommended:** take the `eval/incomplete/CURRENT` mechanism from PR #29, commit the PC's `m6f-check` run (needed anyway for done-when 2) and point CURRENT at it; `final` is then checked only against its own report. (b) Re-record `final`: overwrites the v0.1.0 record. (c) Merge with the check red.
+- Not done: (a) changes a gate and goes against "`m6f-check` not committed", so it needs Suchit.
