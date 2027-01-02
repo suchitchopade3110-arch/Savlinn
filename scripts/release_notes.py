@@ -78,21 +78,33 @@ def rate(value: float | None) -> str:
     return "n/a" if value is None else f"{value * 100:.1f}%"
 
 
-def incomplete_section(report: dict[str, Any]) -> list[str]:
+def incomplete_section(report: dict[str, Any], measured_with: str | None = None) -> list[str]:
     before, after = report["before_m4"], report["after"]
+    then, now = (
+        (f"before {measured_with}", f"with {measured_with}")
+        if measured_with
+        else ("before this release", "now")
+    )
     lines = [
         "## Scans that end `INCOMPLETE`",
         "",
         "A scan ends `INCOMPLETE` (exit 3, never a pass) when a file a rule could read cannot be read.",
         f"On the {after['repositories']} repositories of the M4 held-out corpus, at their pinned commits, "
         f"the rate was **{rate(before['rate'])}** ({before['incomplete_repositories']} of "
-        f"{before['repositories']}) before this release and is **{rate(after['rate'])}** "
-        f"({after['incomplete_repositories']} of {after['repositories']}) now. "
+        f"{before['repositories']}) {then} and is **{rate(after['rate'])}** "
+        f"({after['incomplete_repositories']} of {after['repositories']}) {now}. "
         + (
             f"That meets the target of {rate(report['target'])}."
             if report["target_met"]
             else f"**That does not meet the target of {rate(report['target'])}**; the remaining causes are "
             "below and the rate is reported as measured."
+        )
+        + (
+            f" This release has not been measured yet: the rate above is {measured_with}'s. Its "
+            "scanner image parses Python up to 3.13, which should lower the rate; hosts with many "
+            "CPUs raise it (see Known limits)."
+            if measured_with
+            else ""
         ),
         "",
         "Files that no rule can read as found (a JSON, YAML or TOML file that does not parse, came after "
@@ -168,7 +180,7 @@ def build() -> str:
         "models wrote every label; no human checked them, and Claude models also helped build the "
         "rules being measured. The maintainer chose this on 2026-11-28 instead of labelling the items "
         "by hand. No rule graduates on these labels and every rule stays `experimental`. "
-        "Human labels remain the path to graduation (v0.1.1 or later).",
+        "Human labels remain the path to graduation (a later release).",
         "",
         "### Precision per rule (strict: the finding is a real instance of what the rule claims)",
         "",
@@ -196,7 +208,7 @@ def build() -> str:
         + ""
         f"S4's strict precision is {pct(rules['S4']['strict_precision'])}: the labels point to S4 flagging "
         "tools that only run fixed commands, among other causes. Fixing S4, and the noise in S2, is "
-        "planned for v0.1.1 with a fresh evaluation.",
+        "planned for a later release with a fresh evaluation.",
         "",
         f"Agreement between two model sessions on a seeded 30% sample ({agreement['n']} items): "
         f"observed {pct(agreement['observed'])}, Cohen's kappa {pct(agreement['kappa'])}, "
@@ -258,13 +270,21 @@ def build() -> str:
         "* **Some file names make every scan `INCOMPLETE`.** A file whose first path component has a "
         "colon as its second character (for example `a:b.py`) makes the scan fail ('invalid evidence') as "
         "soon as a finding or a marker names that path, and a pull request can add one. A scan of a sub-directory needs `--commit`. Both fail closed and "
-        "are planned for v0.1.1.",
+        "are planned for a later release.",
         "* Probes cover risks R01, R07, R11 and R12 only (system prompt and tool results). No RAG "
         "poisoning or cross-user probes. The probes' wording is generic: a clean result covers those "
         "attack cases, not every request.",
-        "* The scanner image runs Python 3.11. A Python file that uses syntax from 3.12 or later cannot "
+        "* The scanner image runs Python 3.13. A Python file that uses syntax newer than 3.13 cannot "
         "be parsed there, and a file nothing can parse (a template with `{% %}` in a `.py` file) cannot "
         "either: both make a scan `INCOMPLETE`, never a pass.",
+        "* **Hosts with many CPUs.** Semgrep starts one worker per CPU that Docker shows, inside the "
+        "scan's 10 GiB address-space limit. From about 10 workers it fails, and the scan ends "
+        "`INCOMPLETE` (`semgrep: TOOL_ERROR`), never a pass. Until the fix ships, let Docker use at "
+        "most 8 CPUs (Docker Desktop: Settings, Resources).",
+        "* **Known advisories in the scanner image's tools.** Semgrep 1.185.0 pulls in `mcp`, "
+        "`opentelemetry-api` and `wcmatch` versions with published advisories (8 at the v0.1.0 "
+        "audit). The scan container has no network and starts no MCP server or telemetry exporter. "
+        "A newer Semgrep and an advisory gate in CI are planned for the next release.",
         "* **Skipped files.** JSON, YAML and TOML files that no rule can read as found are skipped and "
         "listed in the report. The test is conservative: a file stays relevant if it holds an MCP key word "
         "as a whole word, anywhere (in JSON: as a whole quoted string), an escape of an ASCII letter, "
@@ -279,7 +299,7 @@ def build() -> str:
         "* The static scan reads files in the repository; it does not see run-time configuration.",
     ]
     if report is not None:
-        lines += ["", *incomplete_section(report)]
+        lines += ["", *incomplete_section(report, inputs.get("incomplete_measured_with"))]
     lines += [
         "",
         "## Not part of v0.1",

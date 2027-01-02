@@ -88,8 +88,8 @@ runs:
         "$RUNNER_TEMP/svalinn-venv/bin/python" -I -m pip install --quiet --disable-pip-version-check \
           --no-deps --no-build-isolation "$ACTION_PATH"
 
-    # Until the scanner image is published (M5-B) it is built from the repository's pinned
-    # Dockerfile (digest-pinned bases, hash-locked packages). An unpinned image is never pulled.
+    # The Action builds the scanner image from the pinned commit's Dockerfile (digest-pinned bases,
+    # hash-locked packages) instead of pulling it. An unpinned image is never pulled.
     - name: Build the scanner image
       shell: bash
       env:

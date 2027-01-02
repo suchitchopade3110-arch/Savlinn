@@ -121,7 +121,9 @@ def test_it_lists_every_known_limit() -> None:
         "a:b.py",
         "Only some rules were evaluated",
         "Skipped files",
-        "Python 3.11",
+        "Python 3.13",
+        "Hosts with many CPUs",
+        "Known advisories in the scanner image",
         "register-lite",
         "has not been recorded yet",
         "never produce",
@@ -206,6 +208,8 @@ def test_the_incomplete_numbers_come_from_the_recorded_run() -> None:
     )
     body = text()
     after = report["after"]
-    assert f"({after['incomplete_repositories']} of {after['repositories']}) now" in body
+    label = inputs.get("incomplete_measured_with")
+    suffix = f"with {label}" if label else "now"
+    assert f"({after['incomplete_repositories']} of {after['repositories']}) {suffix}" in body
     for cause, count in after["markers_by_cause"].items():
         assert f"| {cause} | {count} |" in body

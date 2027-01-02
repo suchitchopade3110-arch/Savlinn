@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "svalinn-scan"
-version = "0.1.0"
+version = "0.1.1"
 description = "Evidence-first security regression testing for Python AI agents. Deterministic: no generative AI decides anything."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,6 +32,12 @@ dependencies = [
     "rich>=13.7",
     "httpx>=0.27,<1",   # host-side prober (M2-B, ARCHITECTURE §7)
 ]
+
+[project.urls]
+Homepage = "https://github.com/suchitchopade3110-arch/Savlinn"
+Source = "https://github.com/suchitchopade3110-arch/Savlinn"
+Issues = "https://github.com/suchitchopade3110-arch/Savlinn/issues"
+Changelog = "https://github.com/suchitchopade3110-arch/Savlinn/blob/main/CHANGELOG.md"
 
 [project.scripts]
 svalinn = "svalinn.cli:main"
