@@ -18,7 +18,7 @@ from svalinn import engine
 from svalinn.core.evidence import EvidenceFile
 from svalinn.rules import semgrep_runner, tools
 from svalinn.rules.semgrep_runner import run_semgrep
-from svalinn.rules.tools import MAX_EXCERPT, ToolFailure
+from svalinn.rules.tools import MAX_EXCERPT, MAX_STDERR_BYTES, ToolFailure
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "scripts" / "facts" / "fixtures"
@@ -387,12 +387,76 @@ def test_long_stderr_without_newlines_keeps_its_end(tmp_path: Path, filler: str)
     assert detail.endswith("FATAL reason"), detail[-80:]
 
 
-@pytest.mark.control("svalinn.rules.tools._bounded", disabled=lambda text: text[: 64 * 1024])
+@pytest.mark.control("svalinn.rules.tools._bounded", disabled=lambda text: text[-64 * 1024 :])
 def test_a_bounded_message_shows_no_half_word(tmp_path: Path) -> None:
-    message = " " * (64 * 1024 - 14) + "sk-" + "FAKE0fake1FAKE2fake3FAKE4fake5"
+    # the kept end of the message starts inside the key
+    message = "sk-" + "FAKE0fake1FAKE2fake3FAKE4fake5" + "\n" + " " * (64 * 1024 - 14) + "\nend"
     errors = [{"type": "E", "message": message}]
-    assert "sk-FAKE" not in _failure(tmp_path, _says(tmp_path, errors=errors)).detail
+    detail = _failure(tmp_path, _says(tmp_path, errors=errors)).detail
+    assert "fake5" not in detail and detail.endswith("end"), detail
 
 
 def test_a_home_name_does_not_swallow_the_words_after_it() -> None:
     assert tools._readable("open /home/bob or pkg/a.py", "/repo") == "open <home> or pkg/a.py"
+
+
+# ---- M6-F review round 3: cut heads, the stderr cap and a detail that is the same twice ----------
+
+
+@pytest.mark.control("svalinn.rules.tools._drop_cut_head")
+def test_a_key_cut_by_the_stderr_cap_is_dropped(tmp_path: Path) -> None:
+    key = "sk-" + "FAKE0fake1FAKE2fake3FAKE4fake5FAKE6fake7FAKE8"
+    fatal = "FATAL semgrep-core died"
+    # the kept bytes start 12 characters before the end of the key's line
+    padding = " " * (MAX_STDERR_BYTES + 1 - 12 - len(fatal) - 2)
+    stderr = f"{key}\n{padding}\n{fatal}"
+    assert stderr.encode()[-MAX_STDERR_BYTES - 1 :].startswith(key[-12:].encode() + b"\n")
+    detail = _failure(tmp_path, _says(tmp_path, stderr)).detail
+    assert detail == f"semgrep exited 2; stderr: {fatal}"
+
+
+@pytest.mark.control("svalinn.rules.tools.MAX_STDERR_BYTES", disabled=1 << 30)
+def test_only_the_end_of_stderr_is_kept(tmp_path: Path) -> None:
+    exe = fake_semgrep(tmp_path, "head -c 4000000 /dev/zero >&2; echo LAST >&2; exit 2")
+    out = tools.run_tool("semgrep", [exe, "scan"], cwd=str(tmp_path), timeout_s=60)
+    assert len(out.stderr) == MAX_STDERR_BYTES + 1  # one over marks it as cut
+    assert out.stderr.endswith(b"LAST\n")
+
+
+@pytest.mark.control("svalinn.rules.tools._stable")
+def test_times_and_host_counts_do_not_change_the_detail(tmp_path: Path) -> None:
+    def detail(clock: str, domains: int, cpus: int) -> str:
+        said = f"[{clock}] Scheduling {domains} OCaml domains on {cpus} CPUs\n[{clock}] killed"
+        errors = [{"type": "E", "message": said}]
+        return _failure(tmp_path / clock, _says(tmp_path, said, errors)).detail
+
+    for name in ("00.07", "12.93"):
+        (tmp_path / name).mkdir()
+    first = detail("00.07", 24, 2)
+    assert first == detail("12.93", 3, 128)
+    assert "[N.N] Scheduling N OCaml domains on N CPUs / [N.N] killed" in first
+
+
+@pytest.mark.control("svalinn.rules.tools._keep_end", disabled=lambda text, cap: text[:cap])
+def test_a_long_json_message_keeps_the_line_naming_the_cause(tmp_path: Path) -> None:
+    message = "\n".join([*(f"frame {i} " + "x " * 60 for i in range(30)), "CAUSE: was killed"])
+    errors = [{"type": "E", "message": message}, {"type": "F", "message": message}]
+    detail = _failure(tmp_path, _says(tmp_path, "boom", errors)).detail
+    assert detail.count("CAUSE: was killed") == 2 and "frame 0 " not in detail, detail
+
+
+@pytest.mark.control("svalinn.rules.tools._in_order", disabled=lambda said: said)
+def test_the_order_of_json_errors_does_not_change_the_detail(tmp_path: Path) -> None:
+    errors = [{"type": "E", "message": f"file {i:02d}"} for i in range(12)]
+    first = _failure(tmp_path, _says(tmp_path, errors=errors)).detail
+    other = tmp_path / "other"
+    other.mkdir()
+    assert _failure(other, _says(tmp_path, errors=errors[::-1])).detail == first
+    assert "file 07" in first and "file 08" not in first
+
+
+@pytest.mark.control("svalinn.rules.tools.escape")
+def test_a_json_error_type_is_escaped_once(tmp_path: Path) -> None:
+    errors = [{"type": "Bad\x07Kind", "message": "m"}]
+    detail = _failure(tmp_path, _says(tmp_path, errors=errors)).detail
+    assert detail.endswith("errors: Bad\\x07Kind: m"), detail
