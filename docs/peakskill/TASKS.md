@@ -3,7 +3,7 @@
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
 - Current milestone: **M6-E tool advisories** (v0.1.1, assigned 2026-12-16, `goals/M6E-tool-advisories.md`). M6-C merged (PR #27); its `py313` 90-repo run is pending (Suchit, WSL2).
-- M6-D lock-file cap (2027-01-02, `goals/M6D-lockfile-cap.md`, branch `peakskill/m6d-lockfile-cap`, draft PR): built with a **4 MiB** cap (8 MiB did not fit the memory rule); independent review pending; `lockcap` run pending (Suchit, after `semgrep-advisories`). Next: the review and the dotted-TOML question (PROGRESS, Blockers).
+- M6-D lock-file cap (2027-01-02, `goals/M6D-lockfile-cap.md`, branch `peakskill/m6d-lockfile-cap`, draft PR): built with a **4 MiB** cap (8 MiB did not fit the memory rule); independent review: approve with fixes, applied; `lockcap` run pending (Suchit, after `semgrep-advisories`). Follow-up goal M6-G (TOML structure limits).
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
@@ -263,13 +263,13 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | Item | State |
 |---|---|
 | Steps 1-3: one cap function, boundary, look-alike, growth, nesting, meta and regression tests | Verified (`make check`, `make meta`) |
-| Step 4: memory and time | Partially verified: host Python 3.13, not in the image; listed shapes under 1 GiB at 4 MiB; dotted TOML names are not |
+| Step 4: memory and time | Partially verified: host Python 3.13, not in the image; real lock files under 1 GiB at 4 MiB; many-part headers are not (lead decision: keep 4 MiB) |
 | Step 5: `lockcap` 90-repo run | Untested (Suchit) |
 | Done when 1, 2, 3 | Untested (`lockcap` run) |
 | Done when 4, 5, 6 | Partially verified (see PROGRESS 2027-01-02) |
 
 | Gate | State |
 |---|---|
-| Security gate (independent review by a different model) | Pending (lead arranges it) |
+| Security gate (independent review by a different model) | Done: fresh Opus session, approve with fixes, applied 2027-01-02 |
 | CI green | See the PR |
 | `lockcap` recorded on the branch | Pending (Suchit); the PR stays draft |

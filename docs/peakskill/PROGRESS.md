@@ -150,7 +150,7 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 
 ## 2027-01-02: M6-D lock-file size cap (branch `peakskill/m6d-lockfile-cap`, draft PR)
 
-Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 MiB did not fit the memory rule); every other file keeps 2 MiB. New `src/svalinn/filecaps.py`, used by the walker, the engine's reads and the parser limits. Independent review: pending.
+Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 MiB did not fit the memory rule); every other file keeps 2 MiB. New `src/svalinn/filecaps.py`, used by the walker, the engine's reads and the parser limits. Independent review (fresh Opus session): approve with fixes; fixes applied 2027-01-02.
 
 | # | Done when | State | Evidence |
 |---|---|---|---|
@@ -160,13 +160,11 @@ Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 
 | 4 | Evidence byte-identical across three runs of that repository | Partially verified | Identical for the generated fixture only |
 | 5 | `make check`, `make meta`, `make image-test`, CI green | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1879 passed, 32 skipped, 8 xfailed; `make meta` 631 passed. `make image-test` not run here, green in CI on `e0e5de3`. **CI is red** in `svalinn (py3.11/3.12/3.13)` at `make eval-incomplete` only (below) |
 | 6 | DECISIONS, PROGRESS, TASKS, CHANGELOG, measured rate | Partially verified | Entries written; the rate needs the `lockcap` run |
-| step 4 | Worst case under 1 GiB | **Partially verified** | Host Python 3.13, not in the image (`facts/M6D-lockfile-cap.md`): goal's listed shapes peak at 763 MiB at 4 MiB; dotted TOML names exceed 1 GiB |
+| step 4 | Worst case under 1 GiB | **Partially verified** | Host Python 3.13, not in the image (`facts/M6D-lockfile-cap.md`): real lock files and 1-2 part headers peak at about 763 MiB at 4 MiB; 8- and 64-part headers reach 1.5 and 2 GiB; kept by lead decision |
 
-### Blockers (M6-D): dotted TOML names exceed 1 GiB, at today's cap too
+### M6-D review and lead decisions (2027-01-02)
 
-`tomllib` uses much more memory for dotted keys and headers, and the parser's depth limit counts brackets only. A 2 MiB `.toml` file (lock, `pyproject.toml` or any other) with 1,000-part dotted keys peaks at 4,367 MiB on the host; a 4 MiB lock file with 8- or 64-part headers at 1.5 to 2 GiB. Expected outcome in the container is a kill and INCOMPLETE, not a pass (not tested). A Python without `tomllib`'s key-part limit runs out of memory on an 80 KB file; whether the image's has it is unverified.
-
-Options: **(a)** accept it for v0.1.1 as a known, fail-closed limit; **(b)** a follow-up goal: a TOML pre-parse limit on dotted-name parts and tables, counted as `cap_depth` (needs a correct TOML scan, its own measurement and review); **(c)** parse TOML in a memory-bounded subprocess. *Recommendation: (a) for this PR, then (b) as its own goal.* Lowering the cap further does not fix it.
+Independent review of PR #35 (fresh Opus): approve with fixes; 13 hand mutations caught, `lockfiles.py` byte-identical. (1) Memory claim restated; 4 MiB kept by lead decision (DECISIONS), Suchit can overturn before merge. (2) Kelvin-sign lock names: fixed with `is_lock_name`. (3) TOML memory use on `main`: follow-up goal M6-G, not fixed here.
 
 ### Blockers (M6-D): `make eval-incomplete` is red until the `lockcap` run is recorded
 
