@@ -83,7 +83,6 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI07"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
-      - {framework: "MITRE ATLAS", ref: "AML.T0118.001"}
       - {framework: "MITRE ATLAS", ref: "AML.M0032"}
     subcontrols:
       - id: R06.sc1
@@ -161,6 +160,7 @@ risks:
       - {framework: "EU AI Act", ref: "Art. 15"}
       - {framework: "MITRE ATLAS", ref: "AML.T0010.005"}
       - {framework: "MITRE ATLAS", ref: "AML.T0109"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0014"}
       - {framework: "MITRE ATLAS", ref: "AML.M0023"}
     subcontrols:
       - id: R14.sc1

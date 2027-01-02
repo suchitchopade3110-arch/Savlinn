@@ -211,10 +211,10 @@ The user guide is tested: `make docs-test` runs every command in it in a clean c
 | M0–M3 | Foundations, core engine, probe harness, static scanner and hardened container | Done |
 | M4 | Evaluation and side-by-side benchmark | Done: model-labelled, preliminary, no rule graduated |
 | M5 | PyPI release and GitHub Action | **Released v0.1.0** (2026-12-02) |
-| v0.1.1 | Windows support, fewer `INCOMPLETE` scans (Python 3.12+ image), image dependency updates, S4 and S2 precision, MITRE ATLAS IDs on findings | Planned |
+| v0.1.1 | Windows support, fewer `INCOMPLETE` scans (Python 3.12+ image), image dependency updates, S4 and S2 precision, MITRE ATLAS IDs in the risk register (reports will print them in a later release) | Planned |
 | Later | Signed reports, streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps | Planned |
 
-The risk register also points nine risks at [MITRE ATLAS](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/atlas.md) technique and mitigation IDs (release 2026.11; reports do not print them yet): Svalinn tests about ten of ATLAS's 137 techniques; the mapping helps you file findings, it is not a coverage score.
+The risk register also carries pointers to [MITRE ATLAS](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/atlas.md) (release 2026.11); reports do not print them yet. The register points 9 risks at 14 ATLAS technique IDs (13 of ATLAS's 137 techniques) and 10 mitigation IDs. A pointer names the kind of attack a check relates to; most checks cover one narrow form of it. It helps you file findings; it is not a coverage score.
 
 ## Development
 

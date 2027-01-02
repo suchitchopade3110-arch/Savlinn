@@ -13,18 +13,18 @@ from svalinn.cli import BUNDLED_REGISTER
 from svalinn.core import atlas
 from svalinn.core.register import Register, load_register
 
-# The goal's table minus AML.M0043 (R14) and AML.T0102 (R05), dropped as loose fits
-# (DECISIONS 2027-01-02). A change here is a mapping decision, not a test fix.
+# The goal's table minus AML.M0043 (R14), AML.T0102 (R05) and AML.T0118.001 (R06), plus
+# AML.M0014 on R14 (DECISIONS 2027-01-02). A change here is a mapping decision, not a test fix.
 MAPPING = {
     "R01": "T0051.001 T0053 M0030",
     "R03": "T0011.000 T0148 M0014 M0011",
     "R04": "T0080.000 T0011.000 M0031",
     "R05": "T0050 M0033",
-    "R06": "T0118.001 M0032",
+    "R06": "M0032",
     "R07": "T0051.000 T0069.002 M0020",
     "R11": "T0051.001 T0099 T0110.002 M0030",
     "R12": "T0053 T0086 T0101 M0029 M0028",
-    "R14": "T0010.005 T0109 M0023",
+    "R14": "T0010.005 T0109 M0014 M0023",
 }
 
 
@@ -49,6 +49,30 @@ def test_every_cited_id_is_pinned_and_the_list_holds_nothing_else() -> None:
     assert set(names) == {ref for refs in _cited(register).values() for ref in refs}
     assert list(names) == sorted(names)
     assert all(names.values())
+
+
+def test_the_id_list_and_the_source_file_are_pinned() -> None:
+    assert atlas.id_list_problems(atlas.ID_LIST.read_bytes()) == []
+    header = atlas.ID_LIST.read_text(encoding="utf-8")
+    assert f"# Source file sha256: {atlas.SOURCE_SHA256}\n" in header
+    page = (ROOT / "docs" / "atlas.md").read_text(encoding="utf-8")
+    assert atlas.SOURCE_SHA256 in page
+    assert atlas.SOURCE_COMMIT in page
+
+
+def test_the_coverage_sentence_has_the_register_s_numbers() -> None:
+    cited = _cited(load_register(BUNDLED_REGISTER))
+    refs = {ref for values in cited.values() for ref in values}
+    technique_ids = {ref for ref in refs if ref.startswith("AML.T")}
+    techniques = {ref[: len("AML.T0000")] for ref in technique_ids}  # sub-technique -> parent
+    sentence = (
+        f"The register points {len(cited)} risks at {len(technique_ids)} ATLAS technique IDs "
+        f"({len(techniques)} of ATLAS's 137 techniques) and {len(refs - technique_ids)} "
+        "mitigation IDs. A pointer names the kind of attack a check relates to; most checks cover "
+        "one narrow form of it. It helps you file findings; it is not a coverage score."
+    )
+    for page in (ROOT / "README.md", ROOT / "docs" / "atlas.md"):
+        assert sentence in " ".join(page.read_text(encoding="utf-8").split()), page.name
 
 
 def test_the_release_is_recorded_in_the_header_and_the_constant() -> None:
@@ -92,5 +116,5 @@ def test_the_published_table_matches_the_register_and_the_pinned_names() -> None
         expected = {"T": [], "M": []}  # type: dict[str, list[str]]
         for ref in refs:
             expected[ref[4]].append(f"{ref} {names[ref]}")
-        assert techniques.split("<br>") == expected["T"], risk_id
-        assert mitigations.split("<br>") == expected["M"], risk_id
+        assert [x for x in techniques.split("<br>") if x] == expected["T"], risk_id
+        assert [x for x in mitigations.split("<br>") if x] == expected["M"], risk_id

@@ -45,6 +45,13 @@ def test_a_malformed_atlas_id_is_rejected_by_the_schema(ref: str) -> None:
         parse_register(raw)
 
 
+@pytest.mark.control("svalinn.core.atlas.id_list_problems", disabled=lambda *_a: [])
+def test_an_edited_id_list_is_noticed() -> None:
+    edited = atlas.ID_LIST.read_bytes().replace(b"Memory Hardening", b"Memory Softening")
+    assert edited != atlas.ID_LIST.read_bytes()
+    assert atlas.id_list_problems(edited)
+
+
 @pytest.mark.control("atlas_ids.check_sha256")
 def test_the_id_script_refuses_a_file_with_another_hash(tmp_path: Path) -> None:
     changed = tmp_path / "atlas.yaml"

@@ -24,5 +24,4 @@
 - {id: AML.T0101, name: "Data Destruction via AI Agent Tool Invocation"}
 - {id: AML.T0109, name: "AI Supply Chain Rug Pull"}
 - {id: AML.T0110.002, name: "AI Agent Tool Poisoning: Runtime Response"}
-- {id: AML.T0118.001, name: "Autonomous AI Agent Communication: Direct Agent Communication"}
 - {id: AML.T0148, name: "Embed Malicious Code in AI Artifacts"}
