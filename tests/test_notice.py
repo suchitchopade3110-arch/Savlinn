@@ -52,6 +52,8 @@ def test_every_bundled_source_has_a_url_and_a_licence() -> None:
         "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
         "https://doi.org/10.6028/NIST.AI.600-1",
         "https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+        "https://atlas.mitre.org",
+        "Copyright 2021-2026 MITRE",
         "CC BY-SA 4.0",
         "Changes made",
     ):

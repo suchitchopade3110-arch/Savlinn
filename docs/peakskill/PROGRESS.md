@@ -19,6 +19,11 @@ Last updated: 2026-12-03 (v0.1.0 released). Previously: 2026-12-01 (M5-B merged 
 - **M6-C** (`peakskill/m6c-python313-image`, 2026-12-16). The digest-pinned Debian 13 image built on amd64 with the existing tool locks. GitHub CI passed the hardening and egress tests. Suchit approved the six GPL-family entries and the two exact copyright-file hashes (DECISIONS and SECURITY-REVIEW). The policy check now passes locally against the candidate image. The updated CI run and the `py313` coverage evaluation are pending.
 - **M6-B** is pending recovery of the evaluator snapshot or approval to rebuild it from the report. M6-C uses the existing coverage runner and can proceed independently.
 
+## M6-A MITRE ATLAS crosswalk (`peakskill/m6a-atlas-crosswalk`, 2027-01-02, draft PR #36)
+Done: register crosswalk (24 IDs on nine risks), format rule, pinned ID list with its hash, `scripts/atlas_ids.py`, `make atlas-verify`, pin tests and meta-tests, `docs/atlas.md`, NOTICE, README. Independent review: approve with fixes, no Critical or High; fixes applied (DECISIONS 2027-01-02, lead decisions).
+
+Left for a later goal (not written yet): ATLAS in the JSON report, SARIF tags, terminal and job summary, on `svalinn.report/v3` with every framework's refs on the rows (the field must also go through `_register_from_rows`, and only the stamp covers it); and what to do with a custom register citing an ID outside the pinned list. Release notes for v0.1.1 should say that old baselines need a refresh.
+
 ## Next
 1. M6-C: confirm the scanner image job passes in GitHub CI with the reviewed N10 entries.
 2. Suchit: run the `py313` coverage evaluation in WSL2 with Docker Desktop.

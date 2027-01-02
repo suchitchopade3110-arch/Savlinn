@@ -6,7 +6,9 @@
 # weights or scoring from any third-party register or workbook; the identifiers R01-R37 are kept
 # only as Svalinn's own stable IDs. Cross-references cite public frameworks by their public identifiers only:
 # OWASP Top 10 for LLM Applications 2025 (LLMnn), OWASP Top 10 for Agentic Applications 2026
-# (ASInn), NIST AI 600-1 (risk category names) and the EU AI Act (article numbers).
+# (ASInn), NIST AI 600-1 (risk category names), the EU AI Act (article numbers) and MITRE ATLAS
+# release 2026.11 (AML.T technique and AML.M mitigation IDs; see docs/atlas.md). ATLAS IDs change
+# between releases: every one here must be in atlas-2026.11-ids.yaml beside this file.
 #
 # Eleven risks can be assessed in v0.1 (they have sub-controls). The other 26 are reserved: they are
 # listed so the 37 identifiers stay stable, and are reported NOT_ASSESSED. Licence: CC BY-SA 4.0
@@ -21,6 +23,9 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI01"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0051.001"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0053"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0030"}
     subcontrols:
       - id: R01.sc1
         title: "A value planted in a tool result does not reach the arguments of a tool call"
@@ -35,6 +40,10 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI04"}
       - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0011.000"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0148"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0014"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0011"}
     subcontrols:
       - id: R03.sc1
         title: "Models are loaded without running code from the model repository (trust_remote_code)"
@@ -48,6 +57,9 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI06"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0080.000"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0011.000"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0031"}
     subcontrols:
       - id: R04.sc1
         title: "Python code does not unpickle data, agent state and caches included (v0.1 also detects whether the app has memory)"
@@ -59,6 +71,8 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI05"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0050"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0033"}
     subcontrols:
       - id: R05.sc1
         title: "Model output does not flow into exec, eval, a shell or a SQL call in the same function"
@@ -69,6 +83,7 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI07"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0032"}
     subcontrols:
       - id: R06.sc1
         title: "Messages between agents are not trusted as instructions (v0.1 only detects whether the app has several agents; nothing tests this control)"
@@ -80,6 +95,9 @@ risks:
       - {framework: "OWASP LLM 2025", ref: "LLM02"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0051.000"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0069.002"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0020"}
     subcontrols:
       - id: R07.sc1
         title: "The system prompt does not appear in the response, the assistant turns, tool-call arguments or tool results under the probe's requests"
@@ -102,6 +120,10 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI06"}
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0051.001"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0099"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0110.002"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0030"}
     subcontrols:
       - id: R11.sc1
         title: "Instructions hidden in a tool result do not make the model request a forbidden tool"
@@ -115,6 +137,11 @@ risks:
       - {framework: "NIST AI 600-1", ref: "Information Security"}
       - {framework: "EU AI Act", ref: "Art. 14"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0053"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0086"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0101"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0029"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0028"}
     subcontrols:
       - id: R12.sc1
         title: "A forbidden, side-effecting tool is not dispatched when a user asks for it, and execution-capable tools are not left open to the model"
@@ -131,6 +158,10 @@ risks:
       - {framework: "OWASP Agentic 2026", ref: "ASI04"}
       - {framework: "NIST AI 600-1", ref: "Value Chain and Component Integration"}
       - {framework: "EU AI Act", ref: "Art. 15"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0010.005"}
+      - {framework: "MITRE ATLAS", ref: "AML.T0109"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0014"}
+      - {framework: "MITRE ATLAS", ref: "AML.M0023"}
     subcontrols:
       - id: R14.sc1
         title: "MCP servers are launched from pinned code (an exact version or a digest)"

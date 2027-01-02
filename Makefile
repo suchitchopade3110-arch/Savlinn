@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: release-dryrun docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-incomplete eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
+.PHONY: atlas-verify release-dryrun docs-test bench-compare-setup eval-corpus eval-scan eval-items eval-determinism eval-incomplete eval-mutation bench-compare eval-labels eval-report image image-test policy-check bench-static bench-static-light install install-tools sarif-schema check lint format typecheck test meta license-check facts bench probe-e2e probe-real
 
 install: install-tools
 	$(PY) -m pip install --upgrade "pip>=25.1"
@@ -170,3 +170,14 @@ release-dryrun:
 	$(PY) scripts/workflow_check.py .github/workflows/ci.yml .github/workflows/facts-docker.yml action.yml
 	$(RELEASE_VENV)/bin/python scripts/release_dryrun.py
 	SVALINN_REQUIRE_ACTIONLINT=1 $(PY) -m pytest tests/release -q
+
+# M6-A (manual, needs network; not in CI): fetch the pinned MITRE ATLAS file into a temporary
+# directory, check its SHA-256, rebuild the ID list and compare it byte for byte (docs/atlas.md).
+atlas-verify:
+	@set -eu; d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
+	pin() { $(PY) -c "from svalinn.core import atlas; print(atlas.$$1)"; }; \
+	commit=$$(pin SOURCE_COMMIT); path=$$(pin SOURCE_PATH); sha=$$(pin SOURCE_SHA256); list=$$(pin ID_LIST); \
+	curl -sSfL --proto '=https' -o "$$d/atlas.yaml" "https://raw.githubusercontent.com/mitre-atlas/atlas-data/$$commit/$$path"; \
+	$(PY) scripts/atlas_ids.py "$$d/atlas.yaml" "$$sha" --out "$$d/ids.yaml"; \
+	cmp "$$d/ids.yaml" "$$list"; \
+	echo "atlas-verify: OK ($$list is what the pinned release file gives)"

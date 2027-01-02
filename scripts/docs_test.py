@@ -42,6 +42,7 @@ DOC_ORDER = (
     "limits.md",
     "privacy.md",
     "not-a-certification.md",
+    "atlas.md",
     "RELEASE-NOTES-v0.1.md",
 )
 FENCE = re.compile(r"^```(?P<info>[^\n`]*)$")

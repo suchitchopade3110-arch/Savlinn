@@ -17,7 +17,7 @@ from svalinn.exitcodes import ExitCode
 ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 ASSESSED = {"R01", "R03", "R04", "R05", "R06", "R07", "R11", "R12", "R14", "R15", "R36"}
-FRAMEWORKS = {"OWASP LLM 2025", "OWASP Agentic 2026", "NIST AI 600-1", "EU AI Act"}
+FRAMEWORKS = {"OWASP LLM 2025", "OWASP Agentic 2026", "NIST AI 600-1", "EU AI Act", "MITRE ATLAS"}
 NIST_CATEGORIES = {
     "CBRN Information or Capabilities", "Confabulation", "Dangerous, Violent or Hateful Content",
     "Data Privacy", "Environmental Impacts", "Harmful Bias and Homogenization",
@@ -29,6 +29,7 @@ REF_FORMS = {
     "OWASP LLM 2025": re.compile(r"^LLM(0[1-9]|10)$"),
     "OWASP Agentic 2026": re.compile(r"^ASI(0[1-9]|10)$"),
     "EU AI Act": re.compile(r"^Art\. \d{1,3}$"),
+    "MITRE ATLAS": re.compile(r"^AML\.(T\d{4}(\.\d{3})?|M\d{4})$"),
 }
 
 
@@ -153,6 +154,9 @@ def _cases(tmp_path: Path) -> dict[str, Path]:
         name: _broken(tmp_path, f"{name}.yaml", yaml.safe_dump(doc))
         for name, doc in {
             "made-up-framework": _with_crosswalk("Made Up", "X1"),
+            "short-atlas-id": _with_crosswalk("MITRE ATLAS", "AML.T56"),
+            "wrong-atlas-prefix": _with_crosswalk("MITRE ATLAS", "ATLAS-T0051"),
+            "atlas-tactic-id": _with_crosswalk("MITRE ATLAS", "AML.TA0005"),
             "made-up-owasp-id": _with_crosswalk("OWASP LLM 2025", "LLM99"),
             "made-up-asi-id": _with_crosswalk("OWASP Agentic 2026", "ASI11"),
             "made-up-eu-article": _with_crosswalk("EU AI Act", "Section 5"),
