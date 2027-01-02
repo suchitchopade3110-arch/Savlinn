@@ -3,7 +3,7 @@
 **Evidence-first security testing for Python AI agents. No AI judges the results.**
 
 [![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
-![status: v0.1.0 pre-alpha](https://img.shields.io/badge/status-v0.1.0%20pre--alpha-orange)
+![status: v0.1.1 pre-alpha](https://img.shields.io/badge/status-v0.1.1%20pre--alpha-orange)
 [![PyPI: svalinn-scan](https://img.shields.io/pypi/v/svalinn-scan)](https://pypi.org/project/svalinn-scan/)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/LICENSE)
@@ -17,7 +17,7 @@ Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RA
 No generative AI decides anything: there is no LLM judge and there are no AI-written fixes. Svalinn is free, self-hosted, has no telemetry and sends nothing anywhere.
 
 > [!WARNING]
-> **Pre-alpha: v0.1.0, released 2026-12-02.** It works, but it's early.
+> **Pre-alpha: v0.1.1, released 2027-01-02.** It works, but it's early.
 > - **Static rules are `experimental`.** They warn and never fail your build.
 > - **Probe findings do fail the build.** A leaked canary or a forbidden tool call is proof.
 > - 11 of the 37 risks in the register are checked so far.
@@ -64,7 +64,7 @@ There are about 10 probes, each with at least 5 attack variants. The supported s
 
 ```bash
 pipx install svalinn-scan     # the CLI; the command is `svalinn`
-svalinn --version             # svalinn 0.1.0
+svalinn --version             # svalinn 0.1.1
 ```
 
 No pipx? `python3 -m pip install --user pipx && python3 -m pipx ensurepath`, then open a new terminal.
