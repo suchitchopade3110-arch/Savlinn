@@ -147,3 +147,25 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 - **Blockers / questions for Suchit:** (1) enable private vulnerability reporting, Dependabot alerts and secret scanning (G1, G2), *recommend yes*; (2) F1: accept the high as low exposure and refresh Semgrep in v0.1.1, or treat as blocking, *recommend the former*; (3) arrange the independent review.
 - Next: independent review; then the v0.1.1 goals (rule quality, PyPI page refresh, image refresh) and `goals/M6A-atlas-crosswalk.md`.
 
+
+## 2027-01-02: M6-D lock-file size cap (branch `peakskill/m6d-lockfile-cap`, draft PR)
+
+Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 MiB did not fit the memory rule); every other file keeps 2 MiB. New `src/svalinn/filecaps.py`, used by the walker, the engine's reads and the parser limits. Independent review (fresh Opus session): approve with fixes; fixes applied 2027-01-02.
+
+| # | Done when | State | Evidence |
+|---|---|---|---|
+| 1 | `agentcore-rl-toolkit` is complete | Untested | A generated 2.5 MB `uv.lock` pinning torch scans complete (`tests/rules/test_lockfile_cap_torch.py`); the repository itself needs the `lockcap` run |
+| 2 | No repository goes from complete to INCOMPLETE | Untested | `lockcap` run (Suchit) |
+| 3 | Non-detector findings change only through the torch filter | Untested | `lockcap` run (Suchit) |
+| 4 | Evidence byte-identical across three runs of that repository | Partially verified | Identical for the generated fixture only |
+| 5 | `make check`, `make meta`, `make image-test`, CI green | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1879 passed, 32 skipped, 8 xfailed; `make meta` 631 passed. `make image-test` not run here, green in CI on `e0e5de3`. **CI is red** in `svalinn (py3.11/3.12/3.13)` at `make eval-incomplete` only (below) |
+| 6 | DECISIONS, PROGRESS, TASKS, CHANGELOG, measured rate | Partially verified | Entries written; the rate needs the `lockcap` run |
+| step 4 | Worst case under 1 GiB | **Partially verified** | Host Python 3.13, not in the image (`facts/M6D-lockfile-cap.md`): real lock files and 1-2 part headers peak at about 763 MiB at 4 MiB; 8- and 64-part headers reach 1.5 and 2 GiB; kept by lead decision |
+
+### M6-D review and lead decisions (2027-01-02)
+
+Independent review of PR #35 (fresh Opus): approve with fixes; 13 hand mutations caught, `lockfiles.py` byte-identical. (1) Memory claim restated; 4 MiB kept by lead decision (DECISIONS), Suchit can overturn before merge. (2) Kelvin-sign lock names: fixed with `is_lock_name`. (3) TOML memory use on `main`: follow-up goal M6-G, not fixed here.
+
+### Blockers (M6-D): `make eval-incomplete` is red until the `lockcap` run is recorded
+
+Any engine change alters the rule-pack digest, so the recorded `final` evidence no longer matches this tree (tests pass; only that step fails). It needs the 90-repo run in the scanner image. The check was not changed. PR #29 adds `eval/incomplete/CURRENT`, which names the run that must match: after it is on `main` and this branch merges `main`, Suchit records `lockcap` and sets `CURRENT` to `lockcap` in the same commit.

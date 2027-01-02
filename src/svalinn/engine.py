@@ -33,6 +33,7 @@ from svalinn import __version__
 from svalinn.core.errors import IncompleteError, UsageError
 from svalinn.core.evidence import EvidenceFile, RepoPath
 from svalinn.detectors.capabilities import CapabilityResult, detect
+from svalinn.filecaps import file_cap
 from svalinn.parsers import (
     ParseLimit,
     load_json,
@@ -217,7 +218,7 @@ def _build_corpus(
         entry = by_path.get(rel)
         if entry is None:
             raise ReadError("not a listed file")
-        return read_file(root, entry, DEFAULT_LIMITS.max_file_bytes)
+        return read_file(root, entry, file_cap(entry.name))
 
     python_bytes = structured_bytes = notebook_bytes = 0
     budget_marked: set[str] = set()
@@ -536,7 +537,7 @@ def _unread_has_override(root: str, walked: WalkResult) -> bool | None:
     file could not be searched (so absence cannot be claimed)."""
     for entry in walked.unread:
         try:
-            if b"NO_WEIGHTS_ONLY_LOAD" in read_file(root, entry, DEFAULT_LIMITS.max_file_bytes):
+            if b"NO_WEIGHTS_ONLY_LOAD" in read_file(root, entry, file_cap(entry.name)):
                 return True
         except ReadError:
             return None
