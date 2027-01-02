@@ -12,7 +12,7 @@ import pytest
 from engine_support import scan_files
 
 from svalinn import engine
-from svalinn.filecaps import file_cap
+from svalinn.filecaps import LOCK_FILE_NAMES, file_cap
 from svalinn.parsers import ParseLimit, load_json, load_toml
 from svalinn.walker.walk import ReadError, WalkLimits, read_file, walk
 
@@ -95,6 +95,20 @@ def test_a_large_look_alike_that_a_rule_reads_is_incomplete(tmp_path: Path, name
     body = '{"mcpServers": {}}' + " " * (3 * MIB)
     result = scan_files(tmp_path, {name: body, "a.py": "x = 1\n"})
     assert any(m.startswith(f"{name}: {len(body)} bytes > {ORDINARY}") for m in markers(result))
+
+
+@pytest.mark.control(
+    "svalinn.filecaps.is_lock_name", disabled=lambda name: name.lower() in LOCK_FILE_NAMES
+)
+@pytest.mark.parametrize("name", ["uv.loc\u212a", "poetry.loc\u212a", "Pipfile.loc\u212a"])
+def test_a_non_ascii_name_that_lowers_to_a_lock_name_keeps_the_ordinary_cap(
+    tmp_path: Path, name: str
+) -> None:
+    assert name.lower() in LOCK_FILE_NAMES  # KELVIN SIGN: str.lower() turns it into "k"
+    body = lock_text(name.lower(), 3 * MIB)
+    result = scan_files(tmp_path, {name: body, "a.py": "x = 1\n"})
+    assert file_cap(name) == ORDINARY
+    assert any(m.endswith(f"{len(body)} bytes > {ORDINARY}") for m in markers(result))
 
 
 @pytest.mark.control(
