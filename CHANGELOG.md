@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Build the static scanner image with Python 3.13 on Debian 13 distroless.
+- `uv.lock`, `poetry.lock` and `Pipfile.lock` are read up to 4 MiB (was 2 MiB), so a large lock file no longer makes a scan INCOMPLETE. Every other file keeps the 2 MiB cap.
 
 ## [0.1.0] - 2026-12-01
 

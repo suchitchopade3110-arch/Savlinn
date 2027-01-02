@@ -147,3 +147,23 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 - **Blockers / questions for Suchit:** (1) enable private vulnerability reporting, Dependabot alerts and secret scanning (G1, G2), *recommend yes*; (2) F1: accept the high as low exposure and refresh Semgrep in v0.1.1, or treat as blocking, *recommend the former*; (3) arrange the independent review.
 - Next: independent review; then the v0.1.1 goals (rule quality, PyPI page refresh, image refresh) and `goals/M6A-atlas-crosswalk.md`.
 
+
+## 2027-01-02: M6-D lock-file size cap (branch `peakskill/m6d-lockfile-cap`, draft PR)
+
+Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 MiB did not fit the memory rule); every other file keeps 2 MiB. New `src/svalinn/filecaps.py`, used by the walker, the engine's reads and the parser limits. Independent review: pending.
+
+| # | Done when | State | Evidence |
+|---|---|---|---|
+| 1 | `agentcore-rl-toolkit` is complete | Untested | A generated 2.5 MB `uv.lock` pinning torch scans complete (`tests/rules/test_lockfile_cap_torch.py`); the repository itself needs the `lockcap` run |
+| 2 | No repository goes from complete to INCOMPLETE | Untested | `lockcap` run (Suchit) |
+| 3 | Non-detector findings change only through the torch filter | Untested | `lockcap` run (Suchit) |
+| 4 | Evidence byte-identical across three runs of that repository | Partially verified | Identical for the generated fixture only |
+| 5 | `make check`, `make meta`, `make image-test`, CI green | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1879 passed, 32 skipped, 8 xfailed; `make meta` 631 passed. `make image-test` not run here; CI on the PR |
+| 6 | DECISIONS, PROGRESS, TASKS, CHANGELOG, measured rate | Partially verified | Entries written; the rate needs the `lockcap` run |
+| step 4 | Worst case under 1 GiB | **Partially verified** | Host Python 3.13, not in the image (`facts/M6D-lockfile-cap.md`): goal's listed shapes peak at 763 MiB at 4 MiB; dotted TOML names exceed 1 GiB |
+
+### Blockers (M6-D): dotted TOML names exceed 1 GiB, at today's cap too
+
+`tomllib` uses much more memory for dotted keys and headers, and the parser's depth limit counts brackets only. A 2 MiB `.toml` file (lock, `pyproject.toml` or any other) with 1,000-part dotted keys peaks at 4,367 MiB on the host; a 4 MiB lock file with 8- or 64-part headers at 1.5 to 2 GiB. Expected outcome in the container is a kill and INCOMPLETE, not a pass (not tested). A Python without `tomllib`'s key-part limit runs out of memory on an 80 KB file; whether the image's has it is unverified.
+
+Options: **(a)** accept it for v0.1.1 as a known, fail-closed limit; **(b)** a follow-up goal: a TOML pre-parse limit on dotted-name parts and tables, counted as `cap_depth` (needs a correct TOML scan, its own measurement and review); **(c)** parse TOML in a memory-bounded subprocess. *Recommendation: (a) for this PR, then (b) as its own goal.* Lowering the cap further does not fix it.
