@@ -214,6 +214,8 @@ The user guide is tested: `make docs-test` runs every command in it in a clean c
 | v0.1.1 | Windows support, fewer `INCOMPLETE` scans (Python 3.12+ image), image dependency updates, S4 and S2 precision, MITRE ATLAS IDs on findings | Planned |
 | Later | Signed reports, streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps | Planned |
 
+The risk register also points nine risks at [MITRE ATLAS](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/atlas.md) technique and mitigation IDs (release 2026.11; reports do not print them yet): Svalinn tests about ten of ATLAS's 137 techniques; the mapping helps you file findings, it is not a coverage score.
+
 ## Development
 
 ```bash

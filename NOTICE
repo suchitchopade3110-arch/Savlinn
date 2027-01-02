@@ -12,7 +12,8 @@ the same text as register/LICENSE), separately from the Apache-2.0 code.
 Sources of the register
 -----------------------
 No text, weights or wording of any third-party register was copied or adapted. The register cites
-public frameworks by their public identifiers only, as cross-references:
+public frameworks by their public identifiers only, as cross-references (for MITRE ATLAS,
+identifiers and names):
 
 - OWASP Top 10 for LLM Applications 2025: identifiers LLM01-LLM10. Work published under CC BY-SA 4.0.
   https://genai.owasp.org/llm-top-10/
@@ -23,8 +24,13 @@ public frameworks by their public identifiers only, as cross-references:
   https://doi.org/10.6028/NIST.AI.600-1
 - EU AI Act, Regulation (EU) 2024/1689: article numbers (Art. 14 and 15).
   https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+- MITRE ATLAS, release 2026.11 (the mitre-atlas/atlas-data repository), Apache-2.0,
+  Copyright 2021-2026 MITRE. Identifiers and names only (register.yaml,
+  src/svalinn/data/atlas-2026.11-ids.yaml and docs/atlas.md); nothing else is copied.
+  https://atlas.mitre.org
 
-Changes made: none to those works; an identifier is only a pointer. The titles and sub-control
+Changes made: none to those works; an identifier is only a pointer (an ATLAS sub-technique's name
+is written after its parent's, as "Parent: Child"). The titles and sub-control
 sentences in the register are Svalinn's own.
 
 The risk numbers R01-R37 are Svalinn's identifiers. The 37-risk course workbook they came from is
