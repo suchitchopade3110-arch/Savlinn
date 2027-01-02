@@ -158,7 +158,7 @@ Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 
 | 2 | No repository goes from complete to INCOMPLETE | Untested | `lockcap` run (Suchit) |
 | 3 | Non-detector findings change only through the torch filter | Untested | `lockcap` run (Suchit) |
 | 4 | Evidence byte-identical across three runs of that repository | Partially verified | Identical for the generated fixture only |
-| 5 | `make check`, `make meta`, `make image-test`, CI green | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1879 passed, 32 skipped, 8 xfailed; `make meta` 631 passed. `make image-test` not run here; CI on the PR |
+| 5 | `make check`, `make meta`, `make image-test`, CI green | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1879 passed, 32 skipped, 8 xfailed; `make meta` 631 passed. `make image-test` not run here, green in CI on `e0e5de3`. **CI is red** in `svalinn (py3.11/3.12/3.13)` at `make eval-incomplete` only (below) |
 | 6 | DECISIONS, PROGRESS, TASKS, CHANGELOG, measured rate | Partially verified | Entries written; the rate needs the `lockcap` run |
 | step 4 | Worst case under 1 GiB | **Partially verified** | Host Python 3.13, not in the image (`facts/M6D-lockfile-cap.md`): goal's listed shapes peak at 763 MiB at 4 MiB; dotted TOML names exceed 1 GiB |
 
@@ -167,3 +167,7 @@ Built by Claude (Sonnet 5.6). Lock files are read up to **4 MiB** (the goal's 8 
 `tomllib` uses much more memory for dotted keys and headers, and the parser's depth limit counts brackets only. A 2 MiB `.toml` file (lock, `pyproject.toml` or any other) with 1,000-part dotted keys peaks at 4,367 MiB on the host; a 4 MiB lock file with 8- or 64-part headers at 1.5 to 2 GiB. Expected outcome in the container is a kill and INCOMPLETE, not a pass (not tested). A Python without `tomllib`'s key-part limit runs out of memory on an 80 KB file; whether the image's has it is unverified.
 
 Options: **(a)** accept it for v0.1.1 as a known, fail-closed limit; **(b)** a follow-up goal: a TOML pre-parse limit on dotted-name parts and tables, counted as `cap_depth` (needs a correct TOML scan, its own measurement and review); **(c)** parse TOML in a memory-bounded subprocess. *Recommendation: (a) for this PR, then (b) as its own goal.* Lowering the cap further does not fix it.
+
+### Blockers (M6-D): `make eval-incomplete` is red until the `lockcap` run is recorded
+
+Any engine change alters the rule-pack digest, so the recorded `final` evidence no longer matches this tree (tests pass; only that step fails). It needs the 90-repo run in the scanner image. The check was not changed. PR #29 adds `eval/incomplete/CURRENT`, which names the run that must match: after it is on `main` and this branch merges `main`, Suchit records `lockcap` and sets `CURRENT` to `lockcap` in the same commit.
