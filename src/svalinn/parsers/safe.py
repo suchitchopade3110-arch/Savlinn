@@ -15,11 +15,13 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import yaml
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, ScalarEvent
+
+from svalinn.filecaps import FILE_BYTES, file_cap
 
 
 class ParseLimit(Exception):
@@ -33,7 +35,7 @@ class ParseLimit(Exception):
 
 @dataclass(frozen=True)
 class ParseLimits:
-    max_bytes: int = 2 * 1024 * 1024
+    max_bytes: int = FILE_BYTES  # a lock file: ``limits_for``
     max_depth: int = 64
     max_aliases: int = 20
     max_anchors: int = 50
@@ -42,6 +44,15 @@ class ParseLimits:
 
 
 DEFAULT = ParseLimits()
+
+
+def limits_for(name: str) -> ParseLimits:
+    """The default limits with the byte cap of the file called ``name``.
+
+    ``load_json`` and ``load_toml`` apply this to ``what`` when no limits are given: the torch
+    filter passes the lock file's name there. A label or a path is not an exact lock name, so it
+    keeps the ordinary cap."""
+    return replace(DEFAULT, max_bytes=file_cap(name))
 
 
 def _text(data: bytes, limits: ParseLimits, what: str) -> str:
@@ -200,8 +211,9 @@ def strip_jsonc(text: str) -> str:
 
 
 def load_json(
-    data: bytes, limits: ParseLimits = DEFAULT, what: str = "JSON", *, jsonc: bool = False
+    data: bytes, limits: ParseLimits | None = None, what: str = "JSON", *, jsonc: bool = False
 ) -> Any:
+    limits = limits or limits_for(what)
     text = _text(data, limits, what)
     if jsonc:
         text = strip_jsonc(text)
@@ -217,7 +229,8 @@ def load_json(
         raise ParseLimit("bad_syntax", f"{what} is not valid JSON") from None
 
 
-def load_toml(data: bytes, limits: ParseLimits = DEFAULT, what: str = "TOML") -> Any:
+def load_toml(data: bytes, limits: ParseLimits | None = None, what: str = "TOML") -> Any:
+    limits = limits or limits_for(what)
     text = _text(data, limits, what)
     _max_nesting_toml(text, limits.max_depth, what)
     try:

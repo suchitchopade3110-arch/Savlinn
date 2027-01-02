@@ -16,7 +16,8 @@ or external tool is ever given a path that did not come out of ``walk``.
   (escaped) is returned and the engine turns it into an INCOMPLETE marker.
 * ``read_file`` is the one way file content is read: it re-opens the path component by
   component with ``O_NOFOLLOW``, checks it is still the regular file that was listed, and reads
-  at most the per-file cap.
+  at most the per-file cap
+  (``filecaps.file_cap``).
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ import os
 import stat
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+
+from svalinn.filecaps import FILE_BYTES, file_cap
 
 ARCHIVE_SUFFIXES = frozenset(
     {
@@ -79,7 +82,7 @@ LANG_SUFFIXES = frozenset(
 
 @dataclass(frozen=True)
 class WalkLimits:
-    max_file_bytes: int = 2 * 1024 * 1024
+    max_file_bytes: int = FILE_BYTES  # lock files get more: ``filecaps.file_cap``
     max_total_bytes: int = 512 * 1024 * 1024
     max_files: int = 100_000
     max_depth: int = 40
@@ -355,13 +358,14 @@ def _file(rel: str, name: str, info: os.stat_result, state: _State) -> None:
     if len(result.files) >= limits.max_files:
         state.stop(rel, "cap_files", f"more than {limits.max_files} files to scan")
         return
-    if info.st_size > limits.max_file_bytes:
+    cap = file_cap(name, limits.max_file_bytes)
+    if info.st_size > cap:
         result.skipped.append(Skipped(rel, "too_large"))
         if info.st_nlink <= 1 and len(result.unread) < limits.max_unread:
             result.unread.append(FileEntry(rel, info.st_size, info.st_dev, info.st_ino))
         if _must_read(name):  # a log or a doc that is too big hides no rule's input
             result.incomplete.append(
-                Incomplete(rel, "cap_file_bytes", f"{info.st_size} bytes > {limits.max_file_bytes}")
+                Incomplete(rel, "cap_file_bytes", f"{info.st_size} bytes > {cap}")
             )
         return
     if result.total_bytes + info.st_size > limits.max_total_bytes:
@@ -413,7 +417,7 @@ def read_file(
 ) -> bytes:
     """The bytes of ``entry``, opened component by component with ``O_NOFOLLOW`` and checked to
     be the same regular, singly-linked file that ``walk`` listed. Raises ``ReadError``."""
-    cap = DEFAULT_LIMITS.max_file_bytes if max_bytes is None else max_bytes
+    cap = file_cap(entry.name) if max_bytes is None else max_bytes
     fd = _open_listed(root, entry)
     try:
         info = os.fstat(fd)
