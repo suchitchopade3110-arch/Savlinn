@@ -61,6 +61,10 @@ Expected: `exit=2`, with `the engine was killed` in the JSON errors. With `--job
 
 An `LD_PRELOAD` shim reporting 24 CPUs was tried to fail the whole engine on `main`. Semgrep's worker count did not change under it, so that run showed nothing.
 
+## The excerpt masks host details
+
+Elapsed times (`[N.N]`) and host counts (CPUs, cores, domains, workers, jobs, `-j N`) are replaced after redaction, so the same failure reads the same on every host. The numbers above are measurements, not excerpt text.
+
 ## Open (needs Suchit's PC)
 
 - `416rehman__DeepZero` complete, three byte-identical evidence files (done-when 1).

@@ -35,7 +35,8 @@ _ABSOLUTE_DIR = re.compile(r"(?:(?<![\w.~/-])|(?<=-[ILo]))(?<!<dir>)(?<!<home>)/
 _TEMP_NAME = re.compile(r"svalinn-(?:tool|aux)-\w+|(?<=/)tmp[a-z0-9_]{8}\b")
 #: Text that follows the clock or the host: elapsed-time prefixes and CPU or worker counts.
 _ELAPSED = re.compile(r"\[\d+\.\d+\]")
-_HOST_COUNT = re.compile(r"\b\d+(?= (?:OCaml )?(?:domain|CPU|core|worker|job)s?\b)")
+_HOST_COUNT = re.compile(r"\b\d+(?= (?:(?:OCaml|available) )?(?:domain|CPU|core|worker|job)s?\b)")
+_JOBS_FLAG = re.compile(r"(?<![\w-])(-j )\d+\b")
 _PEM_HEAD = re.compile(r"(?s)\A.*-----END [A-Z ]*PRIVATE KEY-----")
 
 
@@ -83,13 +84,20 @@ class Run:
 
 def _stable(text: str) -> str:
     """``text`` with elapsed times and host counts replaced, so a failure reads the same twice."""
-    return _HOST_COUNT.sub("N", _ELAPSED.sub("[N.N]", text))
+    text = _HOST_COUNT.sub("N", _ELAPSED.sub("[N.N]", text))
+    return _JOBS_FLAG.sub(r"\1N", text)
+
+
+def _masked(text: str) -> str:
+    """Secrets redacted, then host details masked. Never the other way round: masking a number
+    can shorten a secret until no pattern matches it."""
+    return _stable(redact(text))
 
 
 def _readable(text: str, root: str) -> str:
     """Tool text with secrets redacted and paths made repository-relative. Redaction runs first:
     a path rewrite or a line cut could otherwise split a secret the patterns would miss."""
-    text = redact(_stable(text))
+    text = _masked(text)
     # the end of a private key whose first line was cut off matches no pattern
     text = _PEM_HEAD.sub("[REDACTED:private-key]", text)
     text = text.replace("file://", "")

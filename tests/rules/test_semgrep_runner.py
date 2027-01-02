@@ -460,3 +460,27 @@ def test_a_json_error_type_is_escaped_once(tmp_path: Path) -> None:
     errors = [{"type": "Bad\x07Kind", "message": "m"}]
     detail = _failure(tmp_path, _says(tmp_path, errors=errors)).detail
     assert detail.endswith("errors: Bad\\x07Kind: m"), detail
+
+
+@pytest.mark.control(
+    "svalinn.rules.tools._masked", disabled=lambda text: tools.redact(tools._stable(text))
+)
+@pytest.mark.parametrize(
+    ("said", "secret"),
+    [
+        ("Bearer " + "abcdefghijABCDEFG" + "/12 CPUs", "abcdefghijABCDEFG"),
+        ("aws_secret_access_key = " + "a" * 36 + "/123 jobs", "a" * 36),
+    ],
+)
+def test_masking_host_counts_cannot_uncover_a_secret(
+    tmp_path: Path, said: str, secret: str
+) -> None:
+    errors = [{"type": "E", "message": said}]
+    detail = _failure(tmp_path, _says(tmp_path, said, errors)).detail
+    assert secret not in detail, detail
+
+
+@pytest.mark.control("svalinn.rules.tools._stable")
+def test_other_ways_of_naming_the_host_are_masked(tmp_path: Path) -> None:
+    detail = _failure(tmp_path, _says(tmp_path, "24 available CPUs, semgrep-core -j 20")).detail
+    assert detail.endswith("stderr: N available CPUs, semgrep-core -j N"), detail
