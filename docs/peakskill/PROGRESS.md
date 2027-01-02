@@ -19,6 +19,18 @@ Last updated: 2026-12-03 (v0.1.0 released). Previously: 2026-12-01 (M5-B merged 
 - **M6-C** (`peakskill/m6c-python313-image`, 2026-12-16). The digest-pinned Debian 13 image built on amd64 with the existing tool locks. GitHub CI passed the hardening and egress tests. Suchit approved the six GPL-family entries and the two exact copyright-file hashes (DECISIONS and SECURITY-REVIEW). The policy check now passes locally against the candidate image. The updated CI run and the `py313` coverage evaluation are pending.
 - **M6-B** is pending recovery of the evaluator snapshot or approval to rebuild it from the report. M6-C uses the existing coverage runner and can proceed independently.
 
+## M6-A MITRE ATLAS crosswalk (`peakskill/m6a-atlas-crosswalk`, 2027-01-02, draft PR)
+Done: register crosswalk (25 IDs on nine risks), format rule, pinned ID list, `scripts/atlas_ids.py`, pin test and meta-tests, `docs/atlas.md`, NOTICE, README. Not done: ATLAS in the JSON report, SARIF tags, terminal and job summary (blocked, below). Independent review pending.
+
+### Blockers (M6-A)
+1. **How should reports get the ATLAS IDs?** The goal assumes the other crosswalks already appear in reports; none do (only `register validate` reads them).
+   - (a) Add a `crosswalk` field to report rows, filled from the register; all renderers read it. Meets the goal's outputs, but changes the report schema: v0.1.0 rejects unknown row fields, so decide on `svalinn.report/v3` (the v2 precedent) or an optional field in v2. The field must also go through `_register_from_rows`, and it is covered by the stamp only (it cannot be re-derived from evidence).
+   - (b) Leave the report alone and hand the register to the SARIF, terminal and summary renderers. No schema change, but the JSON report, the source of truth, has no ATLAS IDs.
+   - (c) Ship the register crosswalk only and move outputs to a later goal.
+   - *Recommendation: (a), with all frameworks' refs in the field, as `svalinn.report/v3`.*
+2. **Old baselines.** Any change to the register changes `register_digest`, so a v0.1.0 baseline is refused (exit 3) after upgrade. *Recommendation: accept (fail closed) and say so in the v0.1.1 release notes.*
+3. **Coverage sentence.** The decided sentence says "about ten of ATLAS's 137 techniques"; the table names 15 technique and sub-technique IDs. It is kept verbatim, with the exact count after it in `docs/atlas.md`. *Recommendation: reword to the exact count.*
+
 ## Next
 1. M6-C: confirm the scanner image job passes in GitHub CI with the reviewed N10 entries.
 2. Suchit: run the `py313` coverage evaluation in WSL2 with Docker Desktop.

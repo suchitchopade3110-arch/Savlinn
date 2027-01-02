@@ -11,6 +11,7 @@
 - M3-A progress: M3.1–M3.5 done, PR #6 merged 2026-11-04 (E1–E3, E5–E8, E10–E13 Verified; E4 and E9 Partially verified). Every rule and detector is `experimental` (none graduated at M4).
 - M4 progress (Phase 1, branch `peakskill/m4-phase1-prereg`, 2026-11-05): procedure frozen (`706e3b9`), manifest frozen (`31cf339`) before any held-out scan; scans, items, labelling kit, mutation recall and side-by-side built; PR #8 merged 2026-11-06; rubric `approved-1`. **M4 closed 2026-11-29 as a model-labelled, preliminary evaluation (PR #12), no rule graduated.**
 - M5-A done: PR #9 merged 2026-11-07 (Verified 9 · Partially verified 3: H4, H7, H12). CLI-side probe refusal deferred to M5-B by Suchit (2026-11-10); the Action already refuses. Nothing published.
+- M6-A (ATLAS crosswalk, `peakskill/m6a-atlas-crosswalk`, 2027-01-02): register part done in a draft PR; report outputs blocked on a decision (PROGRESS, Blockers (M6-A)); independent review pending. Table: "M6-A acceptance".
 - Next task: Suchit's `py313` run on `main`; M6-E; then M6-D lock-file cap, M6-B evaluator (after `eval/quality/` is pushed or a rebuild is approved), M6-A ATLAS crosswalk (ready). v0.2: M7-A Helm, M7-B rule false positives (D2), M7-C detectors, M7-D human-labelled set (D1). Plan: project doc `BUILD-PLAN-v0.1.1-v0.2.md`. Before the `v0.1.1` tag: two blind audits of one candidate commit, Claude Code and Codex (`goals/AUDIT-v0.1.1-*.md`), reconciled by the lead.
 - Repository: https://github.com/suchitchopade3110-arch/savlinn (repo name is "Savlinn"; product and packages are "svalinn")
 - Iteration budget: 5 implement→verify passes per milestone; 3 attempts per failing check
@@ -257,3 +258,17 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | K3 | No change outside `docs/`, `audit/`, `tests/` and docs-only fixes in `README.md` | Verified | `git diff --stat origin/main...` in the PR description |
 | K4 | `SVALINN_REQUIRE_TOOLS=1 make check` and `make meta` green, CI green | See the PR (local result in the PR description; CI on the last commit) | |
 | K5 | Independent review by a different model, notes in the PR | **Untested: pending** | AUDIT "Review" section; the PR is a draft |
+
+## M6-A acceptance (2027-01-02, `goals/M6A-atlas-crosswalk.md`)
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| 1 | Register validates; unknown ATLAS formats rejected | Verified | `svalinn register validate` exit 0; `tests/security/test_atlas_pin.py` |
+| 2 | Pin test and meta-test | Partially verified | Every ref is in the list; a fake AML.T0056 fails; `--meta` goes red. Reports print no names yet |
+| 3 | Script refuses a wrong hash; byte-identical rebuild | Verified | Fixture tests in CI; manual run on the pinned file, `cmp` identical, wrong hash exit 3 |
+| 4 | No status change | Partially verified | `make bench` matches `bench/expected/`; rows, findings and gate equal to `main`'s on one static fixture (4 findings). `make bench-static` not run (no Docker) |
+| 5 | SARIF tags | Untested | Not built: blocked |
+| 6 | Policy test unchanged, no new dependency | Verified | `tests/test_policy.py` untouched and passing |
+| 7 | `make check`, `make meta`, `make docs-test`, CI | Partially verified | `SVALINN_REQUIRE_TOOLS=1 make check` 1868 passed, 32 skipped, 8 xfailed; `make meta` 614 passed; `docs-test` not run (no Docker); CI: see the PR |
+| 8 | State files and CHANGELOG | Verified | This branch |
+
+Gate: independent review pending.
