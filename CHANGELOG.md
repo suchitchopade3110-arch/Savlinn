@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
-- MITRE ATLAS (release 2026.11) crosswalk in the risk register, with a pinned ID list and `docs/atlas.md`; reports do not print the IDs yet. The register digest changes, so `svalinn diff` and `--baseline` refuse a baseline written with the previous register (exit 3) until it is written again.
+- MITRE ATLAS (release 2026.11) crosswalk in the risk register, with a pinned ID list and `docs/atlas.md`; reports do not print the IDs yet. The register digest changes, so `svalinn diff` and `--baseline` refuse a baseline written with the previous register (exit 3) until it is written again. Refresh it as `docs/ci.md` describes under "The baseline".
 
 ### Changed
 - Build the static scanner image with Python 3.13 on Debian 13 distroless.
