@@ -3,7 +3,7 @@
 **Evidence-first security testing for Python AI agents. No AI judges the results.**
 
 [![ci](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitchopade3110-arch/savlinn/actions/workflows/ci.yml)
-![status: v0.1.0 pre-alpha](https://img.shields.io/badge/status-v0.1.0%20pre--alpha-orange)
+![status: v0.1.1 pre-alpha](https://img.shields.io/badge/status-v0.1.1%20pre--alpha-orange)
 [![PyPI: svalinn-scan](https://img.shields.io/pypi/v/svalinn-scan)](https://pypi.org/project/svalinn-scan/)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-green)](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/LICENSE)
@@ -17,7 +17,7 @@ Svalinn finds AI-specific security gaps in a Python AI app (an LLM chatbot, a RA
 No generative AI decides anything: there is no LLM judge and there are no AI-written fixes. Svalinn is free, self-hosted, has no telemetry and sends nothing anywhere.
 
 > [!WARNING]
-> **Pre-alpha: v0.1.0, released 2026-12-02.** It works, but it's early.
+> **Pre-alpha: v0.1.1, released 2027-01-02.** It works, but it's early.
 > - **Static rules are `experimental`.** They warn and never fail your build.
 > - **Probe findings do fail the build.** A leaked canary or a forbidden tool call is proof.
 > - 11 of the 37 risks in the register are checked so far.
@@ -58,13 +58,13 @@ There are about 10 probes, each with at least 5 attack variants. The supported s
 | `svalinn probe` | Python 3.11+ on the host; your app on Python 3.10+ with the `svalinn-probe` adapter, in a **non-production** environment |
 
 > [!NOTE]
-> **Windows:** use WSL2 (Ubuntu) with Docker Desktop's WSL integration turned on. In v0.1.0, `svalinn scan` does not run from native Windows PowerShell; it stops with `INCOMPLETE` (exit 3) and never gives a false pass. A fix is planned for v0.1.1.
+> **Windows:** use WSL2 (Ubuntu) with Docker Desktop's WSL integration turned on. In v0.1.0 and v0.1.1, `svalinn scan` does not run from native Windows PowerShell; it stops with `INCOMPLETE` (exit 3) and never gives a false pass. A fix is planned for a later release.
 
 ## Install
 
 ```bash
 pipx install svalinn-scan     # the CLI; the command is `svalinn`
-svalinn --version             # svalinn 0.1.0
+svalinn --version             # svalinn 0.1.1
 ```
 
 No pipx? `python3 -m pip install --user pipx && python3 -m pipx ensurepath`, then open a new terminal.
@@ -181,13 +181,14 @@ Svalinn takes the opposite approach. Every verdict comes from a deterministic ch
 
 promptfoo, PyRIT, garak and others do parts of this well. Svalinn aims for one deterministic workflow (static evidence, live probes and a CI gate in one report), little integration effort, and evidence you can audit. There's a side-by-side comparison on the same demo app, including where the other tools do better, in [eval/SIDE-BY-SIDE.md](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/eval/SIDE-BY-SIDE.md).
 
-## Known limits (v0.1.0)
+## Known limits (v0.1.1)
 
 - **Platform:** Python agents only (FastAPI, OpenAI-compatible, LangChain v1). No streaming responses yet.
 - **Coverage:** 11 of the 37 risks are assessed. Probes cover system-prompt leaks, tool-result injection and forbidden tool calls; there are no RAG-poisoning or cross-user probes yet.
 - **Probe blind spots:** the probe only sees clients and tools you wrapped (R1, an accepted limit).
 - **Evaluation:** the probe has been recorded against scripted models and the demo app, not yet against a real model.
-- **`INCOMPLETE` scans:** the scanner image runs Python 3.11. Files with 3.12+ syntax can't be parsed and make the scan `INCOMPLETE`. That happened on 17.8% of the repositories in the evaluation.
+- **`INCOMPLETE` scans:** the scanner image runs Python 3.13. A file it can't parse makes the scan `INCOMPLETE`. With v0.1.0's Python 3.11 image that happened on 17.8% of the repositories in the evaluation; v0.1.1 has not been measured yet.
+- **Hosts with many CPUs:** if Docker shows more than about 10 CPUs, Semgrep fails and the scan ends `INCOMPLETE`. Let Docker use at most 8 CPUs until the fix ships.
 
 The full list is in [docs/limits.md](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/limits.md).
 
@@ -211,7 +212,8 @@ The user guide is tested: `make docs-test` runs every command in it in a clean c
 | M0–M3 | Foundations, core engine, probe harness, static scanner and hardened container | Done |
 | M4 | Evaluation and side-by-side benchmark | Done: model-labelled, preliminary, no rule graduated |
 | M5 | PyPI release and GitHub Action | **Released v0.1.0** (2026-12-02) |
-| v0.1.1 | Windows support, fewer `INCOMPLETE` scans (Python 3.12+ image), image dependency updates, S4 and S2 precision, MITRE ATLAS IDs in the risk register (reports will print them in a later release) | Planned |
+| v0.1.1 | Python 3.13 scanner image, MITRE ATLAS IDs in the risk register (reports will print them in a later release), PyPI page fixes | **Released** (2027-01-02) |
+| Next | Semgrep fix for hosts with many CPUs, image dependency updates, larger lock-file cap, Windows support, S4 and S2 precision | Planned |
 | Later | Signed reports, streaming targets, black-box mode, HTML report, RAG and cross-tenant probes, more rules, a proxy for non-Python apps | Planned |
 
 The risk register also carries pointers to [MITRE ATLAS](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/atlas.md) (release 2026.11); reports do not print them yet. The register points 9 risks at 14 ATLAS technique IDs (13 of ATLAS's 137 techniques) and 10 mitigation IDs. A pointer names the kind of attack a check relates to; most checks cover one narrow form of it. It helps you file findings; it is not a coverage score.

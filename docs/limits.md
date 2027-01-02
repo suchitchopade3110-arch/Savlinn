@@ -42,6 +42,13 @@ measured S1a, S2 and S4 and the detectors, but it was **model-labelled, not huma
 preliminary**: no rule graduated, and the numbers are in the [release notes](RELEASE-NOTES-v0.1.md).
 S1b, S3, SX, R1 and Bandit ingestion were not evaluated for graduation at all.
 
+## Known advisories in the scanner image's tools
+
+Semgrep 1.185.0 pulls in `mcp`, `opentelemetry-api` and `wcmatch` versions with published
+advisories (8 at the v0.1.0 audit). The scan container has no network and starts no MCP server or
+telemetry exporter, so none is reachable by design. A newer Semgrep and an advisory gate in CI are
+planned for the next release.
+
 ## Other untested surfaces
 
 * Only **Python** apps. FastAPI (ASGI), OpenAI-compatible clients and LangChain v1 `create_agent`
@@ -76,13 +83,16 @@ A run is `INCOMPLETE`, never a pass, when:
   includes a file that is not in the repository;
 * a rule fails on a hostile file (recursion or memory limit): its findings are missing and the marker
   says so;
-* Semgrep or Bandit errors, times out, or reports an error entry in its output;
+* Semgrep or Bandit errors, times out, or reports an error entry in its output. In v0.1.1 this
+  includes every scan on a host where Docker shows more than about 10 CPUs: Semgrep starts one
+  worker per CPU inside the 10 GiB address-space limit and fails. Let Docker use at most 8 CPUs
+  until the fix ships;
 * the scan produced no evidence at all ("nothing was assessed");
 * the scanned directory is not a git checkout and no `--commit` was given (a sub-directory of a
   repository counts: pass `--commit`);
 * a file name the evidence model cannot represent (for example a first path component with a colon
   as its second character, such as `a:b.py`) makes the scan fail with "invalid evidence" as soon as a
-  finding or a marker names that path (a pull request can add one; planned for v0.1.1);
+  finding or a marker names that path (a pull request can add one; planned for a later release);
 * a probe: a tool ran outside the adapter, a requested tool call never reached the stub boundary,
   an iteration had no model call, a model-request count does not match, a pending interrupt
   needs a resume, a response or event was malformed, or the call budget was exceeded without `--yes`;

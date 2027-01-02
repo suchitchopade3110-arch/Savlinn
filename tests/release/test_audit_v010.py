@@ -64,24 +64,19 @@ def test_c2_documented_probe_commands_never_pass_non_prod_alone() -> None:
                 pytest.fail(f"{doc}: {line.strip()}")
 
 
-# --- open findings: v0.1.1 ---------------------------------------------------------------------
+# --- fixed in v0.1.1 (strict xfails removed) ----------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="A2: the probe README on PyPI still says M2-A / M2-B")
 def test_a2_probe_readme_is_not_a_milestone_note() -> None:
     text = read("probe/README.md")
     assert "M2-A" not in text
     assert "arrives in M2-B" not in text
 
 
-@pytest.mark.xfail(strict=True, reason="A2: the probe README links to ../README.md, broken on PyPI")
 def test_a2_probe_readme_has_no_relative_links() -> None:
     assert relative_links(read("probe/README.md")) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="A2: svalinn-probe is classified 'Development Status :: 1 - Planning'"
-)
 def test_a2_probe_is_not_classified_as_planning() -> None:
     classifiers = project("probe/pyproject.toml")["classifiers"]
     assert isinstance(classifiers, list)
@@ -93,9 +88,6 @@ def test_a1_scan_readme_has_no_relative_links() -> None:
     assert relative_links(read("README.md")) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="A3: neither package declares [project.urls], so PyPI shows no links"
-)
 @pytest.mark.parametrize("pyproject", ["pyproject.toml", "probe/pyproject.toml"])
 def test_a3_packages_declare_project_urls(pyproject: str) -> None:
     urls = project(pyproject).get("urls")
@@ -103,24 +95,13 @@ def test_a3_packages_declare_project_urls(pyproject: str) -> None:
     assert {"Source", "Issues"} <= set(urls)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="E1: INTEGRATION.md says the static R1 check is 'planned (M3.6)'; it shipped",
-)
 def test_e1_integration_guide_does_not_call_the_static_check_planned() -> None:
     assert "is planned (M3.6)" not in read("examples/INTEGRATION.md")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="E2: action.yml says the image is built 'until it is published'; it is published",
-)
 def test_e2_action_comment_is_not_stale() -> None:
     assert "Until the scanner image is published" not in read("action.yml")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="E3: CHANGELOG dates 0.1.0 2026-12-01; PyPI and the tag are 2026-12-02"
-)
 def test_e3_changelog_date_is_the_release_date() -> None:
     assert re.search(r"^## \[0\.1\.0\] - 2026-12-02$", read("CHANGELOG.md"), re.MULTILINE)

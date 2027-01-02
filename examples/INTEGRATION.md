@@ -14,8 +14,8 @@ OpenAI-compatible client). Nothing here has been tried on an app other than the 
    the adapter saw; a mismatch makes the run INCOMPLETE. That catches extra requests *at the
    counted endpoint* only: a second client pointed at a different endpoint is not seen. For a
    hosted provider nothing can be counted: the report then says
-   "model requests not counted", and rule 1 is on you. A static check for unwrapped clients and
-   tools is planned (M3.6).
+   "model requests not counted", and rule 1 is on you. `svalinn scan` also reports the unwrapped
+   model clients and tools it can see in the code (rule R1).
 2. **Combining the wrappers is supported.** A LangChain `create_agent` app wraps its clients
    with `probe.wrap_openai()` (passed to `ChatOpenAI` as `client=` / `async_client=`) *and* adds
    `probe.langchain_middleware()`, which stubs the tools and records the tool requests. A model

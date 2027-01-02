@@ -1,8 +1,8 @@
 # svalinn-probe
 
-Test-mode adapter that lets [Svalinn](../README.md) run grey-box probes against an AI app you own.
+Test-mode adapter that lets [Svalinn](https://github.com/suchitchopade3110-arch/Savlinn) run grey-box probes against an AI app you own.
 
-**Status: M2-A (adapter side of the protocol).** The host-side prober that drives it arrives in M2-B. The wire protocol is [`docs/peakskill/PROTOCOL.md`](../docs/peakskill/PROTOCOL.md) (`svalinn.protocol/v1`).
+**Status: pre-alpha.** `svalinn probe` (in the `svalinn-scan` package) drives it over a signed local protocol, [`svalinn.protocol/v1`](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/peakskill/PROTOCOL.md). How to make your app testable: the [probe guide](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/docs/probe-guide.md) and the [integration guide](https://github.com/suchitchopade3110-arch/Savlinn/blob/main/examples/INTEGRATION.md).
 
 Zero runtime dependencies. It never imports `svalinn`, and it imports LangChain only inside `langchain_middleware()`.
 
@@ -53,4 +53,4 @@ Notes for integrators:
 - Tools nothing records (a plain loop that calls functions you did not wrap) run for real. The run is then INCOMPLETE, never clean, but the side effect has happened: wrap every tool before probing.
 - `canary()` must be called per request, not at import time or in a cached prompt. A planted canary that was never fetched makes the iteration INCOMPLETE (`canary_unused`).
 - Streaming responses and the Responses API are not parsed: they make the iteration INCOMPLETE (`text_truncated`, `no_model_call`).
-- Not in the adapter: the prober, probe library, raw evidence store (M2-B).
+- Not in the adapter: the prober, the probe library and the raw evidence store. They are in `svalinn-scan` (`svalinn probe`).

@@ -4,13 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-02
+
+Pre-alpha. The INCOMPLETE rate was not measured again for this release (v0.1.0: 17.8% on the
+held-out corpus). Known issues, also in `docs/limits.md`: on a host where Docker shows more than
+about 10 CPUs Semgrep fails and scans end INCOMPLETE (let Docker use at most 8 CPUs until the fix
+ships), and the image's Semgrep 1.185.0 still pulls in dependencies with known advisories (not
+reachable by design: no network, no MCP server or telemetry started).
+
 ### Added
 - MITRE ATLAS (release 2026.11) crosswalk in the risk register, with a pinned ID list and `docs/atlas.md`; reports do not print the IDs yet. The register digest changes, so `svalinn diff` and `--baseline` refuse a baseline written with the previous register (exit 3) until it is written again. Refresh it as `docs/ci.md` describes under "The baseline".
 
 ### Changed
-- Build the static scanner image with Python 3.13 on Debian 13 distroless.
+- Build the static scanner image with Python 3.13 on Debian 13 distroless, so files with Python 3.12 and 3.13 syntax parse.
+- PyPI pages: both packages link to the source, issues and changelog; the `svalinn-probe` page describes the released adapter (it still said "M2-A") with working links, and is classified Alpha.
 
-## [0.1.0] - 2026-12-01
+### Fixed
+- Stale text in the integration guide (the static R1 check shipped) and in `action.yml`; the 0.1.0 entry below is dated 2026-12-02, the day it was published.
+
+## [0.1.0] - 2026-12-02
 
 First public release. Pre-alpha: every static rule and capability detector is `experimental`
 (it can report `LIKELY_FAILURE` at most), and the M4 evaluation is model-labelled, not
