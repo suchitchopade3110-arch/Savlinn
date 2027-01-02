@@ -2,7 +2,7 @@
 
 ## Status block
 - Phase: 5-6 (implementation, verification). Checkpoint A passed (Suchit, 2026-10-31).
-- Current milestone: **M6-E tool advisories** (v0.1.1, assigned 2026-12-16, `goals/M6E-tool-advisories.md`). M6-C merged (PR #27); its `py313` 90-repo run is pending (Suchit, WSL2).
+- Current milestone: **M6-E tool advisories** (v0.1.1, assigned 2026-12-16, `goals/M6E-tool-advisories.md`). M6-C merged (PR #27); its `py313` 90-repo run is pending (Suchit). **M6-F** (Semgrep on many-core hosts, blocks that run) is built on `peakskill/m6f-semgrep-many-core`, draft: needs Suchit's PC runs.
 - M1 done: PR #2 (pass 1) and PR #3 (review fixes) merged by Suchit, 2026-11-03. S1 High accepted as residual risk (M5.2 control, v0.2 signing).
 - M0 progress: M0.1 Verified · M0.7 Verified · M0.4 Verified (PR #1) · M0.2 Verified (NOTICE complete, M5-B) · M0.6 done (planning) · M0.3 and M0.5 closed by register-lite, option (c) (M5-B; no workbook was shared)
 - M1 progress: M1.1–M1.7 and M1.9 done (B1–B3, B5–B13 Verified; B4 Partially verified, GitHub UI rendering unchecked); M1.8 (workbook mode) dropped with register option (c).
@@ -257,3 +257,12 @@ Goal `goals/M5B-release-finish.md`. Budget 5 passes, 3 attempts per failing chec
 | K3 | No change outside `docs/`, `audit/`, `tests/` and docs-only fixes in `README.md` | Verified | `git diff --stat origin/main...` in the PR description |
 | K4 | `SVALINN_REQUIRE_TOOLS=1 make check` and `make meta` green, CI green | See the PR (local result in the PR description; CI on the last commit) | |
 | K5 | Independent review by a different model, notes in the PR | **Untested: pending** | AUDIT "Review" section; the PR is a draft |
+
+## M6-F acceptance (2027-01-01; goal `goals/M6F-semgrep-many-core.md` on PR #33; facts `facts/M6F-semgrep-many-core.md`)
+| # | Criterion | State | Evidence |
+|---|---|---|---|
+| F1 | DeepZero complete on Suchit's PC, three byte-identical evidence files | **Untested** | no session could reach the PC or the repository |
+| F2 | 90-repo `m6f-check` run has no more Semgrep markers than `final`; each shows a readable excerpt | **Untested** | needs Suchit's PC |
+| F3 | Cause named, bisect table and commands | Partially verified: reproduced on 4 CPUs by setting the worker count; not observed on a many-core host | facts file |
+| F4 | `make check`, `make meta`, `make image-test`, `make bench-static`, CI | **Partially verified: CI is red** | local `make check`, `make meta`, `make image-test` green; CI on `547ba07`: `bench-static`, image-test, meta, docs, bench green; the three `svalinn` jobs fail `make eval-incomplete` (PROGRESS, M6-F blocker) |
+| F5 | DECISIONS, PROGRESS, TASKS, CHANGELOG | Verified | this commit |

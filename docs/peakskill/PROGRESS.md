@@ -147,3 +147,14 @@ Suchit accepted every recommendation: (1) R1 accepted as a documented v0.1 limit
 - **Blockers / questions for Suchit:** (1) enable private vulnerability reporting, Dependabot alerts and secret scanning (G1, G2), *recommend yes*; (2) F1: accept the high as low exposure and refresh Semgrep in v0.1.1, or treat as blocking, *recommend the former*; (3) arrange the independent review.
 - Next: independent review; then the v0.1.1 goals (rule quality, PyPI page refresh, image refresh) and `goals/M6A-atlas-crosswalk.md`.
 
+
+## Status 2027-01-01 (M6-F, branch `peakskill/m6f-semgrep-many-core`, draft PR)
+- **Cause found and fixed** (`facts/M6F-semgrep-many-core.md`): the inherited 10 GiB address-space limit against one Semgrep worker per CPU. `--jobs 2` on every host; the marker now carries an escaped, redacted, capped excerpt of Semgrep's errors and stderr.
+- **Untested, needs Suchit's PC:** DeepZero complete and byte-identical three times; the 90-repo `m6f-check` run; the v0.1.0 image comparison.
+- **Blocker:** those two done-when items. Recommendation: Suchit runs the three commands in the PR description before merging.
+- **2027-01-02, review round 3:** the excerpt is now the same for the same failure (times, host counts, error order), keeps each JSON message's end, and both stderr cuts have regression tests with meta controls (DECISIONS 2027-01-02). Follow-up: bound `communicate()` in `run_tool` (LOW 6).
+
+### M6-F blocker (2027-01-01): CI cannot be green as the goal is written
+- All three `svalinn` jobs pass their tests, then fail `make eval-incomplete`: `final` was made by another engine. The rule-pack digest covers `rules/*.py` and `engine.py`, so any M6-F fix changes it. The goal asks for green CI and also says M6-F gets no run of its own. Merging would leave `main` failing the same way.
+- Options: (a) **recommended:** take the `eval/incomplete/CURRENT` mechanism from PR #29, commit the PC's `m6f-check` run (needed anyway for done-when 2) and point CURRENT at it; `final` is then checked only against its own report. (b) Re-record `final`: overwrites the v0.1.0 record. (c) Merge with the check red.
+- Not done: (a) changes a gate and goes against "`m6f-check` not committed", so it needs Suchit.

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import release_notes as rn  # noqa: E402
+from eval_incomplete import current_label  # noqa: E402
 
 NOTES = ROOT / "docs" / "RELEASE-NOTES-v0.1.md"
 METRICS = json.loads(rn.METRICS.read_text(encoding="utf-8"))
@@ -200,12 +201,31 @@ def test_an_unknown_r1_status_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 def test_the_incomplete_numbers_come_from_the_recorded_run() -> None:
-    inputs = json.loads(rn.INPUTS.read_text(encoding="utf-8"))
     report = json.loads(
-        (rn.INCOMPLETE_DIR / inputs["incomplete_run"] / "report.json").read_text(encoding="utf-8")
+        (rn.INCOMPLETE_DIR / current_label(rn.INCOMPLETE_DIR) / "report.json").read_text(
+            encoding="utf-8"
+        )
     )
     body = text()
     after = report["after"]
     assert f"({after['incomplete_repositories']} of {after['repositories']}) now" in body
     for cause, count in after["markers_by_cause"].items():
         assert f"| {cause} | {count} |" in body
+
+
+def test_the_notes_read_the_run_named_by_current(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Not a hard-coded label: another CURRENT gives another run's numbers, a dangling one stops."""
+    real = json.loads((rn.INCOMPLETE_DIR / "final" / "report.json").read_text(encoding="utf-8"))
+    other = copy.deepcopy(real)
+    other["after"]["incomplete_repositories"] = 1
+    other["after"]["repositories"] = 90
+    (tmp_path / "later").mkdir()
+    (tmp_path / "later" / "report.json").write_text(json.dumps(other), encoding="utf-8")
+    (tmp_path / "CURRENT").write_text("later\n", encoding="utf-8")
+    monkeypatch.setattr(rn, "INCOMPLETE_DIR", tmp_path)
+    assert "(1 of 90) now" in rn.build()
+    (tmp_path / "CURRENT").write_text("nowhere\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"no recorded report\.json"):
+        rn.build()

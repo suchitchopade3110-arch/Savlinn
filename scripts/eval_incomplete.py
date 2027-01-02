@@ -2,12 +2,18 @@
 
     python scripts/eval_incomplete.py scan --label <name>     # scan each repository once
     python scripts/eval_incomplete.py report --label <name>   # compare with the M4 scans
-    python scripts/eval_incomplete.py check                   # `make eval-incomplete`: verify the recorded run
+    python scripts/eval_incomplete.py check                   # `make eval-incomplete`: verify the recorded runs
 
 The repositories, their pinned SHAs and the M4 evidence come from ``eval/scans/summary.json`` and
 ``eval/scans/evidence/`` (frozen). Each repository is fetched at its pinned commit (data, never
 code) and scanned once in the hardened container with the engine of the current tree; the evidence
 is written to ``eval/incomplete/<label>/``. Nothing here changes the M4 record.
+
+``eval/incomplete/CURRENT`` names the one label whose evidence must have been made by the engine in
+this tree (``make eval-incomplete`` checks it, ``scripts/release_notes.py`` reads its rate). Every
+other label, ``final`` (the v0.1.0 record) included, is only checked against its own report. A change
+of engine (a Semgrep bump) therefore needs a new recorded run and a new CURRENT, never an edit of the
+check.
 
 ``report`` writes the before/after INCOMPLETE breakdown and, for the Semgrep bump, the findings that
 changed between the M4 scans (Semgrep 1.183.0) and a scan with the same engine plus Semgrep 1.185.0.
@@ -19,10 +25,12 @@ import argparse
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -34,6 +42,7 @@ EVAL = ROOT / "eval"
 M4_SUMMARY = EVAL / "scans" / "summary.json"
 M4_EVIDENCE = EVAL / "scans" / "evidence"
 OUT = EVAL / "incomplete"
+LABEL_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 WORKERS = 2
 EPOCH = "1764374400"  # fixed: 2025-11-29T00:00:00Z, so evidence is comparable run to run
 TARGET = 0.10
@@ -307,36 +316,67 @@ def report(label: str) -> int:
     return 0
 
 
-def check() -> int:
-    """`make eval-incomplete`: the recorded run is complete and its report matches its evidence."""
-    runs = sorted(p for p in OUT.glob("*/report.json")) if OUT.exists() else []
-    if not runs:
-        print("eval-incomplete: no recorded run under eval/incomplete/", file=sys.stderr)
-        return 2
-    problems: list[str] = []
-    for path in runs:
-        recorded = json.loads(path.read_text(encoding="utf-8"))
-        fresh = breakdown(path.parent)
-        if fresh != recorded["after"]:
-            problems.append(f"{path.parent.name}: the report does not match the evidence")
-        if len(fresh["ruleset_sha"]) != 1:
-            problems.append(
-                f"{path.parent.name}: the evidence comes from {len(fresh['ruleset_sha'])} engines"
-            )
-        elif path.parent.name == "final":
-            sys.path.insert(0, str(ROOT / "src"))
-            from svalinn.rules.pack import rule_pack_digest
+def current_label(out: Path = OUT) -> str:
+    """The label named by ``<out>/CURRENT``. Raises ValueError: a missing, malformed or dangling
+    CURRENT is never a pass."""
+    path = out / "CURRENT"
+    if not path.is_file():
+        raise ValueError(f"{path.name} is missing: it names the run that must match this engine")
+    label = path.read_text(encoding="utf-8").strip()
+    if not LABEL_RE.fullmatch(label):
+        raise ValueError(f"CURRENT is not a run label: {label[:40]!r}")
+    if not (out / label / "report.json").is_file():
+        raise ValueError(f"CURRENT names {label!r}, which has no recorded report.json")
+    return label
 
-            if fresh["ruleset_sha"] != [rule_pack_digest()]:
-                problems.append(
-                    "final: the evidence was made by another engine than this tree "
-                    "(re-run `scripts/eval_incomplete.py scan --label final`)"
-                )
+
+def check_runs(
+    out: Path, engine: str, measure: Callable[[Path], dict[str, Any]] = breakdown
+) -> tuple[list[str], list[str]]:
+    """(problems, summary lines) for every recorded run under ``out``; the run named by CURRENT
+    must also come from ``engine`` (the digest of this tree's rule pack and pinned tools)."""
+    runs = sorted(p for p in out.glob("*/report.json")) if out.exists() else []
+    if not runs:
+        return ["no recorded run under eval/incomplete/"], []
+    problems: list[str] = []
+    lines: list[str] = []
+    try:
+        current = current_label(out)
+    except ValueError as exc:
+        problems.append(str(exc))
+        current = ""
+    for path in runs:
+        name = path.parent.name
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+        fresh = measure(path.parent)
+        if fresh != recorded["after"]:
+            problems.append(f"{name}: the report does not match the evidence")
+        if len(fresh["ruleset_sha"]) != 1:
+            problems.append(f"{name}: the evidence comes from {len(fresh['ruleset_sha'])} engines")
+        elif name == current and fresh["ruleset_sha"] != [engine]:
+            problems.append(
+                f"{name}: CURRENT names this run, but its evidence was made by another engine "
+                "than this tree (record a new run with `scripts/eval_incomplete.py scan --label "
+                "<new>` and `report --label <new>`, then point CURRENT at it; do not overwrite "
+                "the v0.1.0 record `final`)"
+            )
         if fresh["missing"]:
-            problems.append(f"{path.parent.name}: {len(fresh['missing'])} repositories missing")
-        print(
-            f"{path.parent.name}: {fresh['incomplete_repositories']} of {fresh['repositories']} INCOMPLETE ({fresh['rate']})"
+            problems.append(f"{name}: {len(fresh['missing'])} repositories missing")
+        lines.append(
+            f"{name}{' (CURRENT)' if name == current else ''}: "
+            f"{fresh['incomplete_repositories']} of {fresh['repositories']} INCOMPLETE ({fresh['rate']})"
         )
+    return problems, lines
+
+
+def check() -> int:
+    """`make eval-incomplete`: the recorded runs are complete, their reports match their evidence,
+    and the run named by CURRENT was made by the engine in this tree."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from svalinn.rules.pack import rule_pack_digest
+
+    problems, lines = check_runs(OUT, rule_pack_digest())
+    print("\n".join(lines))
     for problem in problems:
         print(f"CHECK FAILED: {problem}", file=sys.stderr)
     return 1 if problems else 0

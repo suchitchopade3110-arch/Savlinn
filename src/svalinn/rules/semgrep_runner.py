@@ -16,11 +16,15 @@ from svalinn.parsers import ParseLimit, load_json
 from svalinn.parsers.safe import ParseLimits
 from svalinn.rules.tools import (
     MAX_OUTPUT_BYTES,
+    Run,
     ToolFailure,
     check_version,
+    error_type,
+    excerpt,
     find_tool,
     run_tool,
     safe_arg,
+    settle,
 )
 
 RULE_DIR = Path(__file__).resolve().parent / "semgrep"
@@ -28,6 +32,12 @@ JSON_LIMITS = ParseLimits(max_bytes=MAX_OUTPUT_BYTES, max_depth=128)
 BATCH = 200
 PER_RULE_TIMEOUT_S = 20
 BATCH_WALL_S = 600
+MAX_DETAIL = 1400
+#: Worker count, the same on every host (M6-F). Semgrep's default follows the CPU count, and each
+#: worker takes about 1 GiB of address space under the engine's 10 GiB RLIMIT_AS, which the tool
+#: inherits: from about 10 workers it exits 2. Two is within ~10% of the best wall time on both 2
+#: and 4 CPUs. Measurements: docs/peakskill/facts/M6F-semgrep-many-core.md.
+JOBS = 2
 
 
 @dataclass(frozen=True)
@@ -46,7 +56,7 @@ def rule_files() -> list[Path]:
 def semgrep_argv(binary: str, rules: list[Path], batch: list[str]) -> list[str]:
     argv = [
         binary, "scan", "--json", "--quiet",
-        "--metrics=off", "--disable-version-check", "--disable-nosem",
+        "--metrics=off", "--disable-version-check", "--disable-nosem", "--jobs", str(JOBS),
         "--timeout", str(PER_RULE_TIMEOUT_S), "--max-memory", "2000",
     ]  # fmt: skip
     for rule in rules:
@@ -54,16 +64,32 @@ def semgrep_argv(binary: str, rules: list[Path], batch: list[str]) -> list[str]:
     return [*argv, *(safe_arg(p) for p in batch)]
 
 
-def _check_errors(data: dict[str, object]) -> None:
+def _failure(reason: str, detail: str, out: Run, errors: object, root: str) -> ToolFailure:
+    said = excerpt(out.stderr, errors, root)
+    return ToolFailure(
+        "semgrep", reason, settle(f"{detail}; {said}" if said else detail, MAX_DETAIL)
+    )
+
+
+def _json_errors(stdout: bytes) -> object:
+    """The ``errors`` list of a failed run, if its output can be read. Only shown, never judged."""
+    try:
+        data = load_json(stdout, JSON_LIMITS, "semgrep output")
+    except ParseLimit:
+        return None
+    return data.get("errors") if isinstance(data, dict) else None
+
+
+def _check_errors(data: dict[str, object], out: Run, root: str) -> None:
     """Any ``errors`` entry is INCOMPLETE. A Timeout is reported here with exit code 0 (F1.10)."""
     errors = data.get("errors")
     if errors:
         entries = errors if isinstance(errors, list) else [errors]
         kinds = sorted({str(e.get("type", "error"))[:30] for e in entries if isinstance(e, dict)})
         reason = "TIMEOUT" if any("Timeout" in k for k in kinds) else "TOOL_ERROR"
-        raise ToolFailure(
-            "semgrep", reason, f"semgrep reported errors: {', '.join(kinds) or 'unknown'}"
-        )
+        named = sorted({error_type(e, root) for e in entries if isinstance(e, dict)})[:8]
+        detail = f"semgrep reported errors: {', '.join(named) or 'unknown'}"
+        raise _failure(reason, detail, out, entries, root)
 
 
 def run_semgrep(
@@ -104,15 +130,16 @@ def _run_batch(
         env_extra={"SEMGREP_SEND_METRICS": "off"},
     )  # fmt: skip
     if out.returncode != 0:
-        raise ToolFailure("semgrep", "TOOL_ERROR", f"semgrep exited {out.returncode}")
+        detail = f"semgrep exited {out.returncode}"
+        raise _failure("TOOL_ERROR", detail, out, _json_errors(out.stdout), root)
     try:
         data = load_json(out.stdout, JSON_LIMITS, "semgrep output")
     except ParseLimit as exc:
-        raise ToolFailure(
-            "semgrep", "TOOL_ERROR", f"semgrep output unusable: {exc.reason}"
-        ) from None
+        detail = f"semgrep output unusable: {exc.reason}"
+        raise _failure("TOOL_ERROR", detail, out, None, root) from None
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-        raise ToolFailure("semgrep", "TOOL_ERROR", "semgrep output has no results list")
+        detail = "semgrep output has no results list"
+        raise _failure("TOOL_ERROR", detail, out, _json_errors(out.stdout), root)
     found: list[SemgrepHit] = []
     for result in data["results"]:
         try:
@@ -128,7 +155,7 @@ def _run_batch(
                 "semgrep", "TOOL_ERROR", "semgrep result has an unexpected shape"
             ) from None
     try:
-        _check_errors(data)
+        _check_errors(data, out, root)
     except ToolFailure as exc:
         exc.partial = list(found)
         raise
