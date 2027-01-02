@@ -1,4 +1,4 @@
-"""M6-D step 4: peak memory and wall time for the worst lock files just under the 8 MiB cap.
+"""M6-D step 4: peak memory and wall time for the worst lock files just under a given size.
 
     python docs/peakskill/spikes/m6d_lockcap_bench.py all MiB         # every case, one process each
     python docs/peakskill/spikes/m6d_lockcap_bench.py CASE MiB        # one case
