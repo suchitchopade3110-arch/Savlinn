@@ -56,6 +56,8 @@ _CROSSWALK_FORMS: dict[str, re.Pattern[str]] = {
     "OWASP LLM 2025": re.compile(r"^LLM(0[1-9]|10)$"),
     "OWASP Agentic 2026": re.compile(r"^ASI(0[1-9]|10)$"),
     "EU AI Act": re.compile(r"^Art\. ([1-9][0-9]?|10[0-9]|11[0-3])$"),  # the Act has 113 articles
+    # technique (with optional sub-technique) or mitigation; release pinned in core/atlas.py
+    "MITRE ATLAS": re.compile(r"^AML\.(T\d{4}(\.\d{3})?|M\d{4})$"),
 }
 
 

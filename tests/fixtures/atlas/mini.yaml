@@ -1,0 +1,6 @@
+# A made-up miniature of the ATLAS release layout, for scripts/atlas_ids.py. Not ATLAS data.
+techniques:
+  AML.T9000: {name: "Parent technique"}
+  AML.T9000.001: {name: 'Child "quoted"', description: "not copied"}
+mitigations:
+  AML.M9000: {name: "A mitigation", description: "not copied"}

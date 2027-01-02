@@ -11,6 +11,7 @@ Svalinn v0.1.0 is **pre-alpha** and published on PyPI (`svalinn-scan` and `svali
 | [Limits and untested attack surfaces](limits.md) | R1, S1, S4 name matching, experimental rules, every cause of `INCOMPLETE` |
 | [Privacy](privacy.md) | What Svalinn sends (nothing) and what your own app sends |
 | [Not a certification](not-a-certification.md) | What a report is not |
+| [MITRE ATLAS crosswalk](atlas.md) | The ATLAS identifiers the risk register points to (not a coverage claim) |
 | [Release notes v0.1](RELEASE-NOTES-v0.1.md) | What blocks and what warns, the model-labelled evaluation, every known limit (generated from the recorded results) |
 
 **These pages are tested.** `make docs-test` clones the repository into a clean container and runs
